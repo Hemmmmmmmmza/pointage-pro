@@ -1,0 +1,23 @@
+name: Feature request
+description: Describe a field-work problem the app could solve.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What task is difficult today?
+      description: Describe the workflow with synthetic examples, without real worker or company records.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Explain what you would expect to do in the app.
+    validations:
+      required: true
+  - type: textarea
+    id: offline
+    attributes:
+      label: Phone, offline and data considerations
+      description: Mention whether the feature must work offline or affects reports, backups or existing records.
