@@ -1,10 +1,16 @@
 <!DOCTYPE html>
 <html lang="fr" dir="ltr">
+<head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>POINTAGE PRO</title>
-    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <meta name="theme-color" content="#37474f">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Pointage">
+    <link rel="apple-touch-icon" href="./icons/icon-192.png">
+    <script src="./vendor/html2canvas.min.js"></script>
+    <script src="./vendor/html2pdf.bundle.min.js"></script>
     
     <style>
         :root {
@@ -62,7 +68,14 @@
         header { background: var(--primary-dark); color: #ffffff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; box-shadow: var(--shadow); border-bottom: 1px solid var(--border); }
         header.half-day-mode { background: var(--warning); }
         .app-title { font-weight: 900; font-size: 1.1em; letter-spacing: 1px; text-transform: uppercase; }
-        .hamburger { font-size: 24px; cursor: pointer; padding: 5px; }
+        .hamburger { font-size: 24px; cursor: pointer; padding: 5px; background:none; color:inherit; border:0; min-width:44px; min-height:44px; }
+        .device-status { margin:10px auto; padding:10px; max-width:580px; background:var(--card); border:1px solid var(--border); border-radius:6px; font-size:0.85em; line-height:1.5; }
+        .device-status p { margin:0 0 6px; }
+        .device-status summary { cursor:pointer; font-weight:600; }
+        .device-status button { min-height:44px; margin:6px 6px 6px 0; padding:8px 12px; border:1px solid var(--border); border-radius:6px; background:var(--primary-dark); color:white; font-weight:600; cursor:pointer; }
+        .device-status button:disabled { opacity:0.6; }
+        #offline-status[data-ready="true"] { color:var(--success); font-weight:600; }
+        #side-menu { box-sizing:border-box; }
 
         /* HEADER INFO CONTAINER */
         .header-info-container { background: var(--card); padding: 10px; margin: 10px auto; max-width: 600px; border-radius: 6px; box-shadow: var(--shadow); border: 1px solid var(--border); text-align: center; }
@@ -212,12 +225,12 @@
     <datalist id="location-list"></datalist>
 
     <header id="main-header">
-        <span class="hamburger" onclick="openNav()">&#9776;</span>
+        <button class="hamburger" type="button" aria-label="Ouvrir le menu" onclick="openNav()">&#9776;</button>
         <span class="app-title" id="header-title">POINTAGE PRO</span>
     </header>
     
     <div id="side-menu">
-        <button class="closebtn" onclick="closeNav()">&times;</button>
+        <button class="closebtn" type="button" aria-label="Fermer le menu" onclick="closeNav()">&times;</button>
         <div style="text-align: center; padding: 10px;">
             <button onclick="toggleTheme()" style="background:none; border:1px solid #555; color:#ccc; padding:8px 15px; border-radius:20px; cursor:pointer;">🌗 Mode Sombre/Clair</button>
         </div>
@@ -242,10 +255,21 @@
         </div>
         <div class="menu-section-title">Actions</div>
         <button class="menu-btn" onclick="saveDay()" style="color: #81c784;">💾 Clôturer la Journée</button>
-        <button class="menu-btn" onclick="exportData()" style="color: #ffcc80;">📤 Exporter Données</button>
-        <button class="menu-btn" onclick="clearData()" style="color: #ef5350;">🗑️ Reset Total</button>
+        <button class="menu-btn" onclick="exportData()" style="color: #ffcc80;">📤 Sauvegarde complète (JSON)</button>
+        <button class="menu-btn" onclick="document.getElementById('backup-file').click()">📥 Restaurer une sauvegarde</button>
+        <input id="backup-file" type="file" accept=".json,application/json" hidden onchange="importData(this.files[0]); this.value = '';">
+        <p style="padding:0 15px;color:#ddd;font-size:0.8em;line-height:1.5;">Données enregistrées sur cet appareil. Gardez une sauvegarde JSON dans un endroit privé, surtout avant de changer de téléphone ou de lien.</p>
+        <button class="menu-btn" onclick="clearData()" style="color: #ef5350;">🗑️ Réinitialiser la saisie</button>
     </div>
     
+    <section class="device-status" aria-label="Utilisation sur téléphone">
+        <p id="offline-status" role="status" aria-live="polite">Préparation du mode hors connexion…</p>
+        <button id="install-app" type="button" hidden>Installer sur ce téléphone</button>
+        <button id="offline-retry" type="button" hidden>Réessayer la préparation</button>
+        <details><summary>Installer et utiliser sur le terrain</summary><p id="install-help"></p></details>
+        <p id="pwa-update" hidden>Une mise à jour est prête. Après avoir vérifié la sauvegarde, fermez toutes les fenêtres de POINTAGE PRO puis rouvrez l’application.</p>
+    </section>
+    <div id="storage-status" role="status" aria-live="polite" class="device-status"></div>
     <div id="view-main" class="view-container active">
         <div class="header-info-container">
             <div id="header-display" class="header-display" onclick="toggleHeaderEdit()">
@@ -350,12 +374,12 @@
 
         <div class="section-card">
             <h3>POSTES & FAUX FIXES (M)</h3>
-            <div class="input-group"><label>POSTE FIXE</label><input type="number" id="input-pf" placeholder="0" onfocus="this.select()" onchange="updateIndividualInput('POSTE FIXE', this.value)"></div>
+            <div class="input-group"><label>POSTE FIXE</label><input type="number" min="0" id="input-pf" placeholder="0" onfocus="this.select()" onchange="updateIndividualInput('POSTE FIXE', this.value)"></div>
             <div class="inputs-grid" style="margin-top: 10px;">
-                <div class="input-group"><label>CONTRÔLEUR</label><input type="number" id="input-controleur" placeholder="0" onfocus="this.select()" onchange="updateIndividualInput('CONTRÔLEUR', this.value)"></div>
-                <div class="input-group"><label>FAUX FIXE</label><input type="number" id="input-ff" placeholder="0" onfocus="this.select()" onchange="updateIndividualInput('FAUX FIXE', this.value)"></div>
+                <div class="input-group"><label>CONTRÔLEUR</label><input type="number" min="0" id="input-controleur" placeholder="0" onfocus="this.select()" onchange="updateIndividualInput('CONTRÔLEUR', this.value)"></div>
+                <div class="input-group"><label>FAUX FIXE</label><input type="number" min="0" id="input-ff" placeholder="0" onfocus="this.select()" onchange="updateIndividualInput('FAUX FIXE', this.value)"></div>
             </div>
-            <div class="input-group" style="margin-top: 10px;"><label>GARDIENS</label><input type="number" id="input-gardien" placeholder="0" onfocus="this.select()" onchange="updateIndividualInput('GARDIENS', this.value)"></div>
+            <div class="input-group" style="margin-top: 10px;"><label>GARDIENS</label><input type="number" min="0" id="input-gardien" placeholder="0" onfocus="this.select()" onchange="updateIndividualInput('GARDIENS', this.value)"></div>
         </div>
 
         <div class="section-card">
@@ -367,10 +391,10 @@
             <div id="movements-input-list" style="margin-bottom:15px;"></div>
             <h4 style="border-top: 2px solid var(--border); padding-top:10px;">EMBAUCHÉS</h4>
             <div class="inputs-grid">
-                <div class="input-group"><label>Embûche ancien équipe</label><input type="number" id="inp-emb-ancien" placeholder="0" onchange="updateEmbauche('ancien', this.value)"></div>
-                <div class="input-group"><label>Embûche nouveau équipe</label><input type="number" id="inp-emb-nouveau" placeholder="0" onchange="updateEmbauche('nouveau', this.value)"></div>
+                <div class="input-group"><label>Embûche ancien équipe</label><input type="number" min="0" id="inp-emb-ancien" placeholder="0" onchange="updateEmbauche('ancien', this.value)"></div>
+                <div class="input-group"><label>Embûche nouveau équipe</label><input type="number" min="0" id="inp-emb-nouveau" placeholder="0" onchange="updateEmbauche('nouveau', this.value)"></div>
             </div>
-            <div class="input-group" style="margin-top:5px;"><label>Embûche africaine équipe</label><input type="number" id="inp-emb-af" placeholder="0" onchange="updateEmbauche('af', this.value)"></div>
+            <div class="input-group" style="margin-top:5px;"><label>Embûche africaine équipe</label><input type="number" min="0" id="inp-emb-af" placeholder="0" onchange="updateEmbauche('af', this.value)"></div>
         </div>
 
         <div class="section-card">
@@ -388,7 +412,7 @@
     <div id="view-rendement" class="view-container">
         <div class="global-input-container">
             <label>PRODUCTION TOTALE (KG)</label>
-            <input type="number" id="global-prod-input" placeholder="0000" onchange="updateGlobalProduction(this.value)">
+            <input type="number" min="0" id="global-prod-input" placeholder="0000" onchange="updateGlobalProduction(this.value)">
         </div>
         <div class="section-card" style="border-color: var(--rendement);">
             <h3 style="color:var(--rendement);">PRODUCTION PAR SERRE</h3>
@@ -426,6 +450,8 @@
         <div class="modal-content">
             <span onclick="document.getElementById('archiveModal').style.display='none'" style="float:right; font-size:24px; cursor:pointer;">&times;</span>
             <h3 id="modal-title" style="display:none;">Rapport</h3>
+            <label id="archive-version-label" for="archive-version" hidden>Version du rapport</label>
+            <select id="archive-version" hidden style="width:100%;padding:10px;margin-bottom:10px;" onchange="selectArchiveVersion(this.value)"></select>
             <div id="modal-body-container"></div>
             <div style="display:flex; justify-content:space-around; margin-top:20px; padding-top:10px; border-top:1px solid #ccc;">
                 <button class="btn-action" style="background:#4caf50; color:white;" onclick="downloadArchiveImage()">📥 صورة (PNG)</button>
@@ -448,7 +474,7 @@
                     <select id="op-source-select" class="modal-select" style="margin-bottom:5px;"></select>
                 </div>
                 <label>Nombre de personnes :</label>
-                <input type="number" id="input-op-qty" placeholder="0">
+                <input type="number" min="0" id="input-op-qty" placeholder="0">
                 <div style="display:flex; margin-top:15px;">
                     <button class="btn-action" style="background:#ccc; color:#333;" onclick="closeOpModal()">Annuler</button>
                     <button class="btn-action" style="background:var(--primary); color:white;" onclick="confirmAddOp()">Confirmer</button>
@@ -473,7 +499,7 @@
             </select>
             <input type="text" id="mov-type-custom" placeholder="Préciser..." style="display:none; margin-bottom:10px;" class="modal-select">
             <label>Nombre :</label>
-            <input type="number" id="input-mov-qty" placeholder="0" style="margin-bottom:15px;">
+            <input type="number" min="0" id="input-mov-qty" placeholder="0" style="margin-bottom:15px;">
             <label id="mov-label-loc">Destination / Source :</label>
             <select id="mov-loc" class="modal-select"></select>
             <input type="text" id="mov-loc-custom" placeholder="Préciser..." style="display:none; margin-bottom:10px;" class="modal-select">
@@ -494,23 +520,135 @@
     let appData = { headerInfo: {}, inputs: {}, teams: [], halfTeams: [], extraInfo: { transfers: [], strangers: [], hires: { ancien: 0, nouveau: 0, af: 0 } }, customOps: [], copyrightText: "@hm.chb", globalProduction: 0, productionData: {}, customLocations: [], includeHalfDayInRecap: false };
     let currentModalMode = '', currentModalTeamIdx = -1, selectedOp = '', movMode = '';
 
-    function init() {
-        let saved = null;
-        try { saved = localStorage.getItem('agri_draft_v12'); } catch(e) {}
-        if (saved) { 
-            try { appData = JSON.parse(saved); } catch(e) { console.error(e); }
-            if(!appData.extraInfo) appData.extraInfo = { transfers: [], strangers: [], hires: { ancien: 0, nouveau: 0, af: 0 } }; 
-            if(!appData.customOps) appData.customOps = [];
-            if(!appData.copyrightText) appData.copyrightText = "@hm.chb";
-            if(!appData.productionData) appData.productionData = {};
-            if(appData.globalProduction === undefined) appData.globalProduction = 0;
-            if(!appData.customLocations) appData.customLocations = [];
-            if(!appData.teams) appData.teams = [];
-            if(!appData.halfTeams) appData.halfTeams = [];
-            if(appData.includeHalfDayInRecap === undefined) appData.includeHalfDayInRecap = false;
-            appData.teams.forEach(t => { if(!t.ops) t.ops = []; });
-            appData.halfTeams.forEach(t => { if(!t.ops) t.ops = []; });
+    // Keep the v12 keys so an update on the same origin retains existing phone data.
+    const STORAGE = { draft: 'agri_draft_v12', history: 'agri_history_v12', active: 'agri_last_active_date', closed: 'agri_closed_date_v1', theme: 'agri_theme', journal: 'agri_transaction_v1' };
+    const DATA_KEYS = [STORAGE.draft, STORAGE.history, STORAGE.active, STORAGE.closed, STORAGE.theme];
+    let workingDate = '', storageBlocked = false, unsavedChanges = false, archivedView = null;
+    const cloneData = value => JSON.parse(JSON.stringify(value));
+    const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+    const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+    const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    const nonNegative = value => Math.max(0, Number.isFinite(Number(value)) ? Number(value) : 0);
+    function todayString() { const date = new Date(); return `${String(date.getDate()).padStart(2,'0')}/${String(date.getMonth()+1).padStart(2,'0')}/${date.getFullYear()}`; }
+    function validDate(value) { if(typeof value !== 'string' || !/^\d{2}\/\d{2}\/\d{4}$/.test(value)) return false; const [d,m,y] = value.split('/').map(Number); const date = new Date(y,m-1,d); return date.getFullYear()===y && date.getMonth()===m-1 && date.getDate()===d; }
+    function freshData() { return {headerInfo:{},inputs:{},teams:[],halfTeams:[],extraInfo:{transfers:[],strangers:[],hires:{ancien:0,nouveau:0,af:0}},customOps:[],copyrightText:'@hm.chb',globalProduction:0,productionData:{},customLocations:[],includeHalfDayInRecap:false}; }
+    function storageStatus(message, error = false) { const el = document.getElementById('storage-status'); if(el) { el.textContent = message; el.style.borderColor = error ? 'var(--danger)' : 'var(--border)'; el.setAttribute('role', error ? 'alert' : 'status'); } }
+    function storageError(error) { unsavedChanges = true; storageStatus('Enregistrement impossible. Gardez cette page ouverte et exportez une sauvegarde JSON. ' + (error?.message || ''), true); }
+    function savedStatus(message) { if(!storageBlocked && !unsavedChanges) storageStatus(message || `Saisie du ${workingDate} · enregistrée sur cet appareil`); }
+    function safeTree(value, depth = 0) {
+        if(depth > 20) throw new Error('Fichier trop complexe.');
+        if(typeof value === 'string' && value.length > 10000) throw new Error('Texte trop long.');
+        if(typeof value === 'number' && !Number.isFinite(value)) throw new Error('Nombre invalide.');
+        if(value && typeof value === 'object') {
+            if(Object.keys(value).length > 20000) throw new Error('Trop de données dans une section.');
+            for(const key of Object.keys(value)) { if(['__proto__','prototype','constructor'].includes(key)) throw new Error('Clé de données non autorisée.'); safeTree(value[key], depth+1); }
         }
+    }
+    function numberMap(value) { if(!isObject(value)) throw new Error('Liste de nombres invalide.'); for(const n of Object.values(value)) if(typeof n !== 'number' || !Number.isFinite(n) || n < 0) throw new Error('Les nombres doivent être positifs ou nuls.'); return value; }
+    function stringList(value) { if(!Array.isArray(value) || value.some(v=>typeof v !== 'string')) throw new Error('Liste de textes invalide.'); return value; }
+    function normaliseDraft(value) {
+        if(!isObject(value)) throw new Error('Saisie invalide.'); safeTree(value);
+        const result = Object.assign(freshData(), cloneData(value));
+        if(!isObject(result.headerInfo)) throw new Error('En-tête invalide.');
+        for(const value of Object.values(result.headerInfo)) if(typeof value !== 'string') throw new Error('Texte d’en-tête invalide.');
+        numberMap(result.inputs); numberMap(result.productionData); numberMap({global:result.globalProduction});
+        stringList(result.customOps); stringList(result.customLocations);
+        if(typeof result.copyrightText !== 'string' || typeof result.includeHalfDayInRecap !== 'boolean') throw new Error('Paramètres invalides.');
+        if(!isObject(result.extraInfo)) throw new Error('Mouvements invalides.');
+        result.extraInfo = Object.assign(freshData().extraInfo, result.extraInfo);
+        stringList(result.extraInfo.transfers); stringList(result.extraInfo.strangers); numberMap(result.extraInfo.hires);
+        for(const list of [result.teams,result.halfTeams]) {
+            if(!Array.isArray(list)) throw new Error('Liste d’équipes invalide.');
+            for(const team of list) {
+                if(!isObject(team) || typeof team.name !== 'string' || !['maroc','africain'].includes(team.type)) throw new Error('Équipe invalide.');
+                team.ops = team.ops || [];
+                if(!Array.isArray(team.ops)) throw new Error('Opérations invalides.');
+                for(const key of ['startT','endT','matricule','depart','vehicleType','transportMode','serre']) if(team[key] !== undefined && typeof team[key] !== 'string') throw new Error('Information d’équipe invalide.');
+                for(const key of ['startT','endT']) if(team[key] && !/^([01]\d|2[0-3]):[0-5]\d$/.test(team[key])) throw new Error('Heure invalide.');
+                if(team.transportMode && !['transport','secteur','douar'].includes(team.transportMode)) throw new Error('Transport invalide.');
+                for(const op of team.ops) { if(!isObject(op) || typeof op.name !== 'string' || (op.source !== undefined && typeof op.source !== 'string') || (op.customCat !== undefined && !['MO','FF','PF'].includes(op.customCat))) throw new Error('Opération invalide.'); numberMap({count:op.count}); }
+            }
+        }
+        return result;
+    }
+    function normaliseReport(value) {
+        if(!isObject(value) || !isObject(value.stats) || !isObject(value.raw)) throw new Error('Rapport invalide.');
+        safeTree(value); const report = cloneData(value); report.raw = normaliseDraft(report.raw);
+        if(report.stats.full) numberMap(report.stats.full);
+        if(report.stats.half) { const {ops,...counts} = report.stats.half; numberMap(counts); if(ops) numberMap(ops); }
+        for(const key of ['globalOps','transportCounts']) if(report.stats[key]) numberMap(report.stats[key]);
+        if(report.revisions) { if(!Array.isArray(report.revisions) || report.revisions.some(r=>r.revisions)) throw new Error('Versions invalides.'); report.revisions = report.revisions.map(normaliseReport); }
+        return report;
+    }
+    function normaliseHistory(value) { if(!isObject(value)) throw new Error('Archives invalides.'); safeTree(value); const history = {}; for(const [date,report] of Object.entries(value)) { if(!validDate(date)) throw new Error('Date d’archive invalide.'); history[date] = normaliseReport(report); } return history; }
+    function readHistory() { return normaliseHistory(JSON.parse(localStorage.getItem(STORAGE.history) || '{}')); }
+    function recoverTransaction() {
+        const raw = localStorage.getItem(STORAGE.journal); if(!raw) return;
+        const previous = JSON.parse(raw);
+        if(!isObject(previous) || Object.keys(previous).some(key=>!DATA_KEYS.includes(key)) || Object.values(previous).some(value=>value !== null && typeof value !== 'string')) throw new Error('Récupération nécessaire. Exportez les données avant toute modification.');
+        for(const [key,value] of Object.entries(previous)) { if(value === null) localStorage.removeItem(key); else localStorage.setItem(key,value); }
+        localStorage.removeItem(STORAGE.journal);
+    }
+    function writeTransaction(updates) {
+        if(storageBlocked) return false;
+        let started = false;
+        try {
+            const previous = {}; for(const key of Object.keys(updates)) previous[key] = localStorage.getItem(key);
+            localStorage.setItem(STORAGE.journal, JSON.stringify(previous)); started = true;
+            for(const [key,value] of Object.entries(updates)) { if(value === null) localStorage.removeItem(key); else localStorage.setItem(key,value); }
+            localStorage.removeItem(STORAGE.journal); unsavedChanges = false; return true;
+        } catch(error) {
+            if(started) { try { recoverTransaction(); } catch { storageBlocked = true; } }
+            storageError(error); return false;
+        }
+    }
+    function hasDailyActivity(data) {
+        return Object.values(data.inputs).some(n=>n>0) || data.globalProduction>0 || Object.values(data.productionData).some(n=>n>0) || [...data.teams,...data.halfTeams].some(t=>(t.ops||[]).some(op=>op.count>0)) || data.extraInfo.transfers.length>0 || data.extraInfo.strangers.length>0 || Object.values(data.extraInfo.hires).some(n=>n>0);
+    }
+    function hasDraftInformation(data) {
+        return hasDailyActivity(data) || data.teams.length>0 || data.halfTeams.length>0 || Object.values(data.headerInfo).some(value=>value.trim()) || data.customOps.length>0 || data.customLocations.length>0 || data.copyrightText!==freshData().copyrightText || data.includeHalfDayInRecap;
+    }
+    function clearedCounts(data) {
+        const next = cloneData(data); for(const key of Object.keys(next.inputs)) next.inputs[key] = 0;
+        for(const team of [...next.teams,...next.halfTeams]) for(const op of (team.ops||[])) op.count = 0;
+        for(const team of next.halfTeams) { team.startT = ''; team.endT = ''; }
+        next.extraInfo = freshData().extraInfo; next.productionData = {}; next.globalProduction = 0; return next;
+    }
+    function reportWithoutVersions(record) { const copy = cloneData(record); delete copy.revisions; return copy; }
+    function combineReports(current, incoming, keepCurrent = false) {
+        if(!current) return cloneData(incoming);
+        const primary = reportWithoutVersions(keepCurrent ? current : incoming);
+        const versions = [keepCurrent ? incoming : current,...(current.revisions||[]),...(incoming.revisions||[])];
+        const seen = new Set([JSON.stringify({raw:primary.raw,stats:primary.stats})]);
+        primary.revisions = versions.map(reportWithoutVersions).filter(record=> { const id=JSON.stringify({raw:record.raw,stats:record.stats}); if(seen.has(id)) return false; seen.add(id); return true; });
+        if(!primary.revisions.length) delete primary.revisions;
+        return primary;
+    }
+    function currentReport() { return {stats:cloneData(calculateStats()),raw:cloneData(appData),savedAt:new Date().toISOString()}; }
+    function refreshDataViews() { renderIndividualInputs(); renderExtraInfoInputs(); renderExtraInfoSummary(); renderTeams('full'); renderTeams('half'); document.getElementById('global-prod-input').value=appData.globalProduction||''; calculateStats(); }
+    function ensureWorkingDay() {
+        if(storageBlocked) { storageStatus('Lecture seule : rechargez la page après avoir exporté vos données pour résoudre le problème de stockage.',true); return false; }
+        const today = todayString(); if(workingDate === today) return true;
+        try {
+            const history = readHistory(); const next = clearedCounts(appData);
+            if(workingDate && hasDailyActivity(appData)) history[workingDate] = combineReports(history[workingDate],currentReport());
+            const updates = {[STORAGE.history]:JSON.stringify(history),[STORAGE.draft]:JSON.stringify(next),[STORAGE.active]:today,[STORAGE.closed]:null};
+            if(!writeTransaction(updates)) return false;
+            appData=next; workingDate=today; refreshDataViews(); savedStatus(`Nouvelle journée : ${today}. Les rapports précédents sont conservés.`); return true;
+        } catch(error) { storageError(error); return false; }
+    }
+
+    function init() {
+        try {
+            recoverTransaction();
+            const saved = localStorage.getItem(STORAGE.draft);
+            if(saved) appData = normaliseDraft(JSON.parse(saved));
+            readHistory();
+            workingDate = localStorage.getItem(STORAGE.active) || todayString();
+            if(!validDate(workingDate)) throw new Error('Date locale invalide.');
+            ensureWorkingDay();
+            if(!localStorage.getItem(STORAGE.active)) localStorage.setItem(STORAGE.active,workingDate);
+        } catch(error) { storageBlocked=true; storageError(error); }
 
         const datalist = document.getElementById('location-list');
         const defaults = ["S01","S02","S03","S04","S05","S06","S07","S08","S09","S10","S11","S12","S13","S14","S15","S16","S17","S18","S19","S20","Zone Emballage","Depot","Administration"];
@@ -519,13 +657,6 @@
             datalist.innerHTML = "";
             allLocs.forEach(loc => { const opt = document.createElement('option'); opt.value = loc; datalist.appendChild(opt); });
         }
-
-        let lastActiveDate = null;
-        try { lastActiveDate = localStorage.getItem('agri_last_active_date'); } catch(e) {}
-        const now = new Date();
-        const today = `${now.getDate().toString().padStart(2,'0')}/${(now.getMonth()+1).toString().padStart(2,'0')}/${now.getFullYear()}`;
-        if (lastActiveDate && lastActiveDate !== today) silentArchive(lastActiveDate);
-        try { localStorage.setItem('agri_last_active_date', today); } catch(e) {}
 
         let theme = 'light';
         try { theme = localStorage.getItem('agri_theme'); } catch(e) {}
@@ -544,18 +675,17 @@
 
         updateCopyrightDisplay();
         renderHeaderInfo(); renderIndividualInputs(); renderExtraInfoInputs(); renderExtraInfoSummary(); renderTeams('full'); renderTeams('half'); 
-        try { calculateStats(); } catch(e) { console.error("Calc Error Init:", e); }
+        try { calculateStats(); savedStatus(); } catch(e) { storageError(e); }
     }
 
     function toggleTheme() {
-        const current = document.documentElement.getAttribute('data-theme');
-        if(current === 'dark') { document.documentElement.removeAttribute('data-theme'); try{localStorage.setItem('agri_theme', 'light');}catch(e){} } 
-        else { document.documentElement.setAttribute('data-theme', 'dark'); try{localStorage.setItem('agri_theme', 'dark');}catch(e){} }
+        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        try { localStorage.setItem(STORAGE.theme,next); document.documentElement.setAttribute('data-theme',next); } catch(error) { storageError(error); }
     }
 
     function updateCopyright(val) { appData.copyrightText = val; saveAndCalc(); updateCopyrightDisplay(); }
     function updateCopyrightDisplay() { document.getElementById('copyright-footer').innerText = appData.copyrightText ? `VBF 01 | Dev by ${appData.copyrightText}` : ''; }
-    function updateGlobalProduction(val) { appData.globalProduction = parseFloat(val) || 0; saveAndCalc(); calculateStats(); }
+    function updateGlobalProduction(val) { appData.globalProduction = nonNegative(val); saveAndCalc(); calculateStats(); }
     function toggleHalfDayRecap(isChecked) {
         appData.includeHalfDayInRecap = isChecked;
         document.getElementById('sidebar-hd-toggle').checked = isChecked;
@@ -594,15 +724,15 @@
         document.getElementById('inp-emb-nouveau').value = appData.extraInfo.hires.nouveau || '';
         document.getElementById('inp-emb-af').value = appData.extraInfo.hires.af || '';
         const container = document.getElementById('movements-input-list'); container.innerHTML = '';
-        appData.extraInfo.transfers.forEach((txt, idx) => { container.innerHTML += `<div class="mov-item"><span>Transfert : ${txt.replace(/.* : /,'')}</span> <span class="mov-remove" onclick="removeMovement('transfert', ${idx})">&times;</span></div>`; });
-        appData.extraInfo.strangers.forEach((txt, idx) => { container.innerHTML += `<div class="mov-item etranger"><span>Étranger : ${txt.replace(/.* : /,'')}</span> <span class="mov-remove" onclick="removeMovement('etranger', ${idx})">&times;</span></div>`; });
+        appData.extraInfo.transfers.forEach((txt, idx) => { container.innerHTML += `<div class="mov-item"><span>Transfert : ${escapeHTML(txt.replace(/.* : /,''))}</span> <span class="mov-remove" onclick="removeMovement('transfert', ${idx})">&times;</span></div>`; });
+        appData.extraInfo.strangers.forEach((txt, idx) => { container.innerHTML += `<div class="mov-item etranger"><span>Étranger : ${escapeHTML(txt.replace(/.* : /,''))}</span> <span class="mov-remove" onclick="removeMovement('etranger', ${idx})">&times;</span></div>`; });
     }
     function renderExtraInfoSummary() {
         const tDiv = document.getElementById('summary-transfers'), sDiv = document.getElementById('summary-strangers');
         tDiv.innerHTML = appData.extraInfo.transfers.length ? '' : '<div style="color:var(--text-muted); font-style:italic;">Aucun transfert sortant</div>';
-        appData.extraInfo.transfers.forEach(t => tDiv.innerHTML += `<div style="color:var(--secondary); font-weight:700;">${t}</div>`);
+        appData.extraInfo.transfers.forEach(t => tDiv.innerHTML += `<div style="color:var(--secondary); font-weight:700;">${escapeHTML(t)}</div>`);
         sDiv.innerHTML = appData.extraInfo.strangers.length ? '' : '<div style="color:var(--text-muted); font-style:italic;">Aucun étranger entrant</div>';
-        appData.extraInfo.strangers.forEach(s => sDiv.innerHTML += `<div style="color:var(--info); font-weight:700;">${s}</div>`);
+        appData.extraInfo.strangers.forEach(s => sDiv.innerHTML += `<div style="color:var(--info); font-weight:700;">${escapeHTML(s)}</div>`);
         document.getElementById('sum-emb-ancien').innerText = appData.extraInfo.hires.ancien || 0;
         document.getElementById('sum-emb-nouveau').innerText = appData.extraInfo.hires.nouveau || 0;
         document.getElementById('sum-emb-af').innerText = appData.extraInfo.hires.af || 0;
@@ -631,12 +761,12 @@
                     if (mode === 'half') {
                         const dur = calcDuration(team.startT, team.endT);
                         if(dur) badgesHtml += `<span class="duration-badge">${dur}</span>`;
-                        timeHtml = `<div class="time-inputs"><input type="time" value="${team.startT||''}" onchange="updateTeamTime(${realIndex}, 'startT', this.value)"><input type="time" value="${team.endT||''}" onchange="updateTeamTime(${realIndex}, 'endT', this.value)"></div>`;
+                        timeHtml = `<div class="time-inputs"><input type="time" value="${escapeHTML(team.startT||'')}" onchange="updateTeamTime(${realIndex}, 'startT', this.value)"><input type="time" value="${escapeHTML(team.endT||'')}" onchange="updateTeamTime(${realIndex}, 'endT', this.value)"></div>`;
                     }
 
                     let opsHtml = '';
                     team.ops.forEach((op, opIdx) => {
-                        opsHtml += `<div class="op-row"><span>${op.name}</span><div><input type="number" class="op-input" value="${op.count}" onchange="updateOpCount('${mode}', ${realIndex}, ${opIdx}, this.value)" onclick="this.select()"><span class="op-delete" onclick="removeOp('${mode}', ${realIndex}, ${opIdx})">&times;</span></div></div>`;
+                        opsHtml += `<div class="op-row"><span>${escapeHTML(op.name)}</span><div><input type="number" min="0" class="op-input" value="${op.count}" onchange="updateOpCount('${mode}', ${realIndex}, ${opIdx}, this.value)" onclick="this.select()"><span class="op-delete" onclick="removeOp('${mode}', ${realIndex}, ${opIdx})">&times;</span></div></div>`;
                     });
                     
                     const tm = team.transportMode || 'transport'; 
@@ -645,12 +775,12 @@
                     let busIcon = showTrans ? '🚌' : '👁️‍🗨️';
                     
                     if(tm === 'transport') {
-                        infoRow = `<div class="team-info-display">${busIcon} <div class="info-bit"><span class="info-label">Type:</span> ${team.vehicleType || '-'}</div><div class="info-bit"><span class="info-label">Mat:</span> ${team.matricule || '-'}</div><div class="info-bit"><span class="info-label">Dep:</span> ${team.depart || '-'}</div><div class="info-bit"><span class="info-label">Lieu:</span> ${team.serre || '-'}</div></div>`;
+                        infoRow = `<div class="team-info-display">${busIcon} <div class="info-bit"><span class="info-label">Type:</span> ${escapeHTML(team.vehicleType || '-')}</div><div class="info-bit"><span class="info-label">Mat:</span> ${escapeHTML(team.matricule || '-')}</div><div class="info-bit"><span class="info-label">Dep:</span> ${escapeHTML(team.depart || '-')}</div><div class="info-bit"><span class="info-label">Lieu:</span> ${escapeHTML(team.serre || '-')}</div></div>`;
                     } else {
-                        infoRow = `<div class="team-info-display" style="justify-content:center;">${busIcon} <span style="font-weight:bold; color:var(--text);">${tm === 'secteur' ? '🏠 SECTEUR' : '🚶 DOUAR'}</span><div class="info-bit" style="margin-left:10px;"><span class="info-label">Lieu:</span> ${team.serre || '-'}</div></div>`;
+                        infoRow = `<div class="team-info-display" style="justify-content:center;">${busIcon} <span style="font-weight:bold; color:var(--text);">${tm === 'secteur' ? '🏠 SECTEUR' : '🚶 DOUAR'}</span><div class="info-bit" style="margin-left:10px;"><span class="info-label">Lieu:</span> ${escapeHTML(team.serre || '-')}</div></div>`;
                     }
                     
-                    const escapedName = team.name.replace(/'/g, "&apos;").replace(/"/g, "&quot;");
+                    const escapedName = escapeHTML(team.name);
 
                     const editForm = `
                         <div id="team-edit-${mode}-${realIndex}" class="team-edit-form">
@@ -664,15 +794,15 @@
                             </div>
                             <div style="${tm!=='transport'?'display:none':''}; margin-bottom:8px;">
                                 <div class="edit-row">
-                                    <input type="text" list="vehicle-list" class="edit-input" placeholder="Type" value="${team.vehicleType||''}" onchange="updateTeamMeta('${mode}', ${realIndex}, 'vehicleType', this.value)">
-                                    <input type="text" class="edit-input" placeholder="Matricule" value="${team.matricule||''}" onchange="updateTeamMeta('${mode}', ${realIndex}, 'matricule', this.value)">
-                                    <input type="text" class="edit-input" placeholder="Départ" value="${team.depart||''}" onchange="updateTeamMeta('${mode}', ${realIndex}, 'depart', this.value)">
+                                    <input type="text" list="vehicle-list" class="edit-input" placeholder="Type" value="${escapeHTML(team.vehicleType||'')}" onchange="updateTeamMeta('${mode}', ${realIndex}, 'vehicleType', this.value)">
+                                    <input type="text" class="edit-input" placeholder="Matricule" value="${escapeHTML(team.matricule||'')}" onchange="updateTeamMeta('${mode}', ${realIndex}, 'matricule', this.value)">
+                                    <input type="text" class="edit-input" placeholder="Départ" value="${escapeHTML(team.depart||'')}" onchange="updateTeamMeta('${mode}', ${realIndex}, 'depart', this.value)">
                                 </div>
                             </div>
                             <div style="display:flex; justify-content:space-between; align-items:center; margin-top:5px; background:rgba(0,0,0,0.02); padding:5px; border-radius:4px;">
                                 <div style="flex:1; margin-right:10px;">
                                     <label style="font-size:0.8em; font-weight:bold; color:var(--text-muted);">Lieu / Serre :</label>
-                                    <input type="text" list="location-list" class="edit-input" style="width:100%;" placeholder="S.." value="${team.serre||''}" onchange="updateTeamMeta('${mode}', ${realIndex}, 'serre', this.value)">
+                                    <input type="text" list="location-list" class="edit-input" style="width:100%;" placeholder="S.." value="${escapeHTML(team.serre||'')}" onchange="updateTeamMeta('${mode}', ${realIndex}, 'serre', this.value)">
                                 </div>
                                 <label class="edit-checkbox-container" style="cursor:pointer;"><input type="checkbox" ${showTrans?'checked':''} onchange="updateTeamMeta('${mode}', ${realIndex}, 'showInTransport', this.checked)"> Afficher Transp.</label>
                             </div>
@@ -683,7 +813,7 @@
                     container.innerHTML += `
                         <div class="team-card ${team.type}">
                             <div class="team-header">
-                                <div class="team-title-row"><span class="team-name-text">${team.name}</span>${badgesHtml}</div>
+                                <div class="team-title-row"><span class="team-name-text">${escapeHTML(team.name)}</span>${badgesHtml}</div>
                                 <div class="team-actions"><span class="action-icon edit-icon" onclick="toggleTeamEdit('${mode}', ${realIndex})">✎</span><span class="action-icon delete-icon" onclick="removeTeam('${mode}', ${realIndex})">🗑️</span></div>
                             </div>
                             ${infoRow}${editForm}${timeHtml}
@@ -720,13 +850,16 @@
 
         Array.from(activeSerres).sort().forEach(s => {
             let val = appData.productionData[s] || 0;
-            container.innerHTML += `<div class="rendement-row"><span class="rendement-label">${s}</span><input type="number" class="rendement-input" value="${val}" onchange="updateProductionData('${s}', this.value)" placeholder="Kg"></div>`;
+            const row = document.createElement('div'); row.className = 'rendement-row';
+            const label = document.createElement('span'); label.className = 'rendement-label'; label.textContent = s;
+            const input = document.createElement('input'); input.type='number'; input.min='0'; input.className='rendement-input'; input.value=val; input.placeholder='Kg'; input.setAttribute('aria-label','Production en kg : '+s); input.onchange=()=>updateProductionData(s,input.value);
+            row.append(label,input); container.appendChild(row);
         });
     }
 
-    function updateProductionData(serre, val) { appData.productionData[serre] = parseFloat(val) || 0; saveAndCalc(); calculateStats(); }
-    function updateIndividualInput(label, val) { appData.inputs[label] = parseInt(val) || 0; saveAndCalc(); }
-    function updateEmbauche(type, val) { appData.extraInfo.hires[type] = parseInt(val) || 0; saveAndCalc(); }
+    function updateProductionData(serre, val) { appData.productionData[serre] = nonNegative(val); saveAndCalc(); calculateStats(); }
+    function updateIndividualInput(label, val) { appData.inputs[label] = Math.floor(nonNegative(val)); saveAndCalc(); }
+    function updateEmbauche(type, val) { appData.extraInfo.hires[type] = Math.floor(nonNegative(val)); saveAndCalc(); }
     
     function updateTeamMeta(mode, idx, field, val) { 
         if(mode === 'full') appData.teams[idx][field] = val; else appData.halfTeams[idx][field] = val; 
@@ -748,7 +881,7 @@
     function closeMovModal() { document.getElementById('movementModal').style.display = 'none'; }
     function confirmMovement() {
         let type = document.getElementById('mov-type').value; if(type === 'Autre') type = document.getElementById('mov-type-custom').value.trim();
-        const count = document.getElementById('input-mov-qty').value;
+        const count = Math.floor(nonNegative(document.getElementById('input-mov-qty').value));
         let loc = document.getElementById('mov-loc').value; if(loc === 'Autre') loc = document.getElementById('mov-loc-custom').value.trim();
         if(!type || !count || !loc) { alert("Remplir tous les champs"); return; }
         let typeStr = type; if(parseInt(count) > 1 && !type.endsWith('S') && type !== "Autre") typeStr += "S";
@@ -758,7 +891,7 @@
     }
     function removeMovement(type, idx) { if(!confirm("Supprimer ?")) return; if(type === 'transfert') appData.extraInfo.transfers.splice(idx, 1); else appData.extraInfo.strangers.splice(idx, 1); renderExtraInfoInputs(); renderExtraInfoSummary(); saveAndCalc(); }
 
-    function updateOpCount(mode, teamIdx, opIdx, val) { const team = mode === 'full' ? appData.teams[teamIdx] : appData.halfTeams[teamIdx]; team.ops[opIdx].count = parseInt(val) || 0; calculateStats(); try { localStorage.setItem('agri_draft_v12', JSON.stringify(appData)); } catch(e){} renderTeams(mode); }
+    function updateOpCount(mode, teamIdx, opIdx, val) { const team = mode === 'full' ? appData.teams[teamIdx] : appData.halfTeams[teamIdx]; team.ops[opIdx].count = Math.floor(nonNegative(val)); saveAndCalc(); renderTeams(mode); }
     function promptAddTeam(mode) { const name = prompt("Nom de l'équipe :"); if (!name) return; let type = 'maroc'; if (confirm("Est-ce une équipe AFRICAINE ?\nOK = Africaine 🌍\nAnnuler = Marocaine 🇲🇦")) type = 'africain'; const newTeam = { name, type, ops: [], startT:'', endT:'', matricule:'', depart:'', vehicleType:'', transportMode: 'transport', serre:'', showInTransport: true }; if (mode === 'full') appData.teams.push(newTeam); else appData.halfTeams.push(newTeam); renderTeams(mode); saveAndCalc(); }
     function removeTeam(mode, index) { if (!confirm("Supprimer cette équipe ?")) return; if (mode === 'full') appData.teams.splice(index, 1); else appData.halfTeams.splice(index, 1); renderTeams(mode); saveAndCalc(); }
     function removeOp(mode, teamIdx, opIdx) { const team = mode === 'full' ? appData.teams[teamIdx] : appData.halfTeams[teamIdx]; team.ops.splice(opIdx, 1); renderTeams(mode); saveAndCalc(); }
@@ -796,7 +929,7 @@
     function showQtyInput() { document.getElementById('selected-op-name').innerText = selectedOp; document.getElementById('op-qty-container').style.display = 'block'; document.getElementById('btn-custom-op').style.display = 'none'; document.getElementById('input-op-qty').focus(); }
     
     function confirmAddOp() { 
-        const count = parseInt(document.getElementById('input-op-qty').value); 
+        const count = Math.floor(nonNegative(document.getElementById('input-op-qty').value));
         if(isNaN(count) || count <= 0) { alert("Veuillez entrer un nombre valide."); return; } 
         const customCat = document.getElementById('op-cat-select').value; 
         const sourceVal = document.getElementById('op-source-select').value;
@@ -814,7 +947,7 @@
         renderProductionInputs(); 
 
         let s = { m_mo: 0, m_ff: 0, m_pf: 0, m_gard: 0, a_mo: 0, a_enc: 0 };
-        let globalOps = {}; 
+        let globalOps = Object.create(null);
         const manualInputs = { "Poste Fixe": appData.inputs["POSTE FIXE"] || 0, "Contrôleur": appData.inputs["CONTRÔLEUR"] || 0, "Faux Fixe": appData.inputs["FAUX FIXE"] || 0, "Gardiens": appData.inputs["GARDIENS"] || 0 };
         for (const [key, val] of Object.entries(manualInputs)) { if (val > 0) globalOps[key] = val; }
 
@@ -824,7 +957,7 @@
         let recTeamsMaroc = []; let recTeamsAfricain = [];
         let africainTeamsList = []; let africainSum = 0;
         let transportList = [], sansTransList = [], transTotal = {count:0, ppl:0};
-        let rendementData = {}; let globalRecolteWorkers = 0; let activeSerresCount = 0;
+        let rendementData = Object.create(null); let globalRecolteWorkers = 0; let activeSerresCount = 0;
 
         function processTeam(team, isHalfDay) {
             let teamTotal = 0;
@@ -881,7 +1014,7 @@
             }
         }
         
-        let transportCounts = {};
+        let transportCounts = Object.create(null);
         [...appData.teams, ...appData.halfTeams].forEach(t => transportCounts[t.name] = 0);
         let teamsForTransport = appData.teams.slice();
         if (appData.includeHalfDayInRecap) teamsForTransport = teamsForTransport.concat(appData.halfTeams);
@@ -923,7 +1056,7 @@
             let totalGlobal = 0;
             if(Object.keys(globalOps).length === 0) mainOpsContainer.innerHTML = '<div style="text-align:center;color:#888">Aucune opération</div>';
             else { 
-                for(const [key, val] of Object.entries(globalOps)) { totalGlobal += val; let div = document.createElement('div'); div.innerHTML = `<span>${key}</span> <b>${val}</b>`; mainOpsContainer.appendChild(div); }
+                for(const [key, val] of Object.entries(globalOps)) { totalGlobal += val; let div = document.createElement('div'); div.innerHTML = `<span>${escapeHTML(key)}</span> <b>${val}</b>`; mainOpsContainer.appendChild(div); }
                 mainOpsContainer.innerHTML += `<div style="border-top:2px dashed var(--text-light); margin-top:8px; padding-top:5px; text-align:right; font-weight:900; font-size:1.1em; color:var(--primary);">TOTAL GLOBAL : ${totalGlobal}</div>`;
             }
         });
@@ -931,7 +1064,7 @@
         document.querySelectorAll('#africain-summary-list').forEach(afList => {
             afList.innerHTML = '';
             if(africainTeamsList.length === 0) afList.innerHTML = '<li style="text-align:center; color:var(--text-muted);">Aucune équipe africaine</li>';
-            else { africainTeamsList.forEach(t => { afList.innerHTML += `<li class="hd-sum-item"><span>${t.name}</span> <span class="hd-sum-data">${t.count}</span></li>`; }); }
+            else { africainTeamsList.forEach(t => { afList.innerHTML += `<li class="hd-sum-item"><span>${escapeHTML(t.name)}</span> <span class="hd-sum-data">${t.count}</span></li>`; }); }
         });
         safeText('africain-sum-total', africainSum);
 
@@ -940,8 +1073,8 @@
             const sansTransListDOM = transCard.querySelector('#sans-transport-list');
             if(transListDOM && sansTransListDOM) {
                 transListDOM.innerHTML = ''; sansTransListDOM.innerHTML = '';
-                if(sansTransList.length > 0) { sansTransListDOM.innerHTML = '<div class="hd-sum-group-title">SANS TRANSPORT</div>'; sansTransList.forEach(t => { let icon = t.mode === 'secteur' ? '🏠' : '🚶'; sansTransListDOM.innerHTML += `<div class="hd-sum-item"><span>${icon} ${t.name}</span> <span class="hd-sum-data">${t.count}</span></div>`; }); }
-                if(transportList.length > 0) { transportList.forEach(t => { transListDOM.innerHTML += `<li class="hd-sum-item" style="flex-direction:column; align-items:flex-start;"><div style="width:100%; display:flex; justify-content:space-between;"><span style="font-weight:bold;">${t.name}</span> <span class="hd-sum-data">${t.count}</span></div><div style="font-size:0.8em; color:var(--text-muted); width:100%;">${t.type} | ${t.mat} | ${t.dep}</div></li>`; }); } 
+                if(sansTransList.length > 0) { sansTransListDOM.innerHTML = '<div class="hd-sum-group-title">SANS TRANSPORT</div>'; sansTransList.forEach(t => { let icon = t.mode === 'secteur' ? '🏠' : '🚶'; sansTransListDOM.innerHTML += `<div class="hd-sum-item"><span>${icon} ${escapeHTML(t.name)}</span> <span class="hd-sum-data">${t.count}</span></div>`; }); }
+                if(transportList.length > 0) { transportList.forEach(t => { transListDOM.innerHTML += `<li class="hd-sum-item" style="flex-direction:column; align-items:flex-start;"><div style="width:100%; display:flex; justify-content:space-between;"><span style="font-weight:bold;">${escapeHTML(t.name)}</span> <span class="hd-sum-data">${t.count}</span></div><div style="font-size:0.8em; color:var(--text-muted); width:100%;">${escapeHTML(t.type)} | ${escapeHTML(t.mat)} | ${escapeHTML(t.dep)}</div></li>`; }); }
                 else { transListDOM.innerHTML = '<li style="text-align:center; color:var(--text-muted);">Aucun transport</li>'; }
             }
         });
@@ -951,8 +1084,8 @@
             recList.innerHTML = '';
             if(recTeamsAfricain.length === 0 && recTeamsMaroc.length === 0) { recList.innerHTML = '<li style="text-align:center; color:var(--text-muted);">Aucune équipe de récolte</li>'; } 
             else {
-                if(recTeamsAfricain.length > 0) { recList.innerHTML += `<div class="hd-sum-group-title">🌍 AFRICAINS</div>`; recTeamsAfricain.forEach(t => { recList.innerHTML += `<li class="hd-sum-item"><span>ÉQ : ${t.name}</span> <span class="hd-sum-data">CAP:${t.cap} | RÉC:${t.rec} | DÉG:${t.deg}</span></li>`; }); }
-                if(recTeamsMaroc.length > 0) { recList.innerHTML += `<div class="hd-sum-group-title">🇲🇦 MAROCAINS</div>`; recTeamsMaroc.forEach(t => { recList.innerHTML += `<li class="hd-sum-item"><span>ÉQ : ${t.name}</span> <span class="hd-sum-data">CAP:${t.cap} | RÉC:${t.rec} | DÉG:${t.deg}</span></li>`; }); }
+                if(recTeamsAfricain.length > 0) { recList.innerHTML += `<div class="hd-sum-group-title">🌍 AFRICAINS</div>`; recTeamsAfricain.forEach(t => { recList.innerHTML += `<li class="hd-sum-item"><span>ÉQ : ${escapeHTML(t.name)}</span> <span class="hd-sum-data">CAP:${t.cap} | RÉC:${t.rec} | DÉG:${t.deg}</span></li>`; }); }
+                if(recTeamsMaroc.length > 0) { recList.innerHTML += `<div class="hd-sum-group-title">🇲🇦 MAROCAINS</div>`; recTeamsMaroc.forEach(t => { recList.innerHTML += `<li class="hd-sum-item"><span>ÉQ : ${escapeHTML(t.name)}</span> <span class="hd-sum-data">CAP:${t.cap} | RÉC:${t.rec} | DÉG:${t.deg}</span></li>`; }); }
             }
         });
         safeHTML('rec-card-footer', `<div style="width:100%; border-bottom:1px dashed var(--text-muted); margin-bottom:5px; padding-bottom:5px; font-size:0.9em; font-weight:600;"><strong>MAROCAINS</strong><br>Encadrement : ${recStats.mar.enc} | Récolte : ${recStats.mar.rec} | Dégagement : ${recStats.mar.deg}</div><div style="width:100%; font-size:0.9em; font-weight:600;"><strong>AFRICAINS</strong><br>Encadrement : ${recStats.afr.enc} | Récolte : ${recStats.afr.rec} | Dégagement : ${recStats.afr.deg}</div>`);
@@ -963,13 +1096,13 @@
             const serres = Object.keys(rendementData).sort();
             activeSerresCount = serres.length; 
             if(serres.length === 0) rendList.innerHTML = '<li style="text-align:center; color:var(--text-muted);">Aucune donnée</li>';
-            else { serres.forEach(s => { let ppl = rendementData[s].people; let kgs = appData.productionData[s] || 0; let avg = ppl > 0 ? (kgs / ppl).toFixed(2) : 0; rendList.innerHTML += `<li class="hd-sum-item"><span>${s} (Pers: ${ppl})</span> <span class="hd-sum-data">${kgs} Kg | <b>${avg}</b> Kg/p</span></li>`; }); }
+            else { serres.forEach(s => { let ppl = rendementData[s].people; let kgs = appData.productionData[s] || 0; let avg = ppl > 0 ? (kgs / ppl).toFixed(2) : 0; rendList.innerHTML += `<li class="hd-sum-item"><span>${escapeHTML(s)} (Pers: ${ppl})</span> <span class="hd-sum-data">${kgs} Kg | <b>${avg}</b> Kg/p</span></li>`; }); }
         });
         let avgPerSerre = activeSerresCount > 0 ? (appData.globalProduction / activeSerresCount).toFixed(2) : 0;
         let globalAvg = globalRecolteWorkers > 0 ? (appData.globalProduction / globalRecolteWorkers).toFixed(2) : 0;
         safeText('rend-global-avg', globalAvg + " Kg/P"); safeText('rend-serre-avg', avgPerSerre + " Kg/S"); safeText('rend-global-total', "TOTAL PRODUCTION : " + appData.globalProduction + " Kg");
 
-        let h_mo = 0, h_enc = 0, h_ops_totals = {}, hd_stats = {rec:0, deg:0, enc:0};
+        let h_mo = 0, h_enc = 0, h_ops_totals = Object.create(null), hd_stats = {rec:0, deg:0, enc:0};
         
         let hdTeamsList = [];
         appData.halfTeams.forEach(team => {
@@ -990,7 +1123,7 @@
         hdTeamsList.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
         
         hdTeamsList.forEach(t => {
-            hdCardListHtml += `<li class="hd-sum-item"><span>${t.displayTime} | ${t.name}</span> <span class="hd-sum-data">${t.count} Prs</span></li>`;
+            hdCardListHtml += `<li class="hd-sum-item"><span>${escapeHTML(t.displayTime)} | ${escapeHTML(t.name)}</span> <span class="hd-sum-data">${t.count} Prs</span></li>`;
         });
         
         let activeHdTeamsCount = appData.halfTeams.filter(t => t.ops && t.ops.reduce((a,b)=>a+b.count,0) > 0).length;
@@ -1016,32 +1149,36 @@
         return { full: s, half: { mo: h_mo, enc: h_enc, count: activeHdTeamsCount, ops: h_ops_totals }, header: appData.headerInfo, extra: appData.extraInfo, globalOps: globalOps, transportCounts: transportCounts, rendement: rendementData };
     }
 
-    function saveAndCalc() { 
-        try { 
-            calculateStats(); 
-            localStorage.setItem('agri_draft_v12', JSON.stringify(appData)); 
-        } catch(e) { console.error("Save Error:", e); } 
+    function saveAndCalc() {
+        if(storageBlocked) { storageError(new Error('Stockage en lecture seule.')); return false; }
+        try { calculateStats(); localStorage.setItem(STORAGE.draft,JSON.stringify(appData)); unsavedChanges=false; savedStatus(); return true; }
+        catch(error) { storageError(error); return false; }
     }
-    
+
     function calcDuration(start, end) { if(!start || !end) return null; const [h1,m1] = start.split(':').map(Number); const [h2,m2] = end.split(':').map(Number); let diff = (h2 + m2/60) - (h1 + m1/60); if(diff < 0) diff += 24; return diff.toFixed(1) + 'h'; }
     function openNav() { document.getElementById("side-menu").style.width = "280px"; }
     function closeNav() { document.getElementById("side-menu").style.width = "0"; }
     function switchView(v) { document.querySelectorAll('.view-container').forEach(e => e.classList.remove('active')); document.getElementById('view-'+v).classList.add('active'); const h = document.getElementById('main-header'); if(v==='half') { h.classList.add('half-day-mode'); document.getElementById('header-title').innerText="Demi-Journée"; } else { h.classList.remove('half-day-mode'); document.getElementById('header-title').innerText="POINTAGE"; } closeNav(); }
 
-    function silentArchive(dateStr) { const stats = calculateStats(); try { const history = JSON.parse(localStorage.getItem('agri_history_v12') || "{}"); history[dateStr] = { stats, raw: JSON.parse(JSON.stringify(appData)) }; localStorage.setItem('agri_history_v12', JSON.stringify(history)); resetCountsOnly(); } catch(e) {} }
-    function saveDay() { if(!confirm("Clôturer la journée ?")) return; const stats = calculateStats(); const now = new Date(); const date = `${now.getDate().toString().padStart(2,'0')}/${(now.getMonth()+1).toString().padStart(2,'0')}/${now.getFullYear()}`; try { const history = JSON.parse(localStorage.getItem('agri_history_v12') || "{}"); history[date] = { stats, raw: JSON.parse(JSON.stringify(appData)) }; localStorage.setItem('agri_history_v12', JSON.stringify(history)); alert("✅ Sauvegardé : " + date); resetCountsOnly(); } catch(e) { alert("ERREUR CRITIQUE : Stockage impossible !"); } }
-    function resetCountsOnly() { 
-        for (const key in appData.inputs) { appData.inputs[key] = 0; } 
-        appData.teams.forEach(team => { 
-            if(team.ops) team.ops.forEach(op => { op.count = 0; }); 
-        }); 
-        appData.halfTeams.forEach(team => { 
-            team.startT = ''; team.endT = ''; if(team.ops) team.ops.forEach(op => { op.count = 0; }); 
-        }); 
-        appData.productionData = {}; appData.globalProduction = 0;
-        saveAndCalc(); renderIndividualInputs(); renderExtraInfoInputs(); renderExtraInfoSummary(); renderTeams('full'); renderTeams('half'); 
+    function saveDay() {
+        if(!ensureWorkingDay()) return;
+        try {
+            const history=readHistory();
+            if(history[workingDate] && !hasDailyActivity(appData)) { alert('Cette journée est déjà clôturée. Son rapport est conservé.'); return; }
+            const warning=history[workingDate] ? 'Enregistrer une nouvelle version du rapport ? La version précédente sera conservée.' : 'Clôturer la journée du '+workingDate+' ?';
+            if(!confirm(warning)) return;
+            history[workingDate]=combineReports(history[workingDate],currentReport());
+            const next=clearedCounts(appData);
+            if(!writeTransaction({[STORAGE.history]:JSON.stringify(history),[STORAGE.draft]:JSON.stringify(next),[STORAGE.active]:workingDate,[STORAGE.closed]:workingDate})) return;
+            appData=next; refreshDataViews(); savedStatus('Journée du '+workingDate+' clôturée. Rapport conservé dans les archives.'); alert('✅ Rapport sauvegardé : '+workingDate);
+        } catch(error) { storageError(error); }
     }
-    function clearData() { if(!confirm("⚠️ Attention: Cela effacera TOUT.")) return; appData = { headerInfo:{}, inputs: {}, teams: [], halfTeams: [], extraInfo: { transfers: [], strangers: [], hires: { ancien: 0, nouveau: 0, af: 0 } }, productionData: {}, copyrightText: "@hm.chb", globalProduction: 0, customLocations:[], includeHalfDayInRecap: false }; saveAndCalc(); renderHeaderInfo(); renderIndividualInputs(); renderExtraInfoInputs(); renderExtraInfoSummary(); renderTeams('full'); renderTeams('half'); }
+    function clearData() {
+        if(!confirm('Réinitialiser les équipes et la saisie actuelle ? Les rapports archivés seront conservés. Exportez une sauvegarde avant de continuer.')) return;
+        const next=freshData();
+        if(!writeTransaction({[STORAGE.draft]:JSON.stringify(next),[STORAGE.closed]:null})) return;
+        appData=next; renderHeaderInfo(); refreshDataViews(); updateCopyrightDisplay(); document.getElementById('copyright-input').value=appData.copyrightText; document.getElementById('sidebar-hd-toggle').checked=false; document.querySelectorAll('.hd-recap-toggle').forEach(el=>el.checked=false); savedStatus('Saisie réinitialisée. Archives conservées.');
+    }
 
     function searchArchive() {
         let val = document.getElementById('search-date').value.trim(); if(!val) return alert("Veuillez entrer une date.");
@@ -1051,9 +1188,10 @@
         if(y.length === 2) y = "20" + y;
         let formattedSearch = `${d}/${m}/${y}`;
         
-        const history = JSON.parse(localStorage.getItem('agri_history_v12') || "{}");
+        let history; try { history=readHistory(); } catch(error) { storageError(error); return; }
+        if(!validDate(formattedSearch)) return alert('Date invalide.');
         if(history[formattedSearch]) { showReport(formattedSearch, history[formattedSearch]); } 
-        else { let keys = Object.keys(history).sort().reverse(); let msg = "Rapport non trouvé pour le : " + formattedSearch; if(keys.length > 0) msg += "\n\nDates disponibles :\n" + keys.slice(0, 10).join('\n'); else msg += "\n\n(L'archive est vide)"; alert(msg); }
+        else { let keys = Object.keys(history).sort((a,b)=>b.split('/').reverse().join('').localeCompare(a.split('/').reverse().join(''))); let msg = "Rapport non trouvé pour le : " + formattedSearch; if(keys.length > 0) msg += "\n\nDates disponibles :\n" + keys.slice(0, 10).join('\n'); else msg += "\n\n(L'archive est vide)"; alert(msg); }
     }
 
     function generateReportHTML(date, data) {
@@ -1066,10 +1204,10 @@
         const tCounts = (data.stats && data.stats.transportCounts) ? data.stats.transportCounts : {};
         const total = (s.m_mo||0)+(s.m_ff||0)+(s.m_pf||0)+(s.m_gard||0)+(s.a_mo||0)+(s.a_enc||0);
         
-        let transList = ex.transfers && ex.transfers.length ? ex.transfers.map(t=>`<li>${t}</li>`).join('') : '<li>-</li>';
-        let stranList = ex.strangers && ex.strangers.length ? ex.strangers.map(t=>`<li>${t}</li>`).join('') : '<li>-</li>';
+        let transList = ex.transfers && ex.transfers.length ? ex.transfers.map(t=>`<li>${escapeHTML(t)}</li>`).join('') : '<li>-</li>';
+        let stranList = ex.strangers && ex.strangers.length ? ex.strangers.map(t=>`<li>${escapeHTML(t)}</li>`).join('') : '<li>-</li>';
 
-        let opsGrid = ""; let opsTotal = 0; for (const [key, val] of Object.entries(gOps)) { opsTotal += val; opsGrid += `<div class="rep-ops-item"><span>${key}</span><span>${val}</span></div>`; }
+        let opsGrid = ""; let opsTotal = 0; for (const [key, val] of Object.entries(gOps)) { opsTotal += val; opsGrid += `<div class="rep-ops-item"><span>${escapeHTML(key)}</span><span>${val}</span></div>`; }
         
         let transportGrid = ""; const allTeams = [...(raw.teams || []), ...(raw.halfTeams || [])];
         if(allTeams.length > 0) { allTeams.forEach(t => { 
@@ -1077,18 +1215,22 @@
             const show = t.showInTransport !== undefined ? t.showInTransport : true;
             if(count > 0 && show !== false) { 
                 const loc = t.depart ? t.depart : (t.startT ? t.startT : '-'); const tm = t.transportMode || 'transport'; let typeDisplay = ''; if(tm !== 'transport') typeDisplay = tm === 'secteur' ? '(SECTEUR)' : '(DOUAR)'; else typeDisplay = t.vehicleType || ''; 
-                transportGrid += `<div class="rep-team-card"><div class="rep-team-name"><span>${t.name}</span><span>${count}</span></div><div class="rep-team-detail">${typeDisplay} | ${t.matricule||'-'} | ${loc}</div></div>`; 
+                transportGrid += `<div class="rep-team-card"><div class="rep-team-name"><span>${escapeHTML(t.name)}</span><span>${count}</span></div><div class="rep-team-detail">${escapeHTML(typeDisplay)} | ${escapeHTML(t.matricule||'-')} | ${escapeHTML(loc)}</div></div>`;
             } 
         }); }
         if (transportGrid === "") transportGrid = '<div style="grid-column:1/-1;text-align:center;color:#ccc;">Aucune équipe</div>';
         
         const copyText = raw.copyrightText || "@hm.chb";
         
-        return `<div class="report-wrapper"><div class="rep-header"><h2>${hi.societe||'SOCIÉTÉ'}</h2><p>${hi.company||''} - ${hi.domaine||''}</p><div class="rep-date">RAPPORT DU : ${date}</div></div><div class="rep-total-box">EFFECTIF TOTAL : ${total}</div><div class="rep-top-grid"><div class="rep-box"><div class="rep-box-title">RÉCAPITULATIF</div><div class="rep-box-content"><table class="rep-table"><tr><td>MAROC (MO)</td><td class="rep-val">${s.m_mo||0}</td></tr><tr><td>MAROC (FF)</td><td class="rep-val">${s.m_ff||0}</td></tr><tr><td>MAROC (PF)</td><td class="rep-val">${s.m_pf||0}</td></tr><tr><td>MAROC (Gardiens)</td><td class="rep-val">${s.m_gard||0}</td></tr><tr><td>AFRIQUE (MO)</td><td class="rep-val">${s.a_mo||0}</td></tr><tr><td>AFRIQUE (ENC)</td><td class="rep-val">${s.a_enc||0}</td></tr></table></div></div><div class="rep-box"><div class="rep-box-title">RH & MOUVEMENTS</div><div class="rep-box-content"><div class="rep-hr-group"><div class="rep-hr-label">EMBAUCHE</div><ul class="rep-hr-list"><li>Anc: ${ex.hires?.ancien||0}, Nouv: ${ex.hires?.nouveau||0}, AF: ${ex.hires?.af||0}</li></ul></div><div class="rep-hr-group"><div class="rep-hr-label">TRANSFERTS</div><ul class="rep-hr-list">${transList}</ul></div><div class="rep-hr-group"><div class="rep-hr-label">ETRANGERS</div><ul class="rep-hr-list">${stranList}</ul></div></div></div><div class="rep-box"><div class="rep-box-title">DEMI-JOURNÉE</div><div class="rep-box-content"><table class="rep-table"><tr><td>Nbr Équipes</td><td class="rep-val">${h.count||0}</td></tr><tr><td>Main d'Oeuvre</td><td class="rep-val">${h.mo||0}</td></tr><tr><td>Encadrement</td><td class="rep-val">${h.enc||0}</td></tr><tr><td>Total Pers.</td><td class="rep-val">${(h.enc||0)+(h.mo||0)}</td></tr></table></div></div></div><div class="rep-trans-title">DÉTAILS DES OPÉRATIONS (GLOBAL)</div><div class="rep-ops-grid">${opsGrid || '<div style="grid-column:1/-1;text-align:center;">Aucune opération</div>'}</div><div style="text-align:right; font-weight:bold; font-size:12px; margin-bottom:15px; padding-right:10px;">TOTAL OPÉRATIONS : ${opsTotal}</div><div class="rep-trans-title">DÉTAILS TRANSPORT & ÉQUIPES</div><div class="rep-trans-grid">${transportGrid}</div><div class="rep-footer">VBF 01 | Dev by ${copyText}</div></div>`;
+        return `<div class="report-wrapper"><div class="rep-header"><h2>${escapeHTML(hi.societe||'SOCIÉTÉ')}</h2><p>${escapeHTML(hi.company||'')} - ${escapeHTML(hi.domaine||'')}</p><div class="rep-date">RAPPORT DU : ${date}</div></div><div class="rep-total-box">EFFECTIF TOTAL : ${total}</div><div class="rep-top-grid"><div class="rep-box"><div class="rep-box-title">RÉCAPITULATIF</div><div class="rep-box-content"><table class="rep-table"><tr><td>MAROC (MO)</td><td class="rep-val">${s.m_mo||0}</td></tr><tr><td>MAROC (FF)</td><td class="rep-val">${s.m_ff||0}</td></tr><tr><td>MAROC (PF)</td><td class="rep-val">${s.m_pf||0}</td></tr><tr><td>MAROC (Gardiens)</td><td class="rep-val">${s.m_gard||0}</td></tr><tr><td>AFRIQUE (MO)</td><td class="rep-val">${s.a_mo||0}</td></tr><tr><td>AFRIQUE (ENC)</td><td class="rep-val">${s.a_enc||0}</td></tr></table></div></div><div class="rep-box"><div class="rep-box-title">RH & MOUVEMENTS</div><div class="rep-box-content"><div class="rep-hr-group"><div class="rep-hr-label">EMBAUCHE</div><ul class="rep-hr-list"><li>Anc: ${ex.hires?.ancien||0}, Nouv: ${ex.hires?.nouveau||0}, AF: ${ex.hires?.af||0}</li></ul></div><div class="rep-hr-group"><div class="rep-hr-label">TRANSFERTS</div><ul class="rep-hr-list">${transList}</ul></div><div class="rep-hr-group"><div class="rep-hr-label">ETRANGERS</div><ul class="rep-hr-list">${stranList}</ul></div></div></div><div class="rep-box"><div class="rep-box-title">DEMI-JOURNÉE</div><div class="rep-box-content"><table class="rep-table"><tr><td>Nbr Équipes</td><td class="rep-val">${h.count||0}</td></tr><tr><td>Main d'Oeuvre</td><td class="rep-val">${h.mo||0}</td></tr><tr><td>Encadrement</td><td class="rep-val">${h.enc||0}</td></tr><tr><td>Total Pers.</td><td class="rep-val">${(h.enc||0)+(h.mo||0)}</td></tr></table></div></div></div><div class="rep-trans-title">DÉTAILS DES OPÉRATIONS (GLOBAL)</div><div class="rep-ops-grid">${opsGrid || '<div style="grid-column:1/-1;text-align:center;">Aucune opération</div>'}</div><div style="text-align:right; font-weight:bold; font-size:12px; margin-bottom:15px; padding-right:10px;">TOTAL OPÉRATIONS : ${opsTotal}</div><div class="rep-trans-title">DÉTAILS TRANSPORT & ÉQUIPES</div><div class="rep-trans-grid">${transportGrid}</div><div class="rep-footer">VBF 01 | Dev by ${escapeHTML(copyText)}</div></div>`;
     }
 
     function showReport(date, data) {
         try {
+            archivedView={date,versions:[data,...(data.revisions||[])]};
+            const select=document.getElementById('archive-version'); select.replaceChildren();
+            archivedView.versions.forEach((record,index)=> { const option=document.createElement('option'); option.value=index; option.textContent=(index===0?'Version actuelle':'Version conservée '+index)+(record.savedAt?' · '+new Date(record.savedAt).toLocaleString('fr-FR'):''); select.appendChild(option); });
+            select.hidden=archivedView.versions.length<2; document.getElementById('archive-version-label').hidden=select.hidden;
             const html = generateReportHTML(date, data);
             document.getElementById('modal-title').innerText = "Rapport : " + date;
             document.getElementById('modal-body-container').innerHTML = html;
@@ -1123,8 +1265,66 @@
         html2pdf().set(opt).from(temp).save().then(() => { temp.innerHTML = ''; }); 
     }
     
-    function exportData() { const d = localStorage.getItem('agri_history_v12'); if(!d) return alert('Vide'); const b = new Blob([d], {type:'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `Backup_${new Date().toISOString().slice(0,10)}.json`; document.body.appendChild(a); a.click(); document.body.removeChild(a); }
-    
+    function selectArchiveVersion(index) { if(archivedView?.versions[index]) document.getElementById('modal-body-container').innerHTML=generateReportHTML(archivedView.date,archivedView.versions[index]); }
+    function createBackup() {
+        return {format:'pointage-pro-backup',version:1,exportedAt:new Date().toISOString(),history:readHistory(),draft:cloneData(appData),activeDate:workingDate||todayString(),closedDate:localStorage.getItem(STORAGE.closed),theme:localStorage.getItem(STORAGE.theme)||'light'};
+    }
+    function downloadJSON(data, filename) {
+        const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob);
+        const link=document.createElement('a'); link.href=url; link.download=filename; document.body.appendChild(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }
+    function exportData() {
+        try { if(storageBlocked) throw new Error('Copie de récupération nécessaire.'); downloadJSON(createBackup(),'PointagePro_'+new Date().toISOString().replace(/[:.]/g,'-')+'.json'); }
+        catch(error) {
+            // If stored JSON is damaged, provide a lossless recovery copy rather than overwrite it.
+            try { const rawStorage={}; for(const key of [...DATA_KEYS,STORAGE.journal]) rawStorage[key]=localStorage.getItem(key); downloadJSON({format:'pointage-pro-recovery',exportedAt:new Date().toISOString(),rawStorage,inMemoryDraft:appData},'PointagePro_recuperation.json'); alert('Copie de récupération exportée. Les données locales sont inchangées. Ce fichier nécessite une réparation avant restauration.'); }
+            catch(downloadError) { storageError(downloadError); }
+        }
+    }
+    function parseBackup(text) {
+        if(typeof text!=='string' || text.length>10*1024*1024) throw new Error('Choisissez un fichier JSON de moins de 10 Mo.');
+        const data=JSON.parse(text); safeTree(data);
+        if(data?.format==='pointage-pro-backup') {
+            if(data.version!==1) throw new Error('Version de sauvegarde non prise en charge.');
+            if(!validDate(data.activeDate) || (data.closedDate!==null && data.closedDate!==undefined && !validDate(data.closedDate)) || !['light','dark'].includes(data.theme)) throw new Error('Paramètres de sauvegarde invalides.');
+            return {...data,history:normaliseHistory(data.history),draft:normaliseDraft(data.draft)};
+        }
+        return {format:'legacy',history:normaliseHistory(data)};
+    }
+    function restoreBackup(data) {
+        if(storageBlocked) throw new Error('Rechargez la page après avoir réparé ou exporté les données locales.');
+        if(data?.format === 'pointage-pro-backup') data=parseBackup(JSON.stringify(data));
+        else if(data?.format === 'legacy') data={format:'legacy',history:normaliseHistory(data.history)};
+        else throw new Error('Format de sauvegarde invalide.');
+        const history=readHistory();
+        for(const [date,report] of Object.entries(data.history)) history[date]=combineReports(history[date],report,true);
+        let next=appData, nextDate=workingDate, nextClosed=localStorage.getItem(STORAGE.closed), nextTheme=localStorage.getItem(STORAGE.theme)||'light';
+        const localDraft=localStorage.getItem(STORAGE.draft);
+        if(data.draft && !localDraft && !hasDailyActivity(appData)) { next=data.draft; nextDate=data.activeDate; nextClosed=data.closedDate||null; nextTheme=data.theme; }
+        else if(data.draft && hasDraftInformation(data.draft) && JSON.stringify(data.draft)!==JSON.stringify(appData)) {
+            const original=appData;
+            let report;
+            try { appData=data.draft; report=currentReport(); } finally { appData=original; }
+            history[data.activeDate]=combineReports(history[data.activeDate],report,true);
+        }
+        if(!writeTransaction({[STORAGE.history]:JSON.stringify(history),[STORAGE.draft]:JSON.stringify(next),[STORAGE.active]:nextDate,[STORAGE.closed]:nextClosed,[STORAGE.theme]:nextTheme})) return false;
+        appData=next; workingDate=nextDate; document.documentElement.setAttribute('data-theme',nextTheme);
+        renderHeaderInfo(); refreshDataViews(); updateCopyrightDisplay(); document.getElementById('copyright-input').value=appData.copyrightText;
+        document.getElementById('sidebar-hd-toggle').checked=appData.includeHalfDayInRecap; document.querySelectorAll('.hd-recap-toggle').forEach(el=>el.checked=appData.includeHalfDayInRecap);
+        ensureWorkingDay(); savedStatus('Sauvegarde restaurée. Les rapports existants et leurs versions sont conservés.'); return true;
+    }
+    async function importData(file) {
+        if(!file) return;
+        try {
+            if(file.size>10*1024*1024) throw new Error('Le fichier dépasse 10 Mo.');
+            const data=parseBackup(await file.text());
+            const localDraft=localStorage.getItem(STORAGE.draft);
+            const description=data.draft && localDraft ? 'La saisie actuelle sera conservée. La saisie importée sera ajoutée aux archives si elle contient des données ou une configuration différente.' : data.draft ? 'La saisie et les paramètres du fichier seront restaurés.' : 'Ce fichier contient uniquement des archives.';
+            if(!confirm('Restaurer '+Object.keys(data.history).length+' jour(s) d’archives ? Les rapports déjà présents sont conservés, avec les variantes en versions consultables. '+description)) return;
+            if(restoreBackup(data)) alert('✅ Restauration terminée. Consultez les archives pour les rapports et les versions importés.');
+        } catch(error) { alert('Restauration annulée : '+error.message); }
+    }
+
     function downloadCard(element) {
         if(!confirm("Télécharger cette carte en image ?")) return;
         const container = document.getElementById('temp-download-container'); container.innerHTML = '';
@@ -1139,17 +1339,33 @@
         const headerDiv = document.createElement('div');
         headerDiv.style.marginBottom = '15px';
         const titleColor = currentTheme === 'dark' ? '#90a4ae' : '#546e7a';
-        headerDiv.innerHTML = `<h2 style="margin:0;color:${titleColor};text-transform:uppercase;">${headerInfo.societe || 'SOCIÉTÉ'}</h2><p style="margin:0;color:#8d6e63;font-size:0.9em;">${headerInfo.company || ''} - ${headerInfo.domaine || ''}</p><p style="margin:2px 0;font-size:0.85em;font-weight:bold;color:${titleColor}">${dateStr}</p><hr style="border:0;border-top:1px solid #ccc;margin:10px 0;">`;
+        headerDiv.innerHTML = `<h2 style="margin:0;color:${titleColor};text-transform:uppercase;">${escapeHTML(headerInfo.societe || 'SOCIÉTÉ')}</h2><p style="margin:0;color:#8d6e63;font-size:0.9em;">${escapeHTML(headerInfo.company || '')} - ${escapeHTML(headerInfo.domaine || '')}</p><p style="margin:2px 0;font-size:0.85em;font-weight:bold;color:${titleColor}">${dateStr}</p><hr style="border:0;border-top:1px solid #ccc;margin:10px 0;">`;
         container.appendChild(headerDiv);
         const cardClone = element.cloneNode(true); 
         const edits = cardClone.querySelectorAll('.team-edit-form, .btn-add, .op-delete, .team-remove, .team-actions');
         edits.forEach(e => e.remove());
         cardClone.style.margin = '0 auto'; cardClone.style.boxShadow = 'none'; container.appendChild(cardClone);
-        const footerDiv = document.createElement('div'); footerDiv.style.marginTop = '15px'; footerDiv.style.fontSize = '10px'; footerDiv.style.color = '#aaa'; footerDiv.innerHTML = `VBF 01 | Dev by ${copy}`; container.appendChild(footerDiv);
+        const footerDiv = document.createElement('div'); footerDiv.style.marginTop = '15px'; footerDiv.style.fontSize = '10px'; footerDiv.style.color = '#aaa'; footerDiv.innerHTML = `VBF 01 | Dev by ${escapeHTML(copy)}`; container.appendChild(footerDiv);
         html2canvas(container).then(canvas => { const link = document.createElement('a'); link.download = 'carte-pointage.png'; link.href = canvas.toDataURL(); document.body.appendChild(link); link.click(); document.body.removeChild(link); });
     }
 
+    // Run the day check before every data mutation, including a page left open overnight.
+    for(const name of ['updateCopyright','updateGlobalProduction','toggleHalfDayRecap','saveHeaderInfo','updateProductionData','updateIndividualInput','updateEmbauche','updateTeamMeta','updateTeamName','confirmMovement','removeMovement','updateOpCount','promptAddTeam','removeTeam','removeOp','updateTeamTime','confirmAddOp','clearData']) {
+        const original=window[name]; window[name]=function(...args) {
+            const previousDate=workingDate;
+            if(!ensureWorkingDay()) return;
+            const result=original.apply(this,args);
+            // Rollover resets the controls before the captured edit is applied; show the newly saved value.
+            if(previousDate!==workingDate) refreshDataViews();
+            return result;
+        };
+    }
+    document.addEventListener('change',event=> { if(event.target?.type==='number' && Number(event.target.value)<0) event.target.value='0'; },true);
+    window.pointageHasUnsavedChanges=()=>unsavedChanges;
+    window.addEventListener('beforeunload',event=> { if(unsavedChanges) { event.preventDefault(); event.returnValue=''; } });
+    window.addEventListener('storage',event=> { if(DATA_KEYS.includes(event.key)) { storageBlocked=true; storageStatus('Données modifiées dans une autre fenêtre. Rechargez cette page avant de continuer.',true); } });
     init();
 </script>
+<script src="./pwa.js" defer></script>
 </body>
 </html>

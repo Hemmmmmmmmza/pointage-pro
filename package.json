@@ -1,0 +1,16 @@
+{
+  "name": "pointage-pro",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
+  "description": "Local-first workforce attendance and agricultural reporting for field use.",
+  "scripts": {
+    "dev": "node scripts/serve.cjs",
+    "serve": "node scripts/serve.cjs",
+    "test": "node --test tests/*.test.cjs",
+    "test:browser": "node tests/browser.cjs",
+    "build": "node scripts/build.cjs"
+  },
+  "engines": { "node": ">=20" },
+  "devDependencies": { "playwright": "1.62.1" }
+}
