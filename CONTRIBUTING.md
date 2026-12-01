@@ -1,54 +1,37 @@
 # Contributing to Pointage Pro
 
-Pointage Pro is a small browser app used for attendance and agricultural operations. A useful change keeps phone use straightforward and preserves existing local records.
+Contributions should preserve recorded work and make the app dependable on a phone in the field. The dark and lime interface is the visual reference.
 
-## Report a bug
+## Propose a change
 
-Open a [bug report](https://github.com/Hemmmmmmmmza/pointage-pro/issues/new/choose) with:
+Open an [issue](https://github.com/Hemmmmmmmmza/pointage-pro/issues) with the expected behavior and reproducible steps, or a focused pull request with the reason for the change. For Android problems, include the app version, Android version and whether the device was offline. Use synthetic names and figures.
 
-- The browser, operating system and whether you use the installed app or a browser tab.
-- The steps to reproduce the problem with invented team names and numbers.
-- What you expected and what happened.
-- Whether the app was online or offline, and which offline status it displayed.
+Keep real backups, signing keys and passwords out of issues and commits. See [SECURITY.md](SECURITY.md) for security reports.
 
-Do not attach a real backup, worker details, company records or credentials. If a small example file is needed, create one from synthetic data. Follow [SECURITY.md](SECURITY.md) for security issues.
+## Verify your work
 
-## Make a change
-
-1. Fork the repository and create a branch for one problem.
-2. Run the app locally with `npm run serve`.
-3. Make the smallest change that addresses the problem.
-4. Run the relevant checks below and describe their results in the pull request.
-5. Explain the user-visible behavior, including any effect on existing data or backups.
+Use Node.js 22 and npm:
 
 ```sh
 npm ci
+npm run build:web
 npm test
 npx playwright install chromium
 npm run test:browser
 ```
 
-Use the Node version required by `package.json`. The app itself has no production build step.
+Rebuild web assets after source changes; browser tests use `dist/web/`. `npm run serve` provides the local preview. With Java 17 and the Android SDK paths configured as described in the [README](README.md), `npm run build:android:check` verifies native compilation without a signing key.
 
-## Protect existing records
+Browser tests simulate the Android asset loader and document bridge. For native changes, also record any device testing of installation, airplane mode, the backup/restore picker, report exports and the Back button. State which checks you ran and which remain untested.
 
-- Keep existing Local Storage keys readable. A schema change needs a migration and a regression test using an older saved state.
-- Never silently overwrite a closed report during a date change or a repeated close action.
-- A failed write must not be shown as a successful save or clear the only copy of a report.
-- Backups must include the unfinished day. Import must validate the format before changing stored data.
-- Test empty state, an existing archive, a report with a prior version, and invalid backup input when those paths change.
-- Avoid adding analytics, remote data transfer or a backend as an incidental part of another change.
+## Behaviors to preserve
 
-## Phone and offline checks
+- Read existing storage keys and legacy archive files. Test migrations with existing drafts and archives.
+- Preserve closed reports across repeated closure, imports and local date changes.
+- Keep in-memory work available when storage writes fail and show the failure clearly.
+- Validate imported JSON before writing, retaining distinct conflicting reports and local drafts.
+- Bundle all resources needed in the field. Discuss any proposed network dependency or synchronization before introducing it.
+- Preserve package identity and signing compatibility for updates. Treat a signed release as a separate step from compiling source.
+- Check narrow screens, long team names, keyboard use and exports with synthetic data.
 
-For changes to the interface, test a narrow phone viewport, long names, visible focus and the dark theme. Use actual controls and readable labels rather than relying only on colors or icons.
-
-For changes to the service worker or app assets, check a fresh online visit, the offline-ready state, an offline reload, and an update while the app is open. Keep the service-worker cache list and cache version consistent with the files shipped. Do not force an update reload while a user is entering data.
-
-For reporting changes, check both the on-screen report and PNG/PDF export with synthetic values. Preserve the existing meaning of attendance counts unless the pull request explicitly proposes and documents a change.
-
-## Documentation
-
-Keep the French control names in the user guide aligned with the interface. Update the changelog for user-visible changes. Screenshots must contain synthetic data, and adoption or performance claims must have evidence.
-
-There is no guaranteed response time for issues or pull requests. A clear reproduction and a focused patch make review easier.
+Explain the problem, resulting behavior, data compatibility and relevant verification in the pull request. Update the user guide and changelog when workflows change. Include license notices for any added dependency.

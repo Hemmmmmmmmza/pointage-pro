@@ -3,159 +3,281 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const html = fs.readFileSync(path.join(__dirname, '..', 'Index.html'), 'utf8');
-const source = html.match(/<script>\s*([\s\S]*?)<\/script>/)[1].replace(/\n    init\(\);\s*$/, '\n');
 
-function harness(initial = {}) {
-  const values = new Map(Object.entries(initial));
-  const elements = new Map();
-  let now = '2026-12-01T12:00:00Z';
-  let failKey = null;
-  function element() { return { style: {}, value: '', textContent: '', innerText: '', innerHTML: '', checked: false, hidden: false, append() {}, appendChild() {}, removeChild() {}, replaceChildren() {}, remove() {}, click() {}, focus() {}, setAttribute() {}, getAttribute() { return null; }, removeAttribute() {}, querySelectorAll() { return []; }, addEventListener() {}, classList: { add() {}, remove() {} } }; }
-  const document = { addEventListener() {}, getElementById(id) { if(!elements.has(id)) elements.set(id, element()); return elements.get(id); }, querySelectorAll() { return []; }, createElement: element, documentElement: element(), body: element() };
-  class Clock extends Date { constructor(...args) { super(...(args.length ? args : [now])); } static now() { return new Date(now).valueOf(); } }
-  const context = { document, Date: Clock, console, confirm: () => true, alert() {}, prompt: () => '', setTimeout() {}, Blob, URL,
-    localStorage: { getItem(key) { return values.get(key) ?? null; }, setItem(key,value) { if(key === failKey) { failKey=null; throw new Error('QuotaExceededError'); } values.set(key,String(value)); }, removeItem(key) { values.delete(key); } }, addEventListener() {} };
-  context.window=context;
-  vm.createContext(context); vm.runInContext(source,context);
-  const run = code => vm.runInContext(code,context);
-  run("workingDate=todayString(); localStorage.setItem(STORAGE.active,workingDate)");
-  return { run, values, elements, setNow(value) { now=value; }, failOn(key) { failKey=key; }, json(code) { return JSON.parse(JSON.stringify(run(code))); } };
+const source = fs.readFileSync(path.join(__dirname, '..', 'pointage.js'), 'utf8');
+
+function harness(initial = {}, time = '2026-12-01T12:00:00Z') {
+    const values = new Map(Object.entries(initial));
+    const elements = new Map();
+    const alerts = [];
+    const downloads = [];
+    let now = time;
+    let failure = () => false;
+    let confirmation = true;
+    function element() {
+        return {
+            style: {}, dataset: {}, value: '', textContent: '', innerText: '', innerHTML: '',
+            checked: false, hidden: false, children: [], elements: { name: { focus() {} } },
+            append(...children) { this.children.push(...children); },
+            appendChild(child) { this.children.push(child); },
+            replaceChildren(...children) { this.children = children; },
+            add(child) { this.children.push(child); }, remove() {}, click() {}, focus() {},
+            showModal() {}, close() {}, setAttribute() {}, getAttribute() { return ''; },
+            removeAttribute() {}, querySelectorAll() { return []; },
+            querySelector() { return element(); }, closest() { return element(); }, addEventListener() {},
+            classList: { add() {}, remove() {}, toggle() {} }
+        };
+    }
+    const document = {
+        addEventListener() {}, querySelectorAll() { return []; }, querySelector: element,
+        getElementById(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); },
+        createElement: element, documentElement: element(), body: element()
+    };
+    class Clock extends Date {
+        constructor(...args) { super(...(args.length ? args : [now])); }
+        static now() { return new Date(now).valueOf(); }
+    }
+    const context = {
+        document, Date: Clock, console, Blob, URL,
+        Option: function (text, value = text) { this.textContent = text; this.value = value; },
+        FormData: class {
+            constructor(form) { this.values = form.values; }
+            get(key) { return this.values[key] ?? null; }
+            has(key) { return Object.hasOwn(this.values, key); }
+        },
+        confirm: () => confirmation, alert: message => alerts.push(message), setTimeout() {},
+        addEventListener() {}, renderDashboard() {}, renderArchiveList() {}, closeNav() {},
+        setTheme(theme) { document.documentElement.dataset.theme = theme; },
+        localStorage: {
+            getItem(key) { if (failure(key, 'get')) throw new Error('Storage unavailable'); return values.get(key) ?? null; },
+            setItem(key, value) { if (failure(key, 'set')) throw new Error('QuotaExceededError'); values.set(key, String(value)); },
+            removeItem(key) { if (failure(key, 'remove')) throw new Error('Storage unavailable'); values.delete(key); }
+        }
+    };
+    context.window = context;
+    vm.createContext(context);
+    const run = code => vm.runInContext(code, context);
+    run(source);
+    context.downloadFile = async (blob, filename) => downloads.push({ blob, filename });
+    run('init()');
+    return {
+        run, values, elements, alerts, downloads,
+        json(code) { return JSON.parse(JSON.stringify(run(code))); },
+        setNow(value) { now = value; },
+        confirm(value) { confirmation = value; },
+        failOnce(key, action = 'set') {
+            failure = (candidate, operation) => {
+                if (candidate !== key || operation !== action) return false;
+                failure = () => false;
+                return true;
+            };
+        }
+    };
 }
 
-function seed(env,count=25) { env.run(`appData=freshData(); appData.inputs['POSTE FIXE']=${count}; saveAndCalc()`); }
+function seed(env, count = 25) { env.run(`updateIndividualInput('POSTE FIXE', '${count}')`); }
+function restore(env, backup) { return env.run(`restoreArchiveBackup(${JSON.stringify(JSON.stringify(backup))})`); }
 
-test('closing, closing twice, and next-day rollover preserve a closed report', () => {
-  const env=harness(); seed(env); env.run('saveDay()');
-  assert.equal(env.json("readHistory()['01/12/2026'].stats.full.m_pf"),25);
-  env.run('saveDay()');
-  assert.equal(env.json("readHistory()['01/12/2026'].stats.full.m_pf"),25);
-  env.setNow('2026-12-02T12:00:00Z'); env.run('ensureWorkingDay()');
-  assert.equal(env.json("readHistory()['01/12/2026'].stats.full.m_pf"),25);
-  assert.equal(env.run('workingDate'),'02/12/2026');
+test('legacy keys and stored draft migrate without discarding settings or signed legacy values', () => {
+    const original = harness();
+    seed(original, 12);
+    original.run("appData.inputs.adjustment = -1; appData.copyrightText = 'Signature'; saveAndCalc()");
+    const env = harness(Object.fromEntries(original.values));
+    assert.equal(env.run("appData.inputs['POSTE FIXE']"), 12);
+    assert.equal(env.run('appData.inputs.adjustment'), -1);
+    assert.equal(env.run('appData.copyrightText'), 'Signature');
+    assert.equal(env.values.get('agri_last_active_date'), '01/12/2026');
+    assert.equal(env.elements.get('storage-message').hidden, true);
 });
 
-test('first edit on an overnight open page archives yesterday and records today separately', () => {
-  const env=harness(); seed(env,12); env.setNow('2026-12-02T12:00:00Z');
-  env.run("updateIndividualInput('POSTE FIXE','7')");
-  assert.equal(env.json("readHistory()['01/12/2026'].stats.full.m_pf"),12);
-  assert.equal(env.run("appData.inputs['POSTE FIXE']"),7);
-  assert.equal(env.elements.get('input-pf').value,7);
-  assert.equal(env.run('workingDate'),'02/12/2026');
+test('repeated closure and next-day startup preserve the original closed report', () => {
+    const env = harness();
+    seed(env);
+    assert.equal(env.run('saveDay()'), true);
+    assert.equal(env.run('saveDay()'), false);
+    const next = harness(Object.fromEntries(env.values), '2026-12-02T12:00:00Z');
+    assert.equal(next.run("readHistory()['01/12/2026'].stats.full.m_pf"), 25);
+    assert.equal(next.run('hasDailyEntries()'), false);
+    assert.equal(next.run('workingDate'), '02/12/2026');
 });
 
-test('a new same-day report keeps the prior report as a consultable version', () => {
-  const env=harness(); seed(env,25); env.run('saveDay()');
-  env.run("updateIndividualInput('POSTE FIXE','8'); saveDay()");
-  const report=env.json("readHistory()['01/12/2026']");
-  assert.equal(report.stats.full.m_pf,8); assert.equal(report.revisions[0].stats.full.m_pf,25);
+test('first midnight edit keeps yesterday separate and displays the newly saved value', () => {
+    const env = harness();
+    seed(env, 12);
+    env.setNow('2026-12-02T00:05:00Z');
+    env.run("updateIndividualInput('POSTE FIXE', '7')");
+    assert.equal(env.run("readHistory()['01/12/2026'].stats.full.m_pf"), 12);
+    assert.equal(env.run("appData.inputs['POSTE FIXE']"), 7);
+    assert.equal(env.elements.get('input-pf').value, 7);
+    assert.equal(JSON.parse(env.values.get('agri_draft_v12')).inputs['POSTE FIXE'], 7);
 });
 
-test('failed close rolls back the archive and retains the in-memory draft', () => {
-  const env=harness(); seed(env); env.failOn('agri_draft_v12'); env.run('saveDay()');
-  assert.equal(env.run("appData.inputs['POSTE FIXE']"),25);
-  assert.deepEqual(env.json('readHistory()'),{});
-  assert.equal(env.run('unsavedChanges'),true);
-  assert.match(env.elements.get('storage-status').textContent,/Enregistrement impossible/);
+test('midnight archive does not erase pending settings form input before its handler reads it', () => {
+    const env = harness();
+    seed(env, 3);
+    env.run("appData.headerInfo.company = 'Ancienne société'; saveAndCalc(); refreshDraftView()");
+    env.elements.get('head-company').value = 'Nouvelle société';
+    env.setNow('2026-12-02T00:05:00Z');
+    env.run('saveHeaderInfo()');
+    assert.equal(env.run("readHistory()['01/12/2026'].raw.headerInfo.company"), 'Ancienne société');
+    assert.equal(env.run('appData.headerInfo.company'), 'Nouvelle société');
+    assert.equal(env.elements.get('head-company').value, 'Nouvelle société');
 });
 
-test('failed rollover blocks the new edit and retains its original day and values', () => {
-  const env=harness(); seed(env,25); env.setNow('2026-12-02T12:00:00Z'); env.failOn('agri_history_v12');
-  env.run("updateIndividualInput('POSTE FIXE','8')");
-  assert.equal(env.run('workingDate'),'01/12/2026');
-  assert.equal(env.run("appData.inputs['POSTE FIXE']"),25);
+test('same-day reports retain earlier versions and the selector can display them', () => {
+    const env = harness();
+    seed(env, 25);
+    env.run('saveDay()');
+    seed(env, 8);
+    env.run('saveDay()');
+    const report = env.json("readHistory()['01/12/2026']");
+    assert.equal(report.stats.full.m_pf, 8);
+    assert.equal(report.revisions[0].stats.full.m_pf, 25);
+    env.run("showReport('01/12/2026', readHistory()['01/12/2026']); selectArchiveVersion('1')");
+    assert.equal(env.elements.get('archive-version').children.length, 2);
+    assert.match(env.elements.get('modal-body-container').innerHTML, /EFFECTIF TOTAL : 25/);
 });
 
-test('backup includes the current draft and theme and round trips on an empty device', () => {
-  const original=harness(); seed(original,14); original.run("localStorage.setItem(STORAGE.theme,'dark')");
-  const backup=original.json('createBackup()'); const fresh=harness();
-  fresh.run(`restoreBackup(parseBackup(${JSON.stringify(JSON.stringify(backup))}))`);
-  assert.equal(fresh.run("appData.inputs['POSTE FIXE']"),14);
-  assert.equal(fresh.values.get('agri_theme'),'dark');
+test('failed close rolls back every stored key and retains draft, movements and times', () => {
+    const env = harness();
+    seed(env, 9);
+    env.run("appData.extraInfo.hires.ancien = 2; appData.extraInfo.transfers.push('Transfert : 1 PERSONNE Vers Q1'); appData.halfTeams.push({ name:'Matin', type:'maroc', ops:[], startT:'07:00', endT:'11:00' }); saveAndCalc()");
+    const before = Object.fromEntries(env.values);
+    env.failOnce('agri_draft_v12');
+    assert.equal(env.run('saveDay()'), false);
+    assert.deepEqual(Object.fromEntries(env.values), before);
+    assert.equal(env.run('appData.extraInfo.hires.ancien'), 2);
+    assert.equal(env.run('appData.halfTeams[0].startT'), '07:00');
+    assert.equal(env.run('unsavedChanges'), true);
+    assert.match(env.elements.get('storage-message').textContent, /Enregistrement impossible/);
+    assert.equal(env.elements.get('storage-message').hidden, false);
+    env.run('saveDay()');
+    assert.equal(env.run('appData.extraInfo.transfers.length'), 0);
+    assert.equal(env.run('appData.halfTeams[0].startT'), '');
 });
 
-test('restore merges archive conflicts and protects the receiving device current draft', () => {
-  const a=harness(); seed(a,25); a.run('saveDay()'); a.run("updateIndividualInput('POSTE FIXE','4')");
-  const b=harness(); seed(b,7); b.run('saveDay()'); b.run("updateIndividualInput('POSTE FIXE','3')");
-  const backup=b.json('createBackup()'); a.run(`restoreBackup(parseBackup(${JSON.stringify(JSON.stringify(backup))}))`);
-  assert.equal(a.run("appData.inputs['POSTE FIXE']"),4);
-  const report=a.json("readHistory()['01/12/2026']");
-  assert.equal(report.stats.full.m_pf,25);
-  assert.deepEqual(report.revisions.map(r=>r.stats.full.m_pf).sort((a,b)=>a-b),[3,7]);
+test('failed rollover blocks new-day mutation without changing the old draft or date', () => {
+    const env = harness();
+    seed(env, 12);
+    const before = Object.fromEntries(env.values);
+    env.setNow('2026-12-02T00:05:00Z');
+    env.failOnce('agri_history_v12');
+    assert.equal(env.run("updateIndividualInput('POSTE FIXE', '7')"), false);
+    assert.equal(env.run("appData.inputs['POSTE FIXE']"), 12);
+    assert.equal(env.run('workingDate'), '01/12/2026');
+    assert.deepEqual(Object.fromEntries(env.values), before);
 });
 
-test('legacy archive-only backups are accepted without resetting a draft', () => {
-  const env=harness(); seed(env,9); const record=env.json('currentReport()');
-  env.run(`restoreBackup(parseBackup(${JSON.stringify(JSON.stringify({'30/11/2026':record}))}))`);
-  assert.equal(env.run("appData.inputs['POSTE FIXE']"),9);
-  assert.equal(env.json("readHistory()['30/11/2026'].stats.full.m_pf"),9);
+test('interrupted multi-key write restores its journal before loading the draft', () => {
+    const original = harness();
+    seed(original, 23);
+    const before = Object.fromEntries(original.values);
+    const partial = { ...before, agri_draft_v12: '{}', agri_history_v12: '{}',
+        agri_transaction_v1: JSON.stringify({ agri_draft_v12: before.agri_draft_v12, agri_history_v12: null }) };
+    const recovered = harness(partial);
+    assert.equal(recovered.run("appData.inputs['POSTE FIXE']"), 23);
+    assert.equal(recovered.values.has('agri_transaction_v1'), false);
+    assert.equal(recovered.values.has('agri_history_v12'), false);
 });
 
-test('malformed, oversized, unsafe-key and invalid-number backups are rejected', () => {
-  const env=harness();
-  assert.throws(()=>env.run("parseBackup('{')"));
-  assert.throws(()=>env.run(`parseBackup(${JSON.stringify('{"__proto__":{"polluted":true}}')})`));
-  const backup=env.json('createBackup()'); backup.draft.inputs.bad=-1;
-  assert.throws(()=>env.run(`parseBackup(${JSON.stringify(JSON.stringify(backup))})`));
-  assert.throws(()=>env.run("parseBackup(' '.repeat(10*1024*1024+1))"));
+test('complete backup round trips unfinished draft, date, team settings, theme and archives', () => {
+    const source = harness();
+    seed(source, 11);
+    source.run("saveDay(); updateIndividualInput('POSTE FIXE', '4'); updateCopyright('Équipe A'); saveTheme('light')");
+    const backup = source.json('createBackup()');
+    assert.equal(backup.format, 'pointage-pro-backup');
+    const target = harness();
+    assert.equal(restore(target, backup), true);
+    assert.equal(target.run("appData.inputs['POSTE FIXE']"), 4);
+    assert.equal(target.run('appData.copyrightText'), 'Équipe A');
+    assert.equal(target.run('workingDate'), backup.activeDate);
+    assert.equal(target.values.get('agri_theme'), 'light');
+    assert.equal(target.run("readHistory()['01/12/2026'].stats.full.m_pf"), 11);
 });
 
-test('imported names and report strings are escaped only at rendering boundaries', () => {
-  const env=harness(); seed(env);
-  env.run(`appData.headerInfo.societe=${JSON.stringify('<img src=x onerror=alert(1)>')}; appData.extraInfo.transfers=[${JSON.stringify("A & B's <script>alert(1)</script>")}];`);
-  const backup=env.json('parseBackup(JSON.stringify(createBackup()))');
-  assert.equal(backup.draft.headerInfo.societe,'<img src=x onerror=alert(1)>');
-  const report=env.run("generateReportHTML('01/12/2026',currentReport())");
-  assert.ok(!report.includes('<img src=x')); assert.ok(report.includes('&lt;img'));
-  assert.ok(report.includes('A &amp; B&#39;s &lt;script&gt;'));
+test('import collisions retain the receiving draft and all distinct reports without duplicate versions', () => {
+    const target = harness(); seed(target, 25); target.run('saveDay()'); seed(target, 4);
+    const source = harness(); seed(source, 7); source.run('saveDay()'); seed(source, 3);
+    const backup = source.json('createBackup()');
+    restore(target, backup);
+    restore(target, backup);
+    assert.equal(target.run("appData.inputs['POSTE FIXE']"), 4);
+    const report = target.json("readHistory()['01/12/2026']");
+    assert.equal(report.stats.full.m_pf, 25);
+    assert.deepEqual(report.revisions.map(version => version.stats.full.m_pf).sort((a, b) => a - b), [3, 7]);
 });
 
-test('daily movement data is cleared only after durable archival', () => {
-  const env=harness(); seed(env); env.run("appData.extraInfo.hires.ancien=3; appData.extraInfo.transfers=['Transfert : 2 ouvriers']; saveDay()");
-  assert.equal(env.json("readHistory()['01/12/2026'].raw.extraInfo.hires.ancien"),3);
-  assert.equal(env.run('appData.extraInfo.hires.ancien'),0);
-  assert.deepEqual(env.json('appData.extraInfo.transfers'),[]);
+test('zero-count imported configuration is retained, while a default empty draft creates no archive', () => {
+    const target = harness(); seed(target, 4);
+    const source = harness();
+    restore(target, source.json('createBackup()'));
+    assert.deepEqual(target.json('readHistory()'), {});
+    source.run("appData.teams.push({ name: 'Nouvelle équipe', type: 'maroc', ops: [] }); saveAndCalc()");
+    restore(target, source.json('createBackup()'));
+    assert.equal(target.run("readHistory()['01/12/2026'].raw.teams[0].name"), 'Nouvelle équipe');
+    assert.equal(target.run("appData.inputs['POSTE FIXE']"), 4);
 });
 
-test('unfinished multi-key writes are recovered before data loading', () => {
-  const env=harness(); seed(env,12); const previous=env.values.get('agri_draft_v12');
-  env.values.set('agri_transaction_v1',JSON.stringify({'agri_draft_v12':previous,'agri_history_v12':null}));
-  env.values.set('agri_draft_v12','{}'); env.values.set('agri_history_v12','{}');
-  env.run('recoverTransaction()');
-  assert.equal(env.values.get('agri_draft_v12'),previous);
-  assert.equal(env.values.has('agri_history_v12'),false);
-  assert.equal(env.values.has('agri_transaction_v1'),false);
+test('legacy archive-only import keeps current draft and cancellation makes no changes', () => {
+    const source = harness(); seed(source, 5);
+    const legacy = { '30/11/2026': source.json('currentReport()') };
+    const target = harness(); seed(target, 2);
+    target.confirm(false);
+    const before = Object.fromEntries(target.values);
+    assert.equal(restore(target, legacy), false);
+    assert.deepEqual(Object.fromEntries(target.values), before);
+    target.confirm(true);
+    assert.equal(restore(target, legacy), true);
+    assert.equal(target.run("appData.inputs['POSTE FIXE']"), 2);
+    assert.equal(target.run("readHistory()['30/11/2026'].stats.full.m_pf"), 5);
 });
 
-
-test('configuration-only incoming draft is retained when a local draft exists', () => {
-  const local=harness(); seed(local,12);
-  const incoming=harness(); incoming.run("appData.headerInfo.societe='Configuration importée'; appData.customLocations=['Serre spéciale']");
-  const backup=incoming.json('createBackup()');
-  local.run(`restoreBackup(parseBackup(${JSON.stringify(JSON.stringify(backup))}))`);
-  assert.equal(local.run("appData.inputs['POSTE FIXE']"),12);
-  const retained=local.json("readHistory()['01/12/2026'].raw");
-  assert.equal(retained.headerInfo.societe,'Configuration importée');
-  assert.deepEqual(retained.customLocations,['Serre spéciale']);
+test('malformed, unsafe, oversized and partly valid imports make no storage changes', () => {
+    const env = harness(); seed(env, 6);
+    const before = Object.fromEntries(env.values);
+    const malformed = env.json('createBackup()');
+    malformed.draft.teams = [{ name: 'invalid', type: 'maroc', ops: [{ name: 'Récolte', count: '<img>' }] }];
+    assert.equal(restore(env, malformed), false);
+    assert.equal(env.run("restoreArchiveBackup('{')"), false);
+    assert.equal(env.run(`restoreArchiveBackup(${JSON.stringify('{"__proto__":{"polluted":true}}')})`), false);
+    const partlyValid = { '30/11/2026': env.json('currentReport()'), '29/11/2026': { stats: {}, raw: {} } };
+    assert.equal(restore(env, partlyValid), false);
+    assert.throws(() => env.run("parseBackup(' '.repeat(8 * 1024 * 1024 + 1))"));
+    assert.deepEqual(Object.fromEntries(env.values), before);
 });
 
-test('an incoming default empty draft does not create an empty archive on a used device', () => {
-  const local=harness(); seed(local,12); const incoming=harness();
-  const backup=incoming.json('createBackup()');
-  local.run(`restoreBackup(parseBackup(${JSON.stringify(JSON.stringify(backup))}))`);
-  assert.deepEqual(local.json('readHistory()'),{});
-  assert.equal(local.run("appData.inputs['POSTE FIXE']"),12);
+test('failed restoration rolls back history and leaves local settings and draft intact', () => {
+    const source = harness(); seed(source, 9); source.run("saveTheme('light')");
+    const target = harness();
+    const before = Object.fromEntries(target.values);
+    target.failOnce('agri_theme');
+    assert.equal(restore(target, source.json('createBackup()')), false);
+    assert.deepEqual(Object.fromEntries(target.values), before);
+    assert.equal(target.run('hasDailyEntries()'), false);
 });
 
+test('imported markup remains inert in reports and unchanged in exported text', () => {
+    const source = harness();
+    const name = '<img src=x onerror="globalThis.pwned=1">';
+    source.run(`appData.headerInfo.company = ${JSON.stringify(name)}; appData.teams.push({ name: ${JSON.stringify(name)}, type: 'maroc', ops: [{ name: ${JSON.stringify(name)}, count: 3 }] }); saveAndCalc()`);
+    const target = harness(); restore(target, source.json('createBackup()'));
+    const html = target.run("generateReportHTML('01/12/2026', currentReport())");
+    assert.equal(html.includes('<img src=x'), false);
+    assert.ok(html.includes('&lt;img'));
+    assert.equal(target.json('createBackup()').draft.teams[0].name, name);
+});
 
-test('blocked startup exports a raw recovery copy of a corrupt draft with valid archives', () => {
-  const corruptDraft='{this is the original damaged draft';
-  const env=harness({'agri_draft_v12':corruptDraft,'agri_history_v12':'{}'});
-  env.run('init(); var capturedExport; downloadJSON=(data,filename)=>{capturedExport={data,filename};}; exportData()');
-  const exported=env.json('capturedExport');
-  assert.equal(exported.data.format,'pointage-pro-recovery');
-  assert.equal(exported.data.rawStorage.agri_draft_v12,corruptDraft);
-  assert.equal(exported.data.rawStorage.agri_history_v12,'{}');
-  assert.equal(env.values.get('agri_draft_v12'),corruptDraft);
-  assert.equal(exported.filename,'PointagePro_recuperation.json');
+test('corrupt draft with valid history exports its exact original and never overwrites it', async () => {
+    const original = harness(); seed(original, 17); original.run('saveDay()');
+    const damaged = '{"inputs":{"POSTE FIXE":17';
+    const initial = { ...Object.fromEntries(original.values), agri_draft_v12: damaged };
+    const env = harness(initial);
+    assert.equal(env.run('storageBlocked'), true);
+    env.run("updateIndividualInput('POSTE FIXE', '9')");
+    assert.equal(await env.run('exportData()'), true);
+    const recovery = JSON.parse(await env.downloads[0].blob.text());
+    assert.equal(recovery.format, 'pointage-pro-recovery');
+    assert.equal(recovery.rawStorage.agri_draft_v12, damaged);
+    assert.equal(recovery.rawStorage.agri_history_v12, initial.agri_history_v12);
+    assert.deepEqual(Object.fromEntries(env.values), initial);
 });
