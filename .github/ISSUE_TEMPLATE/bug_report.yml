@@ -1,45 +1,43 @@
-name: Bug report
-description: Report a reproducible problem using synthetic data.
+name: Signaler un bug
+description: Décrire un problème reproductible avec des données fictives.
 title: "[Bug] "
 body:
   - type: markdown
     attributes:
-      value: "Do not attach real attendance records or backup files. For security concerns, follow SECURITY.md."
+      value: "N’ajoutez pas de vraie sauvegarde, de données de travailleurs ou de secrets. Voir SECURITY.md pour un problème de sécurité."
   - type: input
-    id: environment
+    id: device
     attributes:
-      label: Device and browser
-      placeholder: "Android 14, Chrome, installed app / browser tab"
+      label: Téléphone, version Android et version de l’APK
+      placeholder: "Modèle — Android — Pointage Pro 1.0.0"
     validations:
       required: true
   - type: dropdown
     id: connection
     attributes:
-      label: Connection when the problem happened
+      label: Connexion lors du problème
       options:
-        - Online
-        - Offline after the app reported ready
-        - Offline before readiness was confirmed
-        - Not sure
+        - Mode avion ou hors connexion
+        - Connecté
+        - Inconnu
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Steps to reproduce
-      description: Use invented names and numbers. Include the app version if known.
-      placeholder: "1. Open a fresh test installation..."
+      label: Étapes pour reproduire
+      description: Utilisez des noms et chiffres fictifs.
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: Expected behavior
+      label: Résultat attendu
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
-      label: Actual behavior and any visible error
+      label: Résultat obtenu et message affiché
     validations:
       required: true

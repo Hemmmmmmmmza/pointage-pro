@@ -1,16 +1,33 @@
 {
   "name": "pointage-pro",
-  "version": "1.0.0",
-  "license": "MIT",
+  "version": "1.1.0",
   "private": true,
-  "description": "Local-first workforce attendance and agricultural reporting for field use.",
+  "description": "Application Android de pointage agricole, utilisable hors connexion avec sauvegardes JSON et rapports PDF/PNG.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Hemmmmmmmmza/pointage-pro.git"
+  },
   "scripts": {
-    "dev": "node scripts/serve.cjs",
     "serve": "node scripts/serve.cjs",
     "test": "node --test tests/*.test.cjs",
     "test:browser": "node tests/browser.cjs",
-    "build": "node scripts/build.cjs"
+    "build:web": "node scripts/build-web.mjs",
+    "build:android:check": "bash scripts/build-android.sh --check",
+    "build:android": "bash scripts/build-android.sh"
   },
-  "engines": { "node": ">=20" },
-  "devDependencies": { "playwright": "1.62.1" }
+  "dependencies": {
+    "@fontsource-variable/manrope": "5.3.0",
+    "@fontsource-variable/space-grotesk": "5.3.0",
+    "html2canvas": "1.4.1",
+    "html2pdf.js": "0.14.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.62.1"
+  },
+  "overrides": {
+    "jspdf": "4.2.1",
+    "dompurify": "3.5.0"
+  }
 }

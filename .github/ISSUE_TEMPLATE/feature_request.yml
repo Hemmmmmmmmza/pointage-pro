@@ -1,23 +1,21 @@
-name: Feature request
-description: Describe a field-work problem the app could solve.
-title: "[Feature] "
+name: Proposer une amélioration
+description: Expliquer un besoin concret de travail sur le terrain.
+title: "[Amélioration] "
 body:
   - type: textarea
-    id: problem
+    id: task
     attributes:
-      label: What task is difficult today?
-      description: Describe the workflow with synthetic examples, without real worker or company records.
+      label: Quelle tâche est difficile actuellement ?
+      description: Décrivez un exemple fictif, sans données de l’exploitation.
     validations:
       required: true
   - type: textarea
-    id: proposal
+    id: behavior
     attributes:
-      label: Proposed behavior
-      description: Explain what you would expect to do in the app.
+      label: Quel comportement attendez-vous ?
     validations:
       required: true
   - type: textarea
-    id: offline
+    id: field
     attributes:
-      label: Phone, offline and data considerations
-      description: Mention whether the feature must work offline or affects reports, backups or existing records.
+      label: Effet sur le téléphone, le mode hors connexion ou les rapports

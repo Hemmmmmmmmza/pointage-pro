@@ -1,22 +1,28 @@
 'use strict';
 
-// Real browser regressions. All names and records below are synthetic.
-// BASE_URL is the deployed app directory, e.g. https://example.test/pointage-pro/.
+// Real Chromium DOM/canvas/PDF regressions with synthetic data. Native scenarios
+// emulate only Android's bundled asset loader and document bridge; they do not
+// claim to test an Android WebView, file chooser, or a signed in-place upgrade.
+// Run `npm run build:web` first. SCREENSHOTS=1 saves synthetic mobile captures.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { once } = require('node:events');
 const { chromium } = require('playwright');
-const { createServer } = require('../scripts/serve.cjs');
+const { createServer, types } = require('../scripts/serve.cjs');
 
+const ROOT = path.resolve(__dirname, '..');
+const WEB = path.join(ROOT, 'dist', 'web');
+const NATIVE_ORIGIN = 'https://appassets.androidplatform.net';
+const NATIVE_PREFIX = '/assets/';
+const NATIVE_URL = NATIVE_ORIGIN + NATIVE_PREFIX + 'index.html';
+const OFFLINE_PROBE_URL = 'https://pointage-network-probe.invalid/offline-check';
 const NOW = '2026-12-01T09:00:00.000Z';
-const NEXT_DAY = '2026-12-02T09:00:00.000Z';
-const TODAY = '01/12/2026';
-const YESTERDAY = '30/11/2026';
-const KEYS = {
-  draft: 'agri_draft_v12', history: 'agri_history_v12',
-  active: 'agri_last_active_date', theme: 'agri_theme'
-};
+const TOMORROW = '2026-12-02T09:00:00.000Z';
+const TODAY_KEY = '01/12/2026';
+const TOMORROW_KEY = '02/12/2026';
+const YESTERDAY_KEY = '30/11/2026';
+const KEYS = { draft: 'agri_draft_v12', history: 'agri_history_v12', active: 'agri_last_active_date', theme: 'agri_theme' };
 
 function draft(count = 25) {
   return {
@@ -35,73 +41,141 @@ function draft(count = 25) {
 }
 
 function report(count = 7) {
+  const raw = draft(count);
   return {
-    raw: draft(count),
+    raw,
     stats: {
       full: { m_mo: count, m_ff: 1, m_pf: 2, m_gard: 1, a_mo: 0, a_enc: 0 },
       half: { mo: 4, enc: 0, count: 1, ops: { 'Récolte': 4 } },
+      header: raw.headerInfo, extra: raw.extraInfo,
       globalOps: { 'Récolte': count, 'Poste Fixe': 2, 'Contrôleur': 1, 'Gardiens': 1 },
-      transportCounts: { 'Équipe Démonstration': count }
+      transportCounts: { 'Équipe Démonstration': count }, rendement: []
     }
   };
 }
 
 function seed(current = draft(), history = {}) {
-  return {
-    [KEYS.draft]: JSON.stringify(current), [KEYS.history]: JSON.stringify(history),
-    [KEYS.active]: TODAY, [KEYS.theme]: 'light'
-  };
+  return { [KEYS.draft]: JSON.stringify(current), [KEYS.history]: JSON.stringify(history),
+    [KEYS.active]: TODAY_KEY, [KEYS.theme]: 'dark' };
 }
 
-async function downloadBytes(download) {
-  assert.equal(await download.failure(), null, 'The browser download must complete');
-  const stream = await download.createReadStream();
-  assert.ok(stream, 'The completed download must be readable');
-  const chunks = [];
-  for await (const chunk of stream) chunks.push(chunk);
-  return Buffer.concat(chunks);
-}
-
-let server;
 let browser;
-let appBase;
-let indexUrl;
+let server;
+let webUrl;
 let completed = 0;
 
-async function session(values) {
+async function session(values, { native = true } = {}) {
   const context = await browser.newContext({
-    viewport: { width: 390, height: 844 }, deviceScaleFactor: 1,
-    isMobile: true, hasTouch: true, locale: 'fr-FR', timezoneId: 'Africa/Casablanca',
-    acceptDownloads: true, serviceWorkers: 'allow'
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true,
+    locale: 'fr-FR', timezoneId: 'Africa/Casablanca', acceptDownloads: true,
+    reducedMotion: 'reduce', serviceWorkers: 'block'
   });
-  if (values) await context.addInitScript(({ values }) => {
-    // Seed once per tab so a reload actually verifies persistence.
-    if (!sessionStorage.getItem('pointage-browser-test-seeded')) {
-      for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value);
-      sessionStorage.setItem('pointage-browser-test-seeded', '1');
+  const unexpectedRequests = [];
+  const requests = [];
+  let networkProbeActive = false;
+  let networkProbeRequests = 0;
+  if (native) {
+    // Mirrors PointageActivity.shouldInterceptRequest: these bytes live inside
+    // the APK and are available even when there is no network connection.
+    await context.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (networkProbeActive && url.href === OFFLINE_PROBE_URL) {
+        networkProbeRequests += 1;
+        // Let the browser attempt this one controlled request. Fulfilling or
+        // aborting it here would test the route mock instead of offline mode.
+        await route.continue();
+        return;
+      }
+      requests.push(url.href);
+      if (url.origin !== NATIVE_ORIGIN || !url.pathname.startsWith(NATIVE_PREFIX)) {
+        unexpectedRequests.push(url.href);
+        await route.abort('internetdisconnected');
+        return;
+      }
+      const filename = path.resolve(WEB, decodeURIComponent(url.pathname.slice(NATIVE_PREFIX.length)));
+      if (!filename.startsWith(WEB + path.sep)) {
+        unexpectedRequests.push(url.href);
+        await route.abort('accessdenied');
+        return;
+      }
+      try {
+        const body = await fs.readFile(filename);
+        await route.fulfill({ status: 200, contentType: types[path.extname(filename)] || 'application/octet-stream', body });
+      } catch {
+        unexpectedRequests.push('Missing bundled asset: ' + url.href);
+        await route.fulfill({ status: 404, body: '' });
+      }
+    });
+    await context.setOffline(true);
+  } else {
+    const origin = new URL(webUrl).origin;
+    await context.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      requests.push(url.href);
+      if (url.origin !== origin) {
+        unexpectedRequests.push(url.href);
+        await route.abort('internetdisconnected');
+      } else await route.continue();
+    });
+  }
+  await context.addInitScript(({ values, native }) => {
+    // Reloads must read persisted edits, not reapply the initial fixture.
+    if (!sessionStorage.getItem('pointage-test-seeded')) {
+      for (const [key, value] of Object.entries(values || {})) localStorage.setItem(key, value);
+      sessionStorage.setItem('pointage-test-seeded', '1');
     }
-  }, { values });
+    if (native) {
+      window.__nativeFiles = [];
+      window.__openBackupCalls = 0;
+      window.PointageAndroid = {
+        saveFile(filename, mime, base64) { window.__nativeFiles.push({ filename, mime, base64 }); },
+        openBackup() { window.__openBackupCalls += 1; }
+      };
+    }
+  }, { values, native });
   const page = await context.newPage();
-  await page.clock.setFixedTime(new Date(NOW));
+  // Reapply after the target exists; Chromium versions differ in how a new
+  // target inherits the context's initial network emulation state.
+  if (native) await context.setOffline(true);
   const errors = [];
   const dialogs = [];
   page.on('pageerror', error => errors.push(error.message));
-  page.on('dialog', async dialog => {
-    dialogs.push(dialog.message());
-    await dialog.accept();
-  });
-  await page.goto(indexUrl, { waitUntil: 'load' });
-  await page.waitForFunction(() => typeof createBackup === 'function' && document.getElementById('storage-status'));
+  page.on('dialog', async dialog => { dialogs.push(dialog.message()); await dialog.accept(); });
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.goto(native ? NATIVE_URL : webUrl, { waitUntil: 'load' });
+  await page.waitForFunction(() => typeof createBackup === 'function' && document.getElementById('s-grand-total'));
+  await page.evaluate(() => document.fonts.ready);
   return {
-    context, page, errors, dialogs,
+    context, page, requests, dialogs,
+    async assertNetworkOffline() {
+      assert.ok(native, 'Network probe is only used for the native asset simulation');
+      const probe = await context.newPage();
+      try {
+        await context.setOffline(true);
+        networkProbeActive = true;
+        const before = networkProbeRequests;
+        // A separate top-level navigation avoids the app's connect-src CSP.
+        // Require the actual offline error, not a DNS failure from .invalid.
+        await assert.rejects(
+          probe.goto(OFFLINE_PROBE_URL, { waitUntil: 'domcontentloaded', timeout: 10000 }),
+          /net::ERR_INTERNET_DISCONNECTED/,
+          'An unmocked external request must fail because the browser is offline'
+        );
+        assert.equal(networkProbeRequests, before + 1, 'The controlled network probe reached the browser network stack');
+      } finally {
+        networkProbeActive = false;
+        await probe.close();
+      }
+    },
     async close() {
       await context.close();
       assert.deepEqual(errors, [], 'No uncaught browser errors');
+      assert.deepEqual(unexpectedRequests, [], 'Every resource must come from the bundled app assets');
     }
   };
 }
 
-async function saved(page) {
+async function stored(page) {
   return page.evaluate(keys => ({
     draft: JSON.parse(localStorage.getItem(keys.draft) || 'null'),
     history: JSON.parse(localStorage.getItem(keys.history) || '{}'),
@@ -109,21 +183,47 @@ async function saved(page) {
   }), KEYS);
 }
 
+async function storageSnapshot(page) {
+  return page.evaluate(() => Object.fromEntries(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)])));
+}
+
+async function view(page, name) {
+  await page.locator(`.mobile-nav [data-view="${name}"]`).click();
+  assert.ok(await page.locator(`#view-${name}`).isVisible());
+}
+
 async function editCount(page, selector, value) {
   await page.locator(selector).fill(String(value));
   await page.locator(selector).press('Tab');
 }
 
-async function importFile(page, buffer, name = 'synthetic-backup.json') {
-  const result = page.waitForEvent('dialog', {
-    predicate: dialog => /Restauration terminée|Restauration annulée/.test(dialog.message()),
-    timeout: 15000
-  });
-  await page.locator('#backup-file').setInputFiles({ name, mimeType: 'application/json', buffer });
-  const dialog = await result;
-  // Wait for the alert's accept handler to let the import function finish.
-  await page.evaluate(() => true);
-  return dialog.message();
+async function nativeFile(page, click) {
+  const before = await page.evaluate(() => window.__nativeFiles.length);
+  await click();
+  await page.waitForFunction(count => window.__nativeFiles.length > count, before, { timeout: 60000 });
+  const file = await page.evaluate(index => window.__nativeFiles[index], before);
+  assert.match(file.filename, /^[a-zA-Z0-9_.-]{1,100}$/, 'Native bridge accepts this filename');
+  assert.ok(file.base64.length < 32 * 1024 * 1024, 'Export fits the native bridge limit');
+  return { ...file, bytes: Buffer.from(file.base64, 'base64') };
+}
+
+async function restoreThroughNativePicker(page, text) {
+  await view(page, 'archives');
+  const before = await page.evaluate(() => window.__openBackupCalls);
+  await page.locator('button[onclick="chooseArchiveBackup()"]').click();
+  assert.equal(await page.evaluate(() => window.__openBackupCalls), before + 1);
+  // This is the exact callback invoked by PointageActivity after the user picks
+  // a document. The OS document picker itself requires the device acceptance test.
+  return page.evaluate(text => restoreArchiveBackup(text), text);
+}
+
+async function downloadBytes(download) {
+  assert.equal(await download.failure(), null);
+  const stream = await download.createReadStream();
+  assert.ok(stream);
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  return Buffer.concat(chunks);
 }
 
 async function scenario(name, action) {
@@ -133,201 +233,251 @@ async function scenario(name, action) {
 }
 
 async function run() {
-  if (process.env.BASE_URL) {
-    const input = process.env.BASE_URL.endsWith('/') ? process.env.BASE_URL : `${process.env.BASE_URL}/`;
-    appBase = new URL(input).href;
-  } else {
+  await fs.access(path.join(WEB, 'vendor', 'html2pdf.bundle.min.js'));
+  if (process.env.BASE_URL) webUrl = new URL('index.html', process.env.BASE_URL.endsWith('/') ? process.env.BASE_URL : process.env.BASE_URL + '/').href;
+  else {
     server = createServer();
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
-    appBase = `http://127.0.0.1:${server.address().port}/pointage-pro/`;
+    webUrl = `http://127.0.0.1:${server.address().port}/index.html`;
   }
-  indexUrl = new URL('Index.html', appBase).href;
-  browser = await chromium.launch({
-    headless: true,
-    ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
-      ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {})
+  browser = await chromium.launch({ headless: true,
+    ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
+
+  await scenario('original dark/lime mobile UI loads bundled assets without a network', async () => {
+    const s = await session(seed(draft(), { [YESTERDAY_KEY]: report() }));
+    try {
+      await s.assertNetworkOffline();
+      assert.equal(await s.page.locator('#overview-title').textContent(), 'Tableau de bord');
+      assert.equal(await s.page.locator('#s-grand-total').textContent(), '29');
+      assert.equal(await s.page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(16, 19, 23)');
+      assert.equal(await s.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()), '#c8f582');
+      assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Mobile dashboard has no horizontal overflow');
+      assert.ok(s.requests.some(url => url.endsWith('/vendor/manrope.woff2')), 'Bundled font requested');
+      if (process.env.SCREENSHOTS === '1') {
+        const directory = path.join(ROOT, 'test-results');
+        await fs.mkdir(directory, { recursive: true });
+        await s.page.screenshot({ path: path.join(directory, 'mobile.png'), fullPage: true, animations: 'disabled' });
+        await view(s.page, 'archives');
+        await s.page.screenshot({ path: path.join(directory, 'backup.png'), fullPage: true, animations: 'disabled' });
+      }
+    } finally { await s.close(); }
   });
 
-  await scenario('mobile counts survive reload and half-day totals are explicit', async () => {
-    const s = await session(seed());
+  await scenario('legacy stored draft retains teams and real input edits survive reload', async () => {
+    const legacy = draft();
+    delete legacy.customLocations;
+    delete legacy.productionData;
+    const s = await session(seed(legacy));
     try {
-      assert.equal(await s.page.locator('#s-grand-total').textContent(), '29');
+      await view(s.page, 'main');
+      assert.match(await s.page.locator('#teams-container').textContent(), /Équipe Démonstration/);
       await editCount(s.page, '#input-pf', 5);
-      assert.equal((await saved(s.page)).draft.inputs['POSTE FIXE'], 5);
+      assert.equal((await stored(s.page)).draft.inputs['POSTE FIXE'], 5);
       await s.page.reload({ waitUntil: 'load' });
+      await view(s.page, 'main');
       assert.equal(await s.page.locator('#input-pf').inputValue(), '5');
       assert.equal(await s.page.locator('#s-grand-total').textContent(), '32');
-      await s.page.evaluate(() => openNav());
-      await s.page.locator('#sidebar-hd-toggle').check();
+      assert.equal((await stored(s.page)).draft.teams[0].ops[0].count, 25);
+      await view(s.page, 'half');
+      await s.page.locator('#view-half .hd-recap-toggle').check();
       assert.equal(await s.page.locator('#s-grand-total').textContent(), '36');
-      assert.equal((await saved(s.page)).draft.includeHalfDayInRecap, true);
     } finally { await s.close(); }
   });
 
-  await scenario('repeated closure and next-day reopen preserve the closed report', async () => {
+  await scenario('repeated closure and same-day corrections preserve each distinct report', async () => {
     const s = await session(seed());
     try {
-      await s.page.evaluate(() => openNav());
       await s.page.locator('button[onclick="saveDay()"]').click();
-      const first = await saved(s.page);
-      assert.equal(first.history[TODAY].raw.teams[0].ops[0].count, 25);
+      const first = await stored(s.page);
+      assert.equal(first.history[TODAY_KEY].raw.teams[0].ops[0].count, 25);
       assert.equal(first.draft.teams[0].ops[0].count, 0);
       await s.page.locator('button[onclick="saveDay()"]').click();
-      assert.deepEqual((await saved(s.page)).history[TODAY], first.history[TODAY]);
-      await s.page.clock.setFixedTime(new Date(NEXT_DAY));
+      assert.deepEqual((await stored(s.page)).history[TODAY_KEY], first.history[TODAY_KEY]);
+      await view(s.page, 'main');
+      await editCount(s.page, '#input-pf', 7);
+      await s.page.locator('button[onclick="saveDay()"]').click();
+      const updated = (await stored(s.page)).history[TODAY_KEY];
+      assert.equal(updated.raw.inputs['POSTE FIXE'], 7);
+      assert.ok(updated.revisions.some(version => version.raw.teams[0].ops[0].count === 25));
+      await s.page.clock.setFixedTime(new Date(TOMORROW));
       await s.page.reload({ waitUntil: 'load' });
-      const tomorrow = await saved(s.page);
-      assert.equal(tomorrow.active, '02/12/2026');
-      assert.deepEqual(tomorrow.history[TODAY], first.history[TODAY]);
-      assert.equal(tomorrow.draft.teams[0].ops[0].count, 0);
+      assert.deepEqual((await stored(s.page)).history[TODAY_KEY], updated);
+      assert.equal((await stored(s.page)).active, TOMORROW_KEY);
     } finally { await s.close(); }
   });
 
-  await scenario('a page left open overnight archives before the first new input', async () => {
+  await scenario('first field edit after midnight archives yesterday and stays visible today', async () => {
     const s = await session(seed());
     try {
-      await s.page.clock.setFixedTime(new Date(NEXT_DAY));
+      await view(s.page, 'main');
+      await s.page.clock.setFixedTime(new Date(TOMORROW));
       await editCount(s.page, '#input-pf', 6);
-      const state = await saved(s.page);
-      assert.equal(state.active, '02/12/2026');
-      assert.equal(state.history[TODAY].raw.inputs['POSTE FIXE'], 2);
-      assert.equal(state.history[TODAY].raw.teams[0].ops[0].count, 25);
-      assert.equal(state.draft.inputs['POSTE FIXE'], 6);
-      assert.equal(await s.page.locator('#input-pf').inputValue(), '6', 'The first new-day input must also stay visible');
-      assert.equal(state.draft.teams[0].ops[0].count, 0);
+      const saved = await stored(s.page);
+      assert.equal(saved.active, TOMORROW_KEY);
+      assert.equal(saved.history[TODAY_KEY].raw.inputs['POSTE FIXE'], 2);
+      assert.equal(saved.history[TODAY_KEY].raw.teams[0].ops[0].count, 25);
+      assert.equal(saved.draft.inputs['POSTE FIXE'], 6);
+      assert.equal(saved.draft.teams[0].ops[0].count, 0);
+      assert.equal(await s.page.locator('#input-pf').inputValue(), '6');
+      assert.equal(await s.page.locator('#s-grand-total').textContent(), '6');
     } finally { await s.close(); }
   });
 
-  await scenario('a complete downloaded backup restores draft, archives and settings on a new device', async () => {
-    const initial = seed(draft(), { [YESTERDAY]: report(7) });
-    initial[KEYS.theme] = 'dark';
-    const original = await session(initial);
-    let bytes;
+  await scenario('an open team form keeps captured edits across midnight rollover', async () => {
+    const s = await session(seed());
     try {
-      await original.page.evaluate(() => openNav());
-      const downloading = original.page.waitForEvent('download');
-      await original.page.locator('button[onclick="exportData()"]').click();
-      bytes = await downloadBytes(await downloading);
-      const backup = JSON.parse(bytes.toString('utf8'));
-      assert.equal(backup.format, 'pointage-pro-backup');
-      assert.equal(backup.version, 1);
-      assert.equal(backup.draft.teams[0].ops[0].count, 25);
-      assert.equal(backup.history[YESTERDAY].raw.teams[0].ops[0].count, 7);
-      assert.equal(backup.activeDate, TODAY);
-      assert.equal(backup.theme, 'dark');
-    } finally { await original.close(); }
+      await view(s.page, 'main');
+      await s.page.locator('#teams-container .edit-icon').first().click();
+      const form = s.page.locator('#team-edit-full-0');
+      await form.locator('[name="name"]').fill('Équipe Matin de test');
+      await form.locator('[name="serre"]').fill('S02');
+      await s.page.clock.setFixedTime(new Date(TOMORROW));
+      await form.locator('button[type="submit"]').click();
+      const saved = await stored(s.page);
+      assert.equal(saved.history[TODAY_KEY].raw.teams[0].name, 'Équipe Démonstration');
+      assert.equal(saved.draft.teams[0].name, 'Équipe Matin de test');
+      assert.equal(saved.draft.teams[0].serre, 'S02');
+      assert.match(await s.page.locator('#teams-container').textContent(), /Équipe Matin de test/);
+    } finally { await s.close(); }
+  });
+
+  let fullBackup;
+  await scenario('complete JSON crosses the Android bridge and restores a fresh device', async () => {
+    const s = await session(seed(draft(), { [YESTERDAY_KEY]: report() }));
+    try {
+      await view(s.page, 'archives');
+      const file = await nativeFile(s.page, () => s.page.locator('button[onclick="exportData()"]').click());
+      assert.equal(file.mime, 'application/json');
+      assert.match(file.filename, /\.json$/);
+      fullBackup = file.bytes.toString('utf8');
+      const parsed = JSON.parse(fullBackup);
+      assert.equal(parsed.format, 'pointage-pro-backup');
+      assert.equal(parsed.version, 1);
+      assert.equal(parsed.draft.teams[0].ops[0].count, 25);
+      assert.equal(parsed.history[YESTERDAY_KEY].raw.teams[0].ops[0].count, 7);
+    } finally { await s.close(); }
     const fresh = await session();
     try {
-      assert.match(await importFile(fresh.page, bytes), /Restauration terminée/);
-      const restored = await saved(fresh.page);
-      assert.equal(restored.draft.teams[0].ops[0].count, 25);
-      assert.equal(restored.history[YESTERDAY].raw.teams[0].ops[0].count, 7);
-      assert.equal(restored.theme, 'dark');
-      assert.equal(await fresh.page.locator('html').getAttribute('data-theme'), 'dark');
+      assert.equal(await restoreThroughNativePicker(fresh.page, fullBackup), true);
+      const saved = await stored(fresh.page);
+      assert.equal(saved.draft.teams[0].ops[0].count, 25);
+      assert.equal(saved.draft.headerInfo.domaine, 'Parcelle de test');
+      assert.equal(saved.history[YESTERDAY_KEY].raw.teams[0].ops[0].count, 7);
+      assert.equal(saved.theme, 'dark');
+      await fresh.page.reload({ waitUntil: 'load' });
+      assert.equal((await stored(fresh.page)).draft.teams[0].ops[0].count, 25);
     } finally { await fresh.close(); }
   });
 
-  await scenario('legacy archive imports retain existing reports and expose conflicting versions', async () => {
-    const s = await session(seed(draft(), { [YESTERDAY]: report(7) }));
+  await scenario('legacy archive collision preserves both versions and offers the selector', async () => {
+    const s = await session(seed(draft(), { [YESTERDAY_KEY]: report(7) }));
     try {
-      const legacy = Buffer.from(JSON.stringify({ [YESTERDAY]: report(9) }));
-      assert.match(await importFile(s.page, legacy), /Restauration terminée/);
-      const state = await saved(s.page);
-      assert.equal(state.draft.teams[0].ops[0].count, 25);
-      assert.equal(state.history[YESTERDAY].raw.teams[0].ops[0].count, 7);
-      assert.equal(state.history[YESTERDAY].revisions[0].raw.teams[0].ops[0].count, 9);
-      await s.page.evaluate(date => showReport(date, readHistory()[date]), YESTERDAY);
+      assert.equal(await restoreThroughNativePicker(s.page, JSON.stringify({ [YESTERDAY_KEY]: report(13) })), true);
+      const saved = await stored(s.page);
+      assert.equal(saved.history[YESTERDAY_KEY].raw.teams[0].ops[0].count, 7);
+      assert.ok(saved.history[YESTERDAY_KEY].revisions.some(version => version.raw.teams[0].ops[0].count === 13));
+      assert.equal(saved.draft.teams[0].ops[0].count, 25);
+      await s.page.locator('#archive-list button').first().click();
+      assert.ok(await s.page.locator('#archiveModal').isVisible());
       assert.equal(await s.page.locator('#archive-version option').count(), 2);
       await s.page.locator('#archive-version').selectOption('1');
-      assert.match(await s.page.locator('#modal-body-container').innerText(), /EFFECTIF TOTAL : 13/);
+      assert.match(await s.page.locator('#modal-body-container').textContent(), /13/);
     } finally { await s.close(); }
   });
 
-  await scenario('invalid imports leave all persisted attendance records unchanged', async () => {
-    const s = await session(seed(draft(), { [YESTERDAY]: report(7) }));
+  await scenario('malformed or dangerous backups never mutate existing device storage', async () => {
+    const s = await session(seed(draft(), { [YESTERDAY_KEY]: report() }));
     try {
-      const before = await s.page.evaluate(() => JSON.stringify(Object.fromEntries(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)]))));
-      const invalid = [
-        '{not json',
-        JSON.stringify({ format: 'pointage-pro-backup', version: 999 }),
-        JSON.stringify({ [YESTERDAY]: { stats: {}, raw: { teams: 'invalid' } } }),
-        '{"__proto__":{"polluted":true}}'
-      ];
-      for (const content of invalid) {
-        assert.match(await importFile(s.page, Buffer.from(content)), /Restauration annulée/);
-        const after = await s.page.evaluate(() => JSON.stringify(Object.fromEntries(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)]))));
-        assert.equal(after, before);
+      const before = await storageSnapshot(s.page);
+      const invalidCount = JSON.parse(fullBackup);
+      invalidCount.draft.teams[0].ops[0].count = 'not a number';
+      const invalidVersion = JSON.parse(fullBackup);
+      invalidVersion.version = 999;
+      for (const text of ['{not JSON', '[]', JSON.stringify(invalidCount), JSON.stringify(invalidVersion), '{"__proto__":{"polluted":true}}']) {
+        assert.equal(await restoreThroughNativePicker(s.page, text), false);
+        assert.deepEqual(await storageSnapshot(s.page), before);
       }
+      assert.equal(await s.page.evaluate(() => ({}).polluted), undefined);
     } finally { await s.close(); }
   });
 
-  await scenario('imported names remain text in team cards and report exports', async () => {
+  await scenario('imported text stays inert in team cards and printable reports', async () => {
+    const hostile = JSON.parse(fullBackup);
+    const name = '<img src=x onerror="window.__injected=1"> Équipe';
+    hostile.draft.teams[0].name = name;
+    hostile.history[YESTERDAY_KEY].raw.teams[0].name = name;
+    hostile.history[YESTERDAY_KEY].raw.headerInfo.societe = name;
+    hostile.history[YESTERDAY_KEY].stats.header.societe = name;
     const s = await session();
     try {
-      const incoming = draft(3);
-      const name = '<img src=x onerror="window.__pointageInjected=1">';
-      incoming.teams[0].name = name;
-      incoming.headerInfo.societe = '<svg onload="window.__pointageInjected=2">';
-      const payload = { format: 'pointage-pro-backup', version: 1, history: {}, draft: incoming,
-        activeDate: TODAY, closedDate: null, theme: 'light' };
-      assert.match(await importFile(s.page, Buffer.from(JSON.stringify(payload))), /Restauration terminée/);
-      assert.equal(await s.page.locator('#teams-container img, #teams-container svg, #teams-container script').count(), 0);
-      // textContent checks the actual literal text; CSS uppercases the visible
-      // team title, so innerText would incorrectly reject a safely escaped name.
+      assert.equal(await restoreThroughNativePicker(s.page, JSON.stringify(hostile)), true);
+      await view(s.page, 'main');
       assert.ok((await s.page.locator('#teams-container').textContent()).includes(name));
-      await s.page.evaluate(() => showReport(todayString(), currentReport()));
-      assert.equal(await s.page.locator('#modal-body-container img, #modal-body-container svg, #modal-body-container script').count(), 0);
-      assert.equal(await s.page.evaluate(() => window.__pointageInjected), undefined);
-      assert.equal((await saved(s.page)).draft.teams[0].name, name, 'Backup data keeps the original unescaped name');
+      assert.equal(await s.page.locator('#teams-container img').count(), 0);
+      await view(s.page, 'archives');
+      await s.page.locator('#archive-list button').first().click();
+      assert.ok((await s.page.locator('#modal-body-container').textContent()).includes(name));
+      assert.equal(await s.page.locator('#modal-body-container img').count(), 0);
+      assert.equal(await s.page.evaluate(() => window.__injected), undefined);
+      assert.equal((await stored(s.page)).draft.teams[0].name, name);
     } finally { await s.close(); }
   });
 
-  await scenario('offline reopening at the file and directory URLs preserves data and exports real PNG/PDF files', async () => {
-    const s = await session(seed(draft(), { [YESTERDAY]: report(7) }));
+  await scenario('real PNG and PDF exports work offline with bundled libraries through the bridge', async () => {
+    const s = await session(seed(draft(), { [YESTERDAY_KEY]: report() }));
     try {
-      await s.page.locator('#offline-status[data-ready="true"]').waitFor({ timeout: 30000 });
-      await s.page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-      if (process.env.SCREENSHOTS === '1') {
-        const directory = path.join(__dirname, '..', 'docs', 'screenshots');
-        await fs.mkdir(directory, { recursive: true });
-        await s.page.screenshot({ path: path.join(directory, 'mobile.png'), animations: 'disabled' });
-        await s.page.evaluate(() => openNav());
-        await s.page.locator('#side-menu').evaluate(element => { element.scrollTop = element.scrollHeight; });
-        await s.page.screenshot({ path: path.join(directory, 'backup.png'), animations: 'disabled' });
-        await s.page.evaluate(() => closeNav());
-      }
-      await s.context.setOffline(true);
       await s.page.reload({ waitUntil: 'load' });
-      await s.page.locator('#offline-status[data-ready="true"]').waitFor();
-      assert.equal((await saved(s.page)).draft.teams[0].ops[0].count, 25);
-      assert.deepEqual(await s.page.evaluate(() => [typeof html2canvas, typeof html2pdf]), ['function', 'function']);
-      await s.page.goto(appBase, { waitUntil: 'load' });
-      await s.page.locator('#offline-status[data-ready="true"]').waitFor();
-      assert.equal((await saved(s.page)).draft.teams[0].ops[0].count, 25);
-      await s.page.evaluate(date => showReport(date, readHistory()[date]), YESTERDAY);
-
-      const pngReady = s.page.waitForEvent('download', { timeout: 30000 });
-      await s.page.evaluate(() => downloadArchiveImage());
-      const png = await downloadBytes(await pngReady);
-      assert.ok(png.length > 1000, 'PNG export is not empty');
-      assert.deepEqual(png.subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
-
-      const pdfReady = s.page.waitForEvent('download', { timeout: 30000 });
-      await s.page.evaluate(() => downloadArchivePDF());
-      const pdf = await downloadBytes(await pdfReady);
-      assert.ok(pdf.length > 1000, 'PDF export is not empty');
-      assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+      await s.assertNetworkOffline();
+      assert.equal(await s.page.evaluate(() => typeof html2canvas), 'function');
+      assert.equal(await s.page.evaluate(() => typeof html2pdf), 'function');
+      await view(s.page, 'archives');
+      await s.page.locator('#archive-list button').first().click();
+      const png = await nativeFile(s.page, () => s.page.locator('button[onclick="downloadArchiveImage()"]').click());
+      assert.equal(png.mime, 'image/png');
+      assert.ok(png.bytes.length > 1000);
+      assert.deepEqual(png.bytes.subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+      const pdf = await nativeFile(s.page, () => s.page.locator('button[onclick="downloadArchivePDF()"]').click());
+      assert.equal(pdf.mime, 'application/pdf');
+      assert.ok(pdf.bytes.length > 1000);
+      assert.equal(pdf.bytes.subarray(0, 5).toString('ascii'), '%PDF-');
+      assert.ok(s.requests.some(url => url.endsWith('/vendor/html2canvas.min.js')));
+      assert.ok(s.requests.some(url => url.endsWith('/vendor/html2pdf.bundle.min.js')));
+      assert.equal((await stored(s.page)).draft.teams[0].ops[0].count, 25);
+      if (process.env.SCREENSHOTS === '1') {
+        const directory = path.join(ROOT, 'test-results');
+        await fs.mkdir(directory, { recursive: true });
+        await Promise.all([
+          fs.writeFile(path.join(directory, 'report-export.png'), png.bytes),
+          fs.writeFile(path.join(directory, 'report-export.pdf'), pdf.bytes)
+        ]);
+      }
     } finally { await s.close(); }
   });
 
-  console.log(`Browser regressions passed: ${completed}/8`);
+  await scenario('browser fallback downloads complete JSON and restores via a real file input', async () => {
+    const s = await session(seed(), { native: false });
+    let bytes;
+    try {
+      await view(s.page, 'archives');
+      const pending = s.page.waitForEvent('download');
+      await s.page.locator('button[onclick="exportData()"]').click();
+      bytes = await downloadBytes(await pending);
+      assert.equal(JSON.parse(bytes.toString('utf8')).draft.teams[0].ops[0].count, 25);
+    } finally { await s.close(); }
+    const fresh = await session(undefined, { native: false });
+    try {
+      await view(fresh.page, 'archives');
+      await fresh.page.locator('#archive-backup').setInputFiles({ name: 'synthetic-backup.json', mimeType: 'application/json', buffer: bytes });
+      await fresh.page.waitForFunction(() => JSON.parse(localStorage.getItem('agri_draft_v12') || '{}').teams?.[0]?.ops?.[0]?.count === 25);
+      assert.equal((await stored(fresh.page)).draft.headerInfo.societe, 'FERME DE DÉMONSTRATION');
+    } finally { await fresh.close(); }
+  });
+
+  console.log(`\n${completed} browser scenarios passed. Native asset/bridge simulation; Android device acceptance is separate.`);
 }
 
-run().catch(error => {
-  console.error(error);
-  process.exitCode = 1;
-}).finally(async () => {
+run().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
   if (browser) await browser.close();
   if (server) await new Promise(resolve => server.close(resolve));
 });

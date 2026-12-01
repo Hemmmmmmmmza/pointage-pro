@@ -1,31 +1,20 @@
 # Changelog
 
-Changes are listed by their effect on people using and maintaining the app.
+## 1.1.0 — Unreleased
 
-## 1.0.0 — 2026-12-01
+Source prepared on 2026-12-01. A new signed Android APK is pending.
 
-### Data preservation
+- Complete versioned JSON backups include archives, report revisions, the current draft, working dates and settings.
+- Validated restore supports complete backups and legacy archive-only JSON, with an 8 MiB limit.
+- Conflicting imports retain report versions and preserve meaningful local draft data.
+- Repeated closure and local date changes preserve completed reports, including when the app stays open overnight.
+- Storage errors remain visible while in-memory work stays available for export.
+- Android assets, fonts and report libraries remain bundled for offline use, with the dark and lime interface preserved.
+- PDF generation is rebuilt from source with pinned dependencies and retained third-party license notices.
+- Regression tests cover storage and browser behavior; Android compilation can be checked without a signing key.
+- Signed release builds verify the pinned certificate and produce a checksum and build metadata.
+- Public source documentation includes the phone workflow, backup compatibility and contributor instructions.
 
-- Protect closed daily reports during date rollover and repeated close actions.
-- Preserve earlier report versions when a later version is stored for the same date.
-- Export complete JSON backups containing archived reports, the current draft and application settings.
-- Restore validated backups, including legacy archive-only exports, without silently replacing existing local records.
-- Surface storage errors in the interface.
+## Earlier Android behavior
 
-### Phone and offline use
-
-- Add an app manifest, installation guidance and offline-readiness status.
-- Cache application assets for offline use after a successful first online visit.
-- Keep application updates from forcing a reload during data entry.
-
-### Maintenance
-
-- Add regression checks for data preservation and browser behavior.
-- Expand the setup instructions, user guide, contribution guidance and issue templates.
-- Document local-storage limitations and migration between browsers or site addresses.
-- Release the project code under the MIT License and retain bundled dependency notices.
-
-## Initial public version — 2026-11-23
-
-- Publish the browser app and initial English README.
-- Include full-day/half-day attendance, recruitment and transfers, transport, harvest production, daily reports, archives, and export.
+The existing application provides a dashboard, teams, operations, half-day entries, production, transport, daily archives and PNG/PDF exports. Earlier JSON exports contain archived reports only; they omit the unfinished draft and do not use the new complete-backup format.

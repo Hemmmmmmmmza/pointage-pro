@@ -1,12 +1,18 @@
-name: App checks
+name: Android field app checks
+
 on:
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
+
 permissions:
   contents: read
+
 jobs:
-  test:
+  browser-and-storage:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,18 +20,43 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npm run build:web
       - run: npm test
+      - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
         env:
           SCREENSHOTS: '1'
-      - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
-          name: pointage-pro-offline-web-app
-          path: dist/
-          include-hidden-files: true
+          name: pointage-android-web-assets
+          path: dist/web/
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: pointage-pro-mobile-screenshots
-          path: docs/screenshots/
+          name: pointage-mobile-review
+          path: test-results/
+          if-no-files-found: ignore
+  android-compile:
+    # Keep the SDK-bearing image stable when ubuntu-latest advances.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci
+      - name: Prepare Android compile tools
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            'platforms;android-35' 'build-tools;35.0.1'
+      - name: Verify Android compilation without a signing key
+        run: |
+          ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.1" \
+          ANDROID_PLATFORM_JAR="$ANDROID_HOME/platforms/android-35/android.jar" \
+          npm run build:android:check
