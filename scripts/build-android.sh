@@ -3,13 +3,13 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 mode="${1:-release}"
-[[ "$#" -le 1 && ( "$mode" == 'release' || "$mode" == '--check' ) ]] || { printf '%s\n' 'Usage: build-android.sh [--check]' >&2; exit 1; }
+[[ "$#" -le 1 && ( "$mode" == 'release' || "$mode" == '--check' || "$mode" == '--preview' ) ]] || { printf '%s\n' 'Usage: build-android.sh [--check|--preview]' >&2; exit 1; }
 : "${ANDROID_BUILD_TOOLS:?Path to Android SDK Build Tools}"
 : "${ANDROID_PLATFORM_JAR:?Path to the Android API 35 android.jar}"
 POINTAGE_KEY_ALIAS="${POINTAGE_KEY_ALIAS:-pointage}"
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
-if [[ "$mode" == 'release' ]]; then
+if [[ "$mode" != '--check' ]]; then
     : "${POINTAGE_KEYSTORE:?Path to the EXISTING Android release signing keystore}"
     : "${POINTAGE_KEYSTORE_PASSWORD:?Android signing keystore password}"
     export POINTAGE_KEYSTORE_PASSWORD
@@ -42,7 +42,7 @@ certificate_fingerprint() {
 }
 
 previous_fingerprint=''
-if [[ "$mode" == 'release' && -n "${POINTAGE_PREVIOUS_APK:-}" ]]; then
+if [[ "$mode" != '--check' && -n "${POINTAGE_PREVIOUS_APK:-}" ]]; then
     [[ -r "$POINTAGE_PREVIOUS_APK" ]] || fail 'POINTAGE_PREVIOUS_APK is not readable.'
     previous_fingerprint="$(certificate_fingerprint "$POINTAGE_PREVIOUS_APK")" || fail 'The previous APK does not have a verifiable signature.'
     if [[ -n "$expected_fingerprint" && "$expected_fingerprint" != "$previous_fingerprint" ]]; then
@@ -51,9 +51,18 @@ if [[ "$mode" == 'release' && -n "${POINTAGE_PREVIOUS_APK:-}" ]]; then
     expected_fingerprint="$previous_fingerprint"
 fi
 
+application_id='ma.pointage.pro.q'
+output_dir='dist/android'
+apk_name='Pointage-Pro.apk'
+if [[ "$mode" == '--preview' ]]; then
+    application_id='ma.pointage.pro.q.preview'
+    output_dir='dist/android/preview'
+    apk_name='Pointage-Apercu.apk'
+fi
+
 npm run build:web
-mkdir -p dist/android
-build="$(mktemp -d "$PWD/dist/android/build.XXXXXX")"
+mkdir -p "$output_dir"
+build="$(mktemp -d "$PWD/$output_dir/build.XXXXXX")"
 trap 'rm -rf "$build"' EXIT
 mkdir -p "$build/classes" "$build/dex"
 
@@ -62,8 +71,13 @@ javac --release 8 -classpath "$ANDROID_PLATFORM_JAR" -d "$build/classes" android
 mapfile -d '' classes < <(find "$build/classes" -name '*.class' -print0)
 "$ANDROID_BUILD_TOOLS/d8" --lib "$ANDROID_PLATFORM_JAR" --min-api 23 --output "$build/dex" "${classes[@]}"
 "$ANDROID_BUILD_TOOLS/aapt2" compile --dir android/res -o "$build/resources.zip"
+variant_args=()
+if [[ "$mode" == '--preview' ]]; then
+    "$ANDROID_BUILD_TOOLS/aapt2" compile --dir android/preview/res -o "$build/preview-resources.zip"
+    variant_args=(--rename-manifest-package "$application_id" -R "$build/preview-resources.zip")
+fi
 "$ANDROID_BUILD_TOOLS/aapt2" link -I "$ANDROID_PLATFORM_JAR" --manifest android/AndroidManifest.xml \
-    -A dist/web -o "$build/base.apk" "$build/resources.zip"
+    -A dist/web -o "$build/base.apk" "$build/resources.zip" "${variant_args[@]}"
 zip -q -j "$build/base.apk" "$build/dex/classes.dex"
 "$ANDROID_BUILD_TOOLS/zipalign" -P 16 -f 4 "$build/base.apk" "$build/aligned.apk"
 if [[ "$mode" == '--check' ]]; then
@@ -94,20 +108,19 @@ if [[ -n "${POINTAGE_PREVIOUS_APK:-}" ]]; then
 fi
 
 # Validate the built artifact itself and record what was signed, before replacing
-# any earlier successful output. The application ID must never be changed to
-# work around an upgrade/signing failure: that would create a separate data store.
-node - "$build" "$fingerprint" "$expected_fingerprint" "${POINTAGE_PREVIOUS_APK:-}" <<'NODE'
+# any earlier successful output. Each channel has a fixed application ID.
+node - "$build" "$fingerprint" "$expected_fingerprint" "${POINTAGE_PREVIOUS_APK:-}" "$application_id" "$apk_name" <<'NODE'
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
-const [build, certificateSha256, expectedCertificateSha256, previousApk] = process.argv.slice(2);
+const [build, certificateSha256, expectedCertificateSha256, previousApk, applicationId, apkName] = process.argv.slice(2);
 function packageInfo(filename) {
     const line = fs.readFileSync(filename, 'utf8').split('\n').find(value => value.startsWith('package:')) || '';
     const get = key => new RegExp(`${key}='([^']*)'`).exec(line)?.[1];
     const info = { applicationId: get('name'), versionCode: Number(get('versionCode')), versionName: get('versionName') };
-    if (info.applicationId !== 'ma.pointage.pro.q' || !Number.isSafeInteger(info.versionCode) || info.versionCode < 1 || !info.versionName) {
-        throw new Error('Unexpected APK identity/version. Required application ID: ma.pointage.pro.q.');
+    if (info.applicationId !== applicationId || !Number.isSafeInteger(info.versionCode) || info.versionCode < 1 || !info.versionName) {
+        throw new Error('Unexpected APK identity/version. Required application ID: ' + applicationId);
     }
     return info;
 }
@@ -131,10 +144,10 @@ const metadata = {
     certificateMatchedExpected: Boolean(expectedCertificateSha256), previousRelease: previous
 };
 fs.writeFileSync(path.join(build, 'build-info.json'), JSON.stringify(metadata, null, 2) + '\n');
-fs.writeFileSync(path.join(build, 'Pointage-Pro.apk.sha256'), apkSha256 + '  Pointage-Pro.apk\n');
+fs.writeFileSync(path.join(build, 'Pointage-Pro.apk.sha256'), apkSha256 + '  ' + apkName + '\n');
 NODE
 
-mv "$build/Pointage-Pro.apk" dist/android/Pointage-Pro.apk
-mv "$build/Pointage-Pro.apk.sha256" dist/android/Pointage-Pro.apk.sha256
-mv "$build/build-info.json" dist/android/build-info.json
-printf 'Signed APK: dist/android/Pointage-Pro.apk\nCertificate SHA-256: %s\n' "$fingerprint"
+mv "$build/Pointage-Pro.apk" "$output_dir/$apk_name"
+mv "$build/Pointage-Pro.apk.sha256" "$output_dir/$apk_name.sha256"
+mv "$build/build-info.json" "$output_dir/build-info.json"
+printf 'Signed APK: %s/%s\nCertificate SHA-256: %s\n' "$output_dir" "$apk_name" "$fingerprint"

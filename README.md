@@ -87,6 +87,8 @@ npm run build:android
 
 Successful validation produces `dist/android/Pointage-Pro.apk`, `Pointage-Pro.apk.sha256` and `build-info.json`. Failed validation leaves an earlier successful output intact. Keep signing keys and passwords outside the repository.
 
+For a side-by-side field trial, run `npm run build:android:preview` with the same signing credentials. The output at `dist/android/preview/Pointage-Apercu.apk` installs as **Pointage Aperçu** with application ID `ma.pointage.pro.q.preview` and its own local data. If you set `POINTAGE_PREVIOUS_APK`, use an earlier APK from the same channel.
+
 An in-place update needs the same package, signing certificate and a higher version code. Export data before testing an update; do not uninstall an existing app to work around a signature mismatch. Verify the signed build on a phone, including airplane mode, backup/restore and report exports, before distributing it.
 
 ## Contribute

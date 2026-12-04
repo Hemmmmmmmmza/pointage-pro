@@ -97,6 +97,20 @@ test('release guard pins the original certificate and emits artifact provenance'
   assert.equal(fs.readFileSync(f.output + '.sha256', 'utf8'), digest + '  Pointage-Pro.apk\n');
 });
 
+test('a preview is only published under its independent Android identity', t => {
+  const f = fixture(t);
+  const previewDir = path.join(f.directory, 'dist/android/preview');
+  const wrong = f.run({}, ['--preview']);
+  assert.notEqual(wrong.status, 0);
+  assert.equal(fs.existsSync(path.join(previewDir, 'Pointage-Apercu.apk')), false);
+  const result = f.run({ TEST_PACKAGE: 'ma.pointage.pro.q.preview' }, ['--preview']);
+  assert.equal(result.status, 0, result.stderr);
+  const info = JSON.parse(fs.readFileSync(path.join(previewDir, 'build-info.json'), 'utf8'));
+  assert.equal(info.applicationId, 'ma.pointage.pro.q.preview');
+  assert.equal(fs.existsSync(path.join(previewDir, 'Pointage-Apercu.apk')), true);
+  f.unchanged();
+});
+
 test('a different signing key cannot replace an existing APK', t => {
   const f = fixture(t);
   const result = f.run({ TEST_CERT: differentCertificate });

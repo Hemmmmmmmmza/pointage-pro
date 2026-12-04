@@ -14,6 +14,7 @@
     "test:browser": "node tests/browser.cjs",
     "build:web": "node scripts/build-web.mjs",
     "build:android:check": "bash scripts/build-android.sh --check",
+    "build:android:preview": "bash scripts/build-android.sh --preview",
     "build:android": "bash scripts/build-android.sh"
   },
   "dependencies": {

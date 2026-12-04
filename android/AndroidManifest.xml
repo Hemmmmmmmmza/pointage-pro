@@ -2,10 +2,10 @@
     package="ma.pointage.pro.q" android:versionCode="7" android:versionName="2.0.0">
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
-    <application android:label="Pointage Pro" android:icon="@drawable/ic_pointage"
+    <application android:label="@string/app_name" android:icon="@drawable/ic_pointage"
         android:theme="@style/PointageTheme" android:usesCleartextTraffic="false"
         android:allowBackup="false">
-        <activity android:name=".PointageActivity" android:exported="true"
+        <activity android:name="ma.pointage.pro.q.PointageActivity" android:exported="true"
             android:configChanges="keyboardHidden|orientation|screenSize"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
