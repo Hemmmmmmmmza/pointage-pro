@@ -450,7 +450,9 @@ async function run() {
       const cards = s.page.locator('#teams-container .team-card');
       assert.equal(await cards.count(), 1);
       assert.match(await cards.first().textContent(), /Contrôleur du relevé/);
-      assert.equal(await cards.locator('.operation-group').filter({ hasText: 'Encadrement' }).count(), 0);
+      const supervision = cards.locator('.operation-group').filter({ hasText: 'Encadrement' });
+      assert.equal(await supervision.locator('.operation-count').textContent(), '0');
+      assert.equal(await s.page.evaluate(() => Object.hasOwn(summarizeDraft(appData).globalOps, 'Encadrement')), false);
       await load(snapshot);
       assert.equal(await cards.count(), 1);
     } finally { await s.close(); }

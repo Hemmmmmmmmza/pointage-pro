@@ -240,7 +240,7 @@ function renderTeam(team, mode, index) {
     </div>` : '';
     const teams = [...appData.teams, ...appData.halfTeams];
     const groups = operationGroups(team.ops);
-    if (!team.importDomain && !groups.some(group => nameKey(group.name) === nameKey(SUPERVISION_OP))) {
+    if (!groups.some(group => /^encadrement\b/.test(nameKey(group.name)))) {
         groups.push({ name: SUPERVISION_OP, entries: [], count: 0 });
     }
     const operations = groups.map((group, groupIndex) => {
