@@ -392,6 +392,38 @@ async function run() {
     } finally { await s.close(); }
   });
 
+  await scenario('dated attendance replaces stale controllers without writing an archive', async () => {
+    const current = draft();
+    current.headerInfo = { domaine: 'Q12' };
+    current.teams[0].ops = [{ name: 'Contrôle fixe du domaine', count: 1, customCat: 'MO' }];
+    const s = await session(seed(current, { [YESTERDAY_KEY]: report() }));
+    try {
+      await view(s.page, 'main');
+      const snapshot = `<input name="datepoint" value="01/12/2026">
+        <table><tr><th>Destination</th><th>Type</th><th>Résidence / transport</th></tr></table>
+        <table><tr><td></td><td>111</td><td><b>111</b></td><td>Ouvrier</td><td id="np">Contrôleur du relevé</td>
+          <td>CTRL</td><td>Q12</td><td>Normal</td><td id="tch">- Contrôle fixe du domaine</td></tr></table>
+        <table id="tabtache"><tr><th>Opérations</th><th>CTRL</th></tr>
+          <tr><td>Contrôle fixe du domaine</td><td>1 : (8.00h)</td></tr>
+          <tr><td>Total des ouvriers présents</td><td>1</td></tr></table>`;
+      const previous = await storageSnapshot(s.page);
+      const load = html => s.page.evaluate(text => importDomainFile(new TextEncoder().encode(text)), html);
+      await load(snapshot.replace('1 : (8.00h)', '2 : (8.00h)'));
+      assert.match(await s.page.locator('#catalog-feedback').textContent(), /récapitulatif.*diffèrent/);
+      assert.deepEqual(await storageSnapshot(s.page), previous);
+      await load(snapshot);
+      assert.match(s.dialogs.at(-1), /Q12.*01\/12\/2026.*1 présents.*Contrôleur du relevé/);
+      const state = await storageSnapshot(s.page);
+      assert.equal(state[KEYS.history], previous[KEYS.history]);
+      assert.equal(await s.page.locator('#s-grand-total').textContent(), '1');
+      const cards = s.page.locator('#teams-container .team-card');
+      assert.equal(await cards.count(), 1);
+      assert.match(await cards.first().textContent(), /Contrôleur du relevé/);
+      await load(snapshot);
+      assert.equal(await cards.count(), 1);
+    } finally { await s.close(); }
+  });
+
   await scenario('AMOLED persists and daily exports can save a missing farm identity', async () => {
     const sample = draft();
     sample.headerInfo = {};

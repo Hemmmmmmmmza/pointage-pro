@@ -217,6 +217,7 @@ function validatedCatalog(data) {
         societe: string(data.societe), domaine: string(data.domaine), sourceFixed,
         date: validDate(data.date) ? data.date : '',
         layout: data.layout === 'vehicle' ? 'vehicle' : 'chef',
+        attendance: data.attendance,
         transports, localPeople, teams, missingOperation: countPeople(data.missingOperation),
         operations: Array.isArray(data.operations) ? data.operations.map(string).filter(Boolean) : []
     };
@@ -244,7 +245,7 @@ function readDomainSnapshot(html, layout) {
             return { name: '', vehicleType, matricule: label(row.cells[2]), depart };
         });
     const availablePlates = new Map(transports.map(vehicle => [formatTransportMatricule(vehicle.matricule), vehicle]));
-    const people = sourceRows.map((cell, index) => {
+    const people = sourceRows.map(cell => {
         const row = cell.parentElement;
         const roleCell = row.cells[3];
         const marker = label(roleCell?.querySelector('span'));
@@ -259,7 +260,7 @@ function readDomainSnapshot(html, layout) {
             .map(node => clean(node.textContent)).filter(text => /^[-–—]\s*/.test(text))
             .map(text => text.replace(/^[-–—]\s*/, '')).filter(Boolean);
         return {
-            key: label(row.cells[2]?.querySelector('b')) || 'ligne:' + index, chef: label(row.cells[1]),
+            key: label(row.cells[2]?.querySelector('b')), chef: label(row.cells[1]), affiliation,
             name: clean([...cell.childNodes].map(node => node.textContent).join(' ')),
             role: role.replace(/Stationaire/i, 'Stationnaire').replace(/\(\s*(FF|PF)\s*\)/i,
                 (_, code) => '· ' + operationCategories[code.toUpperCase()].split(' (')[0]),
@@ -269,6 +270,9 @@ function readDomainSnapshot(html, layout) {
             origin: /^Q\d/i.test(affiliation) && affiliation !== domaine ? affiliation : ''
         };
     });
+    if (people.some(person => !person.key || !person.name) || new Set(people.map(person => person.key)).size !== people.length) {
+        throw new Error('Le relevé contient une personne sans identité ou un matricule répété. Vérifiez le fichier.');
+    }
     const localPeople = people.filter(person => person.residence).map(person => ({
         name: person.name, role: person.role, group: person.residence, origin: person.origin,
         present: person.tasks.length > 0
@@ -290,12 +294,38 @@ function readDomainSnapshot(html, layout) {
         'Pose des Pots et/ou Gouttières': 'Pose des pots et/ou gouttières',
         'Preparation montage (Arceaux...)': 'Préparation du montage (arceaux…)'
     };
-    const operations = [...content.querySelectorAll('#tabtache tr')].slice(1)
+    const summaryRows = [...content.querySelectorAll('#tabtache tr')];
+    const populationRow = summaryRows.find(row => nameKey(label(row.cells[0])) === 'total des ouvriers présents');
+    const populationTotals = Array.from(populationRow?.cells || []).slice(1).map(cell => label(cell));
+    const present = people.filter(person => person.tasks.length);
+    if (!populationTotals.length || populationTotals.some(value => !/^\d+$/.test(value))
+        || populationTotals.reduce((sum, value) => sum + Number(value), 0) !== present.length) {
+        throw new Error('Le nombre de présents indiqué dans le relevé ne correspond pas aux lignes nominatives.');
+    }
+    const affiliates = Array.from(summaryRows[0].cells).slice(1).map(cell => label(cell));
+    const tasksByAffiliation = new Map();
+    for (const person of present) for (const task of new Set(person.tasks)) {
+        const key = JSON.stringify([task, person.affiliation]);
+        tasksByAffiliation.set(key, (tasksByAffiliation.get(key) || 0) + 1);
+    }
+    for (const row of summaryRows.slice(1)) {
+        const task = label(row.cells[0]);
+        if (row.cells.length !== affiliates.length + 1 || !task || task.startsWith('Total')) continue;
+        for (const [index, affiliate] of affiliates.entries()) {
+            const value = label(row.cells[index + 1]);
+            const count = value.match(/^(\d+)(?:\s*:|$)/)?.[1];
+            if ((!count && value) || Number(count || 0) !== (tasksByAffiliation.get(JSON.stringify([task, affiliate])) || 0)) {
+                throw new Error('Le récapitulatif et les lignes nominatives diffèrent pour « ' + task + ' ».');
+            }
+        }
+    }
+    const operations = summaryRows.slice(1)
         .filter(row => row.cells.length > 1)
         .map(row => label(row.cells[0])).filter(name => name && !name.startsWith('Total'))
         .map(name => corrections[name] || name);
     const societe = content.textContent.includes('Présents Qualiprim') ? 'Qualiprim' : '';
     const date = content.querySelector('input[name="datepoint"]')?.getAttribute('value') || '';
+    if (!validDate(date)) throw new Error('La date du relevé est absente ou invalide.');
     const leaders = new Map(people.map(person => [person.key, person]));
     const groups = new Map();
     const missingOperation = new Set();
@@ -356,7 +386,10 @@ function readDomainSnapshot(html, layout) {
         && label(table.rows[0]?.cells[2]) === 'Effectif');
     const fixedRows = [...(statusTable?.rows || [])].filter(row => /^fixe$/i.test(label(row.cells[1])));
     const sourceFixed = fixedRows.length ? fixedRows.reduce((sum, row) => sum + countPeople(label(row.cells[2])), 0) : null;
+    const controllers = present.filter(person => person.tasks.some(task => nameKey(task) === 'contrôle fixe du domaine'))
+        .map(person => person.name);
     return { format: catalogKey, societe, domaine, date, layout, transports, localPeople, operations, teams, sourceFixed,
+        attendance: { total: present.length, controllers },
         missingOperation: missingOperation.size };
 }
 
@@ -375,36 +408,66 @@ function parseDomainFile(bytes, layout) {
         return readDomainSnapshot(new TextDecoder().decode(entries[0]), layout);
     }
     const text = new TextDecoder().decode(bytes).trimStart();
-    return text.startsWith('<') ? readDomainSnapshot(text, layout) : JSON.parse(text);
+    if (text.startsWith('<')) return readDomainSnapshot(text, layout);
+    const data = JSON.parse(text);
+    if (data && typeof data === 'object') delete data.attendance;
+    return data;
+}
+
+function matchesImportedAttendance(draft, catalog) {
+    if (draft.teams.length !== catalog.teams.length) return false;
+    if (catalog.attendance.total && !draft.teams.some(team => team.ops.some(op => op.count))) return false;
+    const roster = (team, field) => team.ops.flatMap(op => (op[field] || []).map(name => JSON.stringify([op.name, name]))).sort().join('\n');
+    const teams = new Map(catalog.teams.map(team => [team.key, team]));
+    return draft.teams.every(team => {
+        const source = teams.get(team.importKey);
+        return source && team.importDomain === catalog.domaine && team.importDate === catalog.date
+            && team.importLayout === catalog.layout && roster(source, 'names') === roster(team, 'importedNames');
+    });
 }
 
 function importDomainFile(bytes) {
     const output = document.getElementById('catalog-feedback');
     try {
-        if (!ensureWorkingDay(false)) throw new Error('La saisie locale est indisponible.');
+        if (storageBlocked) throw new Error('La saisie locale est indisponible.');
         const layout = document.getElementById('domain-import-layout').value;
         const includeCounts = document.getElementById('domain-import-counts').checked;
         const useCategories = document.getElementById('domain-import-categories').checked;
         const catalog = validatedCatalog(parseDomainFile(bytes, layout));
         const matchingTeams = appData.teams.filter(team => team.importDomain && team.importDomain === catalog.domaine);
-        const replace = catalog.teams.length > 0 && matchingTeams.length > 0 && document.getElementById('replace-import').checked;
-        if (!replace && catalog.teams.length && matchingTeams.some(team => team.importLayout && team.importLayout !== catalog.layout)) {
+        const replaceRequested = document.getElementById('replace-import').checked;
+        const nextDate = localDate();
+        const rebuild = includeCounts && catalog.attendance
+            && (replaceRequested || workingDate !== nextDate || !matchesImportedAttendance(appData, catalog));
+        const replace = !rebuild && catalog.teams.length > 0 && matchingTeams.length > 0 && replaceRequested;
+        if (!rebuild && !replace && catalog.teams.length && matchingTeams.some(team => team.importLayout && team.importLayout !== catalog.layout)) {
             throw new Error('Pour réorganiser les équipes déjà importées, cochez « Remplacer les équipes » puis choisissez le relevé.');
         }
-        if (replace && !confirm('Remplacer les équipes importées de ' + catalog.domaine + ' par celles du relevé ? La saisie actuelle sera conservée dans les archives.')) return;
-        const retainedTeams = replace ? appData.teams.filter(team => !matchingTeams.includes(team)) : appData.teams;
+        const verification = catalog.attendance ? `${catalog.domaine} · ${catalog.date} · ${catalog.attendance.total} présents dans le fichier.`
+            + (catalog.attendance.controllers.length ? ` Contrôle fixe du domaine : ${catalog.attendance.controllers.join(', ')}.` : '') : '';
+        if (rebuild && (hasDailyEntries() || appData.teams.length)
+            && !confirm(verification + '\n\nCharger ce relevé et remplacer les équipes et les effectifs de la saisie en cours ? Aucune archive ne sera créée.')) {
+            output.textContent = verification + ' Import annulé.';
+            return;
+        }
+        if (replace && !confirm('Remplacer les équipes importées de ' + catalog.domaine + ' par celles du relevé ? Aucune archive ne sera créée.')) return;
+        if (!rebuild && !replace && !ensureWorkingDay(false)) throw new Error('La saisie locale est indisponible.');
+        const draft = workingDate === nextDate ? appData : clearedDraft(appData);
+        const retainedTeams = rebuild ? [] : replace ? draft.teams.filter(team => team.importDomain !== catalog.domaine) : draft.teams;
+        const removedTeams = rebuild ? appData.teams : replace ? matchingTeams : [];
         // Resolve references to removed teams against the old draft while it is still intact.
         const preserveOrigins = team => {
-            if (!replace) return team;
+            if (!removedTeams.length) return team;
             return { ...team, ops: team.ops.map(op => {
-                if (!op.source || !matchingTeams.some(old => op.source === 'team:' + old.id || op.source === old.name)) return op;
+                if (!op.source || !removedTeams.some(old => op.source === 'team:' + old.id || op.source === old.name)) return op;
                 const source = stableAllocationSource(appData, team, op.source);
+                if (rebuild && source === op.source) return { ...op, source: 'unknown' };
                 if (source === op.source) throw new Error('Précisez le transport de ' + team.name + ' avant de remplacer les équipes.');
                 return { ...op, source };
             }) };
         };
-        const registeredPlates = new Set(appData.transports.map(vehicle => formatTransportMatricule(vehicle.matricule) || nameKey(vehicle.name)));
-        const registeredPeople = new Set(appData.localPeople.map(person => nameKey(person.name)));
+        const registeredPlates = new Set(draft.transports.map(vehicle => formatTransportMatricule(vehicle.matricule) || nameKey(vehicle.name)));
+        const registeredPeople = new Set(draft.localPeople.map(person => nameKey(person.name)));
         const unique = (rows, keys, keyOf) => rows.filter(row => {
             const key = keyOf(row);
             if (keys.has(key)) return false;
@@ -416,13 +479,15 @@ function importDomainFile(bytes) {
             .map(person => ({ ...person, present: includeCounts && person.present }));
         const markedPresent = new Set(catalog.localPeople.filter(person => person.present).map(person => nameKey(person.name)));
         const listedPeople = new Set(catalog.localPeople.map(person => nameKey(person.name)));
-        const existingPeople = replace
-            ? appData.localPeople.map(person => listedPeople.has(nameKey(person.name))
+        const existingPeople = rebuild
+            ? draft.localPeople.map(person => ({ ...person, present: markedPresent.has(nameKey(person.name)) }))
+            : replace
+            ? draft.localPeople.map(person => listedPeople.has(nameKey(person.name))
                 ? { ...person, present: includeCounts && markedPresent.has(nameKey(person.name)) } : person)
-            : includeCounts && !hasDailyEntries()
-            ? appData.localPeople.map(person => markedPresent.has(nameKey(person.name)) ? { ...person, present: true } : person)
-            : appData.localPeople;
-        const allTransports = [...appData.transports, ...transports];
+            : includeCounts && !hasDailyEntries(draft)
+            ? draft.localPeople.map(person => markedPresent.has(nameKey(person.name)) ? { ...person, present: true } : person)
+            : draft.localPeople;
+        const allTransports = [...draft.transports, ...transports].map(vehicle => rebuild ? { ...vehicle, count: null } : vehicle);
         const vehicleByPlate = new Map(allTransports.filter(vehicle => vehicle.matricule)
             .map(vehicle => [formatTransportMatricule(vehicle.matricule), vehicle.id]));
         const existingNames = new Set(retainedTeams.map(team => nameKey(team.name)));
@@ -477,36 +542,33 @@ function importDomainFile(bytes) {
             || updated > 0 && keptTeams.some(team =>
                 team.importDomain === catalog.domaine && team.importDate === catalog.date && team.ops.some(op => op.count));
         const next = {
-            ...appData,
+            ...draft,
             sourceWorkforce: useCategories && catalog.sourceFixed !== null && hasSourceCounts
-                ? { date: catalog.date, fixed: catalog.sourceFixed } : replace ? null : appData.sourceWorkforce,
-            headerInfo: { ...header, societe: header.societe || catalog.societe, domaine: header.domaine || catalog.domaine },
+                ? { date: catalog.date, fixed: catalog.sourceFixed } : rebuild || replace ? null : draft.sourceWorkforce,
+            headerInfo: { ...header, societe: header.societe || catalog.societe, domaine: rebuild ? catalog.domaine : header.domaine || catalog.domaine },
             teams: [...keptTeams, ...teams],
-            halfTeams: appData.halfTeams.map(preserveOrigins),
+            halfTeams: (rebuild ? clearedDraft(draft).halfTeams : draft.halfTeams).map(preserveOrigins),
+            inputs: rebuild ? {} : draft.inputs,
             transports: allTransports,
             localPeople: [...existingPeople, ...people],
             customOps: [...appData.customOps, ...operations]
         };
-        const changes = { [STORAGE.draft]: JSON.stringify(next), [STORAGE.closed]: null };
-        if (replace) {
-            const history = readHistory();
-            history[workingDate] = combineReports(history[workingDate], currentReport(), true);
-            changes[STORAGE.history] = JSON.stringify(history);
-        }
+        const changes = { [STORAGE.draft]: JSON.stringify(next), [STORAGE.active]: nextDate, [STORAGE.closed]: null };
         if (!writeTransaction(changes)) {
             throw new Error('L’import n’a pas pu être enregistré.');
         }
         appData = next;
+        workingDate = nextDate;
         unsavedChanges = false;
         savedStatus();
         refreshDraftView();
         calculateStats();
         const operationRows = teams.flatMap(team => team.ops);
         const effectif = operationRows.reduce((sum, op) => sum + op.count, 0);
-        output.textContent = (teams.length ? `${teams.length} équipes prêtes${effectif ? ' · ' + effectif + ' personnes' : ''}.`
+        output.textContent = (verification ? verification + ' ' : '') + (teams.length ? `${teams.length} équipes prêtes${effectif && !verification ? ' · ' + effectif + ' personnes' : ''}.`
             : updated ? 'Fonctions actualisées.' : 'Équipes déjà présentes.')
             + (catalog.missingOperation ? ' Sans opération dans le relevé : ' + catalog.missingOperation + '.' : '')
-            + (conflictingDomain ? ` Ferme affichée : ${previousDomain}.` : '');
+            + (conflictingDomain && !rebuild ? ` Ferme affichée : ${previousDomain}.` : '');
 
     } catch (error) {
         output.textContent = error instanceof SyntaxError ? 'Fichier de domaine illisible.' : error.message;
