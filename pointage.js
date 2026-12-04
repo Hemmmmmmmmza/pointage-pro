@@ -116,11 +116,16 @@ function renderHeaderInfo() {
     document.getElementById('head-societe').value = appData.headerInfo.societe || "";
     document.getElementById('head-company').value = appData.headerInfo.company || "";
     document.getElementById('head-domaine').value = appData.headerInfo.domaine || "";
+    for (const field of ['farmName', 'controllerName', 'controllerCode']) {
+        document.getElementById('head-' + field).value = appData.headerInfo[field] || '';
+    }
+    const identity = reportIdentity(appData);
+    document.getElementById('head-controllerCode').placeholder = /^Q\d/.test(identity.farm) ? 'CF' + identity.farm : 'Ex. CFQ15';
     document.getElementById('disp-societe').innerText = appData.headerInfo.societe || "SOCIÉTÉ";
     document.getElementById('disp-company').innerText = appData.headerInfo.company || "Service / unité";
-    document.getElementById('disp-domaine').innerText = appData.headerInfo.domaine || "Code de la ferme";
+    document.getElementById('disp-domaine').innerText = [identity.farm, identity.signature].filter(Boolean).join(' · ') || "Code de la ferme";
     const farm = document.getElementById('topbar-farm');
-    farm.textContent = reportDomain(appData.headerInfo);
+    farm.textContent = identity.farm;
     farm.hidden = !farm.textContent;
 }
 function toggleHeaderEdit() {
@@ -139,6 +144,9 @@ function saveHeaderInfo() {
     appData.headerInfo.societe = document.getElementById('head-societe').value;
     appData.headerInfo.company = document.getElementById('head-company').value;
     appData.headerInfo.domaine = reportDomain({ domaine: document.getElementById('head-domaine').value.trim() });
+    for (const field of ['farmName', 'controllerName', 'controllerCode']) {
+        appData.headerInfo[field] = document.getElementById('head-' + field).value.trim();
+    }
     saveAndCalc(); renderHeaderInfo(); toggleHeaderEdit();
 }
 
@@ -232,33 +240,28 @@ function renderTeam(team, mode, index) {
     const teams = [...appData.teams, ...appData.halfTeams];
     const groups = operationGroups(team.ops);
     const operations = groups.map((group, groupIndex) => {
-        const lines = group.entries.map(({ operation: op, index: opIndex }) => {
-            const allocation = resolveAllocation(appData, team, op.source, teams);
-            const origin = allocationLabel(allocation);
-            const category = operationCategories[op.customCat || 'MO'];
-            const inputName = [op.name, category, allocationLabel(allocation, true)].filter(Boolean).join(' · ');
-            const mixedGuards = op.guardMode === 'mixed' && !['FF', 'PF'].includes(op.customCat);
-            return `<div class="op-row allocation-row" data-allocation="${opIndex}" data-origin="${allocation.kind}">
-                <div class="allocation-source">
-                    <button type="button" class="source-edit" onclick="openOpModal(${call}, -1, ${opIndex})" aria-label="Modifier l’origine · ${escapeHTML(inputName)}">
-                        <bdi>${escapeHTML(origin)}</bdi><i class="ui-icon icon-chevron-right" aria-hidden="true"></i>
-                    </button>
-                    ${category && category !== operationCategories.MO ? `<small class="allocation-category">${escapeHTML(category)}</small>` : ''}
-                </div>
-                <div class="op-numbers">
-                    <div class="op-number-row">
-                        <input type="number" min="0" step="1" inputmode="numeric" class="op-input" aria-label="Effectif · ${escapeHTML(inputName)}" value="${escapeHTML(op.count || '')}" placeholder="0" onchange="updateOpCount(${call}, ${opIndex}, this.value)">
-                        <button type="button" class="icon-button op-delete" aria-label="Supprimer la répartition · ${escapeHTML(inputName)}" onclick="removeOp(${call}, ${opIndex})"><i class="ui-icon icon-x" aria-hidden="true"></i></button>
-                    </div>
-                    ${mixedGuards ? `<label class="guard-subcount">Dont gardiens<input type="number" min="0" max="${countPeople(op.count)}" step="1" inputmode="numeric" class="guard-input" value="${escapeHTML(op.guardCount || '')}" placeholder="0" onchange="updateGuardCount(${call}, ${opIndex}, this)"></label>` : ''}
-                </div>
-            </div>`;
+        const split = group.entries.length > 1;
+        const args = `${call}, ${groupIndex}`;
+        const countButton = (count, label, extraClass, opIndex = -1) =>
+            `<button type="button" id="count-${mode}-${index}-${groupIndex}-${opIndex}" class="count-trigger ${extraClass}" aria-haspopup="dialog"
+                aria-label="Modifier l’effectif · ${escapeHTML(label)} · ${count}"
+                onclick="openCountEditor(${args}, ${opIndex}, this)">${count}</button>`;
+        const title = `<h4>${escapeHTML(group.name)}</h4>`;
+        const add = `<button type="button" class="add-allocation" onclick="openOpModal(${args})"
+            title="Ajouter une origine" aria-label="Ajouter une origine · ${escapeHTML(group.name)}"><i class="ui-icon icon-plus" aria-hidden="true"></i></button>`;
+        const rows = group.entries.map(({ operation: op, index: opIndex }) => {
+            const origin = allocationLabel(resolveAllocation(appData, team, op.source, teams));
+            const category = op.customCat && op.customCat !== 'MO' ? operationCategories[op.customCat] : '';
+            const label = [origin, category].filter(Boolean).join(' · ');
+            const source = `<button type="button" class="source-edit" onclick="openOpModal(${call}, -1, ${opIndex})"
+                aria-label="Modifier l’origine · ${escapeHTML(group.name)} · ${escapeHTML(label)}"><bdi>${escapeHTML(label)}</bdi></button>`;
+            return `<div class="operation-line ${split ? 'split-line' : ''}">
+                <div class="operation-text">${split ? '' : title}${source}</div>
+                ${countButton(countPeople(op.count), group.name + ' · ' + label, split ? 'allocation-count' : 'operation-count', opIndex)}
+                ${split ? '' : add}</div>`;
         }).join('');
-        return `<section class="operation-group">
-            <header class="operation-head"><h4>${escapeHTML(group.name)}</h4><output class="operation-count">${group.count}</output></header>
-            ${lines}
-            <button type="button" class="btn btn-text add-allocation" onclick="openOpModal(${call}, ${groupIndex})" aria-label="Ajouter une origine · ${escapeHTML(group.name)}"><i class="ui-icon icon-plus" aria-hidden="true"></i> Origine</button>
-        </section>`;
+        const head = split ? `<div class="operation-line">${title}${countButton(group.count, group.name + ' · Total', 'operation-count')}${add}</div>` : '';
+        return `<section class="operation-group">${head}${rows}</section>`;
     }).join('');
     const pending = team.ops.some(op => countPeople(op.count) && resolveAllocation(appData, team, op.source, teams).kind === 'unknown');
     const search = [team.name, team.caporals, team.chiefs, ...team.ops.map(op =>
@@ -461,35 +464,60 @@ function removeMovement(type, index) {
     saveAndCalc();
 }
 
-function updateOpCount(mode, teamIdx, opIdx, value) {
-    const team = (mode === 'full' ? appData.teams : appData.halfTeams)[teamIdx];
-    const op = team.ops[opIdx];
-    op.count = countPeople(value);
-    const container = document.getElementById(mode === 'full' ? 'teams-container' : 'half-teams-container');
-    const card = container.querySelector(`[aria-controls="team-edit-${mode}-${teamIdx}"]`).closest('.team-card');
-    const row = card.querySelector(`[data-allocation="${opIdx}"]`);
-    if (op.guardMode === 'mixed') {
-        if (op.guardCount !== null || !op.count) op.guardCount = Math.min(countPeople(op.guardCount), op.count);
-        const input = row?.querySelector('.guard-input');
-        if (input) {
-            input.max = String(op.count);
-            input.value = op.guardCount || '';
-        }
-    }
-    card.querySelector('.count-badge').textContent = team.ops.reduce((sum, entry) => sum + countPeople(entry.count), 0) + ' pers.';
-    const groupTotal = row?.closest('.operation-group').querySelector('.operation-count');
-    const group = operationGroups(team.ops).find(group => group.entries.some(entry => entry.index === opIdx));
-    if (groupTotal && group) groupTotal.textContent = group.count;
-    card.dataset.pendingOrigin = [...card.querySelectorAll('[data-origin="unknown"]')].some(entry =>
-        countPeople(entry.querySelector('.op-input').value));
-    saveAndCalc();
+let countEdit;
+
+function openCountEditor(mode, teamIndex, groupIndex, opIndex, trigger) {
+    if (!ensureWorkingDay()) return;
+    const team = teamsFor(mode)[teamIndex];
+    const group = operationGroups(team.ops)[groupIndex];
+    if (!group) return;
+    const entries = opIndex < 0 ? group.entries : group.entries.filter(entry => entry.index === opIndex);
+    if (!entries.length) return;
+    const dialog = document.getElementById('countModal');
+    countEdit = { mode, team, entries, date: workingDate, triggerId: trigger.id };
+    document.getElementById('count-title').textContent = group.name;
+    document.getElementById('count-fields').innerHTML = entries.map(({ operation: op, index }) => {
+        const origin = allocationLabel(resolveAllocation(appData, team, op.source));
+        const category = op.customCat && op.customCat !== 'MO' ? operationCategories[op.customCat] : '';
+        const label = [origin, category].filter(Boolean).join(' · ');
+        const mixed = op.guardMode === 'mixed' && !['FF', 'PF'].includes(op.customCat);
+        return `<div class="count-field" data-index="${index}">
+            <label>${escapeHTML(label)}<input type="number" class="count-value" min="0" step="1" inputmode="numeric" placeholder="0" value="${countPeople(op.count)}"></label>
+            ${mixed ? `<label class="guard-field">Dont gardiens<input type="number" class="guard-value" min="0" step="1" inputmode="numeric" max="${countPeople(op.count)}" value="${op.guardCount == null ? '' : countPeople(op.guardCount)}"></label>` : ''}
+        </div>`;
+    }).join('');
+    dialog.showModal();
+    const first = dialog.querySelector('.count-value');
+    first.focus();
+    first.select();
 }
 
-function updateGuardCount(mode, teamIdx, opIdx, input) {
-    const op = (mode === 'full' ? appData.teams : appData.halfTeams)[teamIdx].ops[opIdx];
-    op.guardCount = Math.min(countPeople(input.value), countPeople(op.count));
-    input.value = op.guardCount || '';
-    saveAndCalc();
+function adjustGuardLimit(input) {
+    if (!input.classList.contains('count-value')) return;
+    const guard = input.closest('.count-field').querySelector('.guard-value');
+    if (!guard) return;
+    guard.max = String(countPeople(input.value));
+    if (Number(guard.value) > Number(guard.max)) guard.value = guard.max;
+}
+
+function saveCountEditor() {
+    const dialog = document.getElementById('countModal');
+    if (!ensureWorkingDay()) return;
+    const { mode, team, entries, date, triggerId } = countEdit;
+    if (date !== workingDate || !teamsFor(mode).includes(team)) {
+        dialog.close();
+        return;
+    }
+    const fields = dialog.querySelectorAll('.count-field');
+    entries.forEach(({ operation }, pos) => {
+        operation.count = countPeople(fields[pos].querySelector('.count-value').value);
+        const guard = fields[pos].querySelector('.guard-value');
+        if (guard) operation.guardCount = guard.value === '' && operation.count ? null : Math.min(countPeople(guard.value), operation.count);
+    });
+    if (!saveAndCalc()) return;
+    dialog.close();
+    renderTeams(mode);
+    document.getElementById(triggerId)?.focus({ preventScroll: true });
 }
 
 function promptAddTeam(mode) {
@@ -534,6 +562,7 @@ function openOpModal(mode, teamIdx, groupIndex = -1, editIndex = -1) {
     currentModalMode = mode;
     currentModalTeamIdx = teamIdx;
     currentAllocationIndex = editIndex;
+    document.getElementById('remove-allocation').hidden = editIndex < 0;
     selectedOp = '';
     const team = teamsFor(mode)[teamIdx];
     const original = team.ops[editIndex];
@@ -807,7 +836,7 @@ function chooseDomainFile() {
 
 for (const name of ['updateCopyright', 'updateGlobalProduction', 'toggleHalfDayRecap', 'saveHeaderInfo',
     'saveTeamDetails', 'updateProductionData', 'updateIndividualInput', 'updateEmbauche', 'confirmMovement',
-    'removeMovement', 'updateOpCount', 'updateGuardCount', 'confirmAddTeam', 'removeTeam', 'removeOp', 'updateTeamTime',
+    'removeMovement', 'confirmAddTeam', 'removeTeam', 'removeOp', 'updateTeamTime',
     'confirmAddOp', 'resetDailyEntries', 'clearData', 'setVehicleCount', 'setPersonPresent',
     'saveCatalogEntry', 'removeCatalogEntry']) {
     const original = window[name];

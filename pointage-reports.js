@@ -4,7 +4,7 @@ function generateReportHTML(date, data) {
     const raw = data.raw || {};
     const s = (data.stats && data.stats.full) ? data.stats.full : { m_mo:0, m_ff:0, m_pf:0, m_gard:0, a_mo:0, a_enc:0 };
     const h = (data.stats && data.stats.half) ? data.stats.half : { count:0, mo:0, enc:0 };
-    const hi = raw.headerInfo || {};
+    const identity = reportIdentity(raw, data.stats);
     const mainGroup = data.stats?.hasDomainTeams ? 'DOMAINE' : 'MAROC';
     const ex = raw.extraInfo || { transfers:[], strangers:[], hires:{ancien:0,nouveau:0,af:0} };
     const gOps = (data.stats && data.stats.globalOps) ? data.stats.globalOps : {};
@@ -21,9 +21,9 @@ function generateReportHTML(date, data) {
     ).join('');
     if (transportGrid === "") transportGrid = '<div style="grid-column:1/-1;text-align:center;color:#ccc;">Aucune équipe</div>';
 
-    const copyText = raw.copyrightText || "";
+    const copyText = identity.signature;
 
-    return `<div class="report-wrapper"><div class="rep-header"><h2>${escapeHTML(hi.societe || 'SOCIÉTÉ')}</h2><p>${escapeHTML(hi.company)} - ${escapeHTML(hi.domaine)}</p><div class="rep-date">RAPPORT DU : ${escapeHTML(date)}</div></div><div class="rep-total-box">EFFECTIF TOTAL : ${total}</div><div class="rep-top-grid"><div class="rep-box"><div class="rep-box-title">RÉCAPITULATIF</div><div class="rep-box-content"><table class="rep-table"><tr><td>${mainGroup} (MO)</td><td class="rep-val">${s.m_mo||0}</td></tr><tr><td>${mainGroup} (FF)</td><td class="rep-val">${s.m_ff||0}</td></tr><tr><td>${mainGroup} (PF)</td><td class="rep-val">${s.m_pf||0}</td></tr><tr><td>${mainGroup} (Gardiens)</td><td class="rep-val">${s.m_gard||0}</td></tr><tr><td>AFRIQUE (MO)</td><td class="rep-val">${s.a_mo||0}</td></tr><tr><td>AFRIQUE (ENC)</td><td class="rep-val">${s.a_enc||0}</td></tr></table></div></div><div class="rep-box"><div class="rep-box-title">RH & MOUVEMENTS</div><div class="rep-box-content"><div class="rep-hr-group"><div class="rep-hr-label">EMBAUCHE</div><ul class="rep-hr-list"><li>Anc: ${ex.hires?.ancien||0}, Nouv: ${ex.hires?.nouveau||0}, AF: ${ex.hires?.af||0}</li></ul></div><div class="rep-hr-group"><div class="rep-hr-label">TRANSFERTS</div><ul class="rep-hr-list">${transList}</ul></div><div class="rep-hr-group"><div class="rep-hr-label">ETRANGERS</div><ul class="rep-hr-list">${stranList}</ul></div></div></div><div class="rep-box"><div class="rep-box-title">DEMI-JOURNÉE</div><div class="rep-box-content"><table class="rep-table"><tr><td>Nbr Équipes</td><td class="rep-val">${h.count||0}</td></tr><tr><td>Main d'Oeuvre</td><td class="rep-val">${h.mo||0}</td></tr><tr><td>Encadrement</td><td class="rep-val">${h.enc||0}</td></tr><tr><td>Total Pers.</td><td class="rep-val">${(h.enc||0)+(h.mo||0)}</td></tr></table></div></div></div><div class="rep-trans-title">DÉTAILS DES OPÉRATIONS (GLOBAL)</div><div class="rep-ops-grid">${opsGrid || '<div style="grid-column:1/-1;text-align:center;">Aucune opération</div>'}</div><div style="text-align:right; font-weight:bold; font-size:12px; margin-bottom:15px; padding-right:10px;">TOTAL OPÉRATIONS : ${opsTotal}</div><div class="rep-trans-title">DÉTAILS TRANSPORT & ÉQUIPES</div><div class="rep-trans-grid">${transportGrid}</div><div class="rep-footer">${copyText ? `Établi par ${escapeHTML(copyText)}` : ""}</div></div>`;
+    return `<div class="report-wrapper"><div class="rep-header"><h2>${escapeHTML(identity.company || 'Ferme')}</h2><p>${escapeHTML(identity.farm)}</p><div class="rep-date">RAPPORT DU : ${escapeHTML(date)}</div></div><div class="rep-total-box">EFFECTIF TOTAL : ${total}</div><div class="rep-top-grid"><div class="rep-box"><div class="rep-box-title">RÉCAPITULATIF</div><div class="rep-box-content"><table class="rep-table"><tr><td>${mainGroup} (MO)</td><td class="rep-val">${s.m_mo||0}</td></tr><tr><td>${mainGroup} (FF)</td><td class="rep-val">${s.m_ff||0}</td></tr><tr><td>${mainGroup} (PF)</td><td class="rep-val">${s.m_pf||0}</td></tr><tr><td>${mainGroup} (Gardiens)</td><td class="rep-val">${s.m_gard||0}</td></tr><tr><td>AFRIQUE (MO)</td><td class="rep-val">${s.a_mo||0}</td></tr><tr><td>AFRIQUE (ENC)</td><td class="rep-val">${s.a_enc||0}</td></tr></table></div></div><div class="rep-box"><div class="rep-box-title">RH & MOUVEMENTS</div><div class="rep-box-content"><div class="rep-hr-group"><div class="rep-hr-label">EMBAUCHE</div><ul class="rep-hr-list"><li>Anc: ${ex.hires?.ancien||0}, Nouv: ${ex.hires?.nouveau||0}, AF: ${ex.hires?.af||0}</li></ul></div><div class="rep-hr-group"><div class="rep-hr-label">TRANSFERTS</div><ul class="rep-hr-list">${transList}</ul></div><div class="rep-hr-group"><div class="rep-hr-label">ETRANGERS</div><ul class="rep-hr-list">${stranList}</ul></div></div></div><div class="rep-box"><div class="rep-box-title">DEMI-JOURNÉE</div><div class="rep-box-content"><table class="rep-table"><tr><td>Nbr Équipes</td><td class="rep-val">${h.count||0}</td></tr><tr><td>Main d'Oeuvre</td><td class="rep-val">${h.mo||0}</td></tr><tr><td>Encadrement</td><td class="rep-val">${h.enc||0}</td></tr><tr><td>Total Pers.</td><td class="rep-val">${(h.enc||0)+(h.mo||0)}</td></tr></table></div></div></div><div class="rep-trans-title">DÉTAILS DES OPÉRATIONS (GLOBAL)</div><div class="rep-ops-grid">${opsGrid || '<div style="grid-column:1/-1;text-align:center;">Aucune opération</div>'}</div><div style="text-align:right; font-weight:bold; font-size:12px; margin-bottom:15px; padding-right:10px;">TOTAL OPÉRATIONS : ${opsTotal}</div><div class="rep-trans-title">DÉTAILS TRANSPORT & ÉQUIPES</div><div class="rep-trans-grid">${transportGrid}</div><div class="rep-footer">${copyText ? `Établi par ${escapeHTML(copyText)}` : ""}</div></div>`;
 }
 
 function showReport(date, data) {
@@ -85,11 +85,48 @@ async function saveCanvas(canvas, filename) {
     await downloadFile(blob, filename);
 }
 
+async function identifyExport(data, date, current = false) {
+    const identity = reportIdentity(data.raw, data.stats);
+    if (identity.farm && identity.signature) return data;
+    const dialog = document.getElementById('identityModal');
+    const form = dialog.querySelector('form');
+    const header = data.raw.headerInfo || {};
+    form.elements.farm.value = identity.farm || (current ? 'Q15' : '');
+    for (const field of ['farmName', 'controllerName', 'controllerCode']) form.elements[field].value = header[field] || '';
+    document.getElementById('identity-date').textContent = atlasDate(date);
+    form.oninput = () => {
+        const code = reportDomain({ domaine: form.elements.farm.value });
+        const auto = /^Q\d+[A-Z]?$/.test(code);
+        form.elements.controllerCode.placeholder = auto ? 'CF' + code : 'Code du contrôleur';
+        form.elements.farmName.placeholder = auto ? 'Qualiprim ' + code.slice(1) : 'Nom de la ferme';
+        form.elements.farm.setCustomValidity(form.elements.farm.value.trim() ? '' : 'Indiquez le code de la ferme.');
+        form.elements.controllerCode.required = !auto && !form.elements.controllerName.value.trim() && !identity.signature;
+    };
+    form.oninput();
+    dialog.returnValue = '';
+    const closed = new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+    dialog.showModal();
+    await closed;
+    if (dialog.returnValue !== 'save') return null;
+    const fields = Object.fromEntries(new FormData(form));
+    const next = { ...header, domaine: reportDomain({ domaine: fields.farm }),
+        farmName: fields.farmName.trim(), controllerName: fields.controllerName.trim(), controllerCode: fields.controllerCode.trim() };
+    if (current) {
+        if (!ensureWorkingDay() || date !== workingDate) return null;
+        appData.headerInfo = next;
+        renderHeaderInfo();
+        if (!saveAndCalc()) return null;
+    }
+    return { ...data, raw: { ...data.raw, headerInfo: next } };
+}
+
 async function downloadReport(format) {
     if (!archivedView) return;
     const index = Number(document.getElementById('archive-version')?.value || 0);
+    const data = await identifyExport(archivedView.versions[index], archivedView.date);
+    if (!data) return;
     const template = document.createElement('template');
-    template.innerHTML = buildAtlasCard('rapport-journalier', archivedView.date, archivedView.versions[index]);
+    template.innerHTML = buildAtlasCard('rapport-journalier', archivedView.date, data);
     const report = template.content.firstElementChild;
     const host = document.getElementById('export-container');
     const buttons = document.querySelectorAll('#archiveModal .modal-actions button');
@@ -124,8 +161,10 @@ function downloadArchivePDF() { return downloadReport('pdf'); }
 
 async function downloadCard(key, button) {
     const date = workingDate || localDate();
+    const data = await identifyExport({ raw: appData, stats: calculateStats(false) }, date, true);
+    if (!data) return;
     const card = document.createElement('div');
-    card.innerHTML = buildAtlasCard(key, date, { raw: appData, stats: calculateStats(false) });
+    card.innerHTML = buildAtlasCard(key, date, data);
     const report = card.firstElementChild;
     document.getElementById('temp-download-container').append(report);
     button.disabled = true;

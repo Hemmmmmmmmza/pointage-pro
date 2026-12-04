@@ -4,6 +4,7 @@ const STORAGE = {
     draft: 'agri_draft_v12', history: reportStorageKey, active: 'agri_last_active_date',
     closed: 'agri_closed_date_v1', theme: 'agri_theme', journal: 'agri_transaction_v1'
 };
+const appThemes = { light: '#f4f2eb', dark: '#132620', amoled: '#000000' };
 const DATA_KEYS = [STORAGE.draft, STORAGE.history, STORAGE.active, STORAGE.closed, STORAGE.theme];
 const backupSizeLimit = 8 * 1024 * 1024; // Also enforced by the Android document picker.
 
@@ -341,7 +342,7 @@ function saveAndCalc() {
 }
 
 function saveTheme(theme) {
-    if (!['light', 'dark'].includes(theme) || storageBlocked) return false;
+    if (!Object.hasOwn(appThemes, theme) || storageBlocked) return false;
     // A successful theme change must not dismiss an earlier unsaved draft warning.
     const saved = writeTransaction({ [STORAGE.theme]: theme });
     if (saved) savedStatus();
@@ -499,7 +500,7 @@ function parseBackup(text) {
     if (data?.format === 'pointage-pro-backup') {
         if (data.version !== 1) throw new Error('Version de sauvegarde non prise en charge.');
         if (!validDate(data.activeDate) || (data.closedDate != null && !validDate(data.closedDate))
-            || !['light', 'dark'].includes(data.theme)) throw new Error('Paramètres de sauvegarde invalides.');
+            || !Object.hasOwn(appThemes, data.theme)) throw new Error('Paramètres de sauvegarde invalides.');
         return { ...data, history: normaliseHistory(data.history), draft: normaliseDraft(data.draft) };
     }
     if (data?.format === 'pointage-pro-recovery') throw new Error('Cette copie de récupération doit être réparée avant restauration.');

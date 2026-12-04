@@ -133,6 +133,16 @@ public final class PointageActivity extends Activity {
 
     private final class DocumentExport {
         @JavascriptInterface
+        public void setAmoled(boolean enabled) {
+            runOnUiThread(() -> {
+                int color = enabled ? 0xff000000 : 0xff101317;
+                getWindow().setStatusBarColor(color);
+                getWindow().setNavigationBarColor(color);
+                web.setBackgroundColor(color);
+            });
+        }
+
+        @JavascriptInterface
         public void saveFile(String filename, String mime, String encoded) {
             if (encoded == null || encoded.length() > BASE64_LIMIT
                     || filename == null || !filename.matches("[a-zA-Z0-9_.-]{1,100}")

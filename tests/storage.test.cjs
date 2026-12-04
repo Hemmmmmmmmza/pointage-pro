@@ -323,3 +323,15 @@ test('guards in a mixed operation are a subset and the source fixed status stays
     assert.equal(env.json('normaliseDraft(createBackup().draft).sourceWorkforce.fixed'), 6);
     assert.equal(env.json('clearedDraft(appData).sourceWorkforce'), null);
 });
+
+test('archived cards use their own farm and controller, including legacy imported teams', () => {
+    const env = harness();
+    env.run("appData.headerInfo = { domaine: 'Q28', controllerName: 'Autre personne' }");
+    const archive = { raw: { teams: [{importDomain: 'QP15'}], headerInfo: {controllerName: 'Nom exemple'} }, stats: {} };
+    const html = env.run(`buildAtlasCard('rapport-journalier', '01/12/2026', ${JSON.stringify(archive)})`);
+    assert.match(html, /Qualiprim 15/);
+    assert.match(html, /Nom exemple · CFQ15/);
+    assert.doesNotMatch(html, /Q28|Autre personne/);
+    assert.equal(env.run("reportIdentity({ teams:[{importDomain:'Q15'}, {importDomain:'Q28'}] }).farm"), '');
+    assert.equal(env.run("reportIdentity({headerInfo:{domaine:'Q07',controllerCode:'CFQ15'}}).signature"), 'CFQ15');
+});

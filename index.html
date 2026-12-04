@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; frame-src 'self' about: blob:; object-src 'none'; base-uri 'none'">
     <meta name="theme-color" content="#f4f2eb">
+    <script>try { document.documentElement.dataset.theme = localStorage.getItem('agri_theme') || 'light'; } catch {}</script>
     <title>Pointage Pro</title>
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="vendor/icons.css">
@@ -40,7 +41,9 @@
         </nav>
         <div class="sidebar-bottom">
             <button type="button" class="menu-btn" data-view="settings" onclick="switchView('settings')"><i class="ui-icon icon-settings" aria-hidden="true"></i>Réglages</button>
-            <button type="button" class="menu-btn" id="theme-toggle" onclick="toggleTheme()"><span aria-hidden="true">☼</span><span id="theme-label">Mode clair</span></button>
+            <label class="theme-choice">Apparence<select id="theme-choice" onchange="chooseTheme(this)">
+                <option value="light">Clair</option><option value="dark">Vert sombre</option><option value="amoled">Noir AMOLED</option>
+            </select></label>
             <div id="copyright-footer"></div>
         </div>
     </aside>
@@ -290,7 +293,7 @@
             <div class="page-heading"><div><h1 id="settings-title" tabindex="-1">Paramètres</h1><p>Informations affichées dans les rapports</p></div></div>
             <div class="work-grid">
                 <article class="panel">
-                    <header class="panel-heading"><h2>Entreprise</h2></header>
+                    <header class="panel-heading"><h2>Ferme et contrôleur</h2></header>
                     <div id="header-display" class="settings-summary">
                         <div><strong id="disp-societe">Société</strong><p><span id="disp-company">Service / unité</span> · <span id="disp-domaine">Domaine</span></p></div>
                         <button type="button" class="btn btn-secondary" onclick="toggleHeaderEdit()">Modifier</button>
@@ -299,6 +302,9 @@
                         <label>Société<input type="text" id="head-societe"></label>
                         <label>Service / unité<input type="text" id="head-company"></label>
                         <label>Code de la ferme<input type="text" id="head-domaine" placeholder="Ex. Q15"></label>
+                        <label>Nom de la ferme<input type="text" id="head-farmName" placeholder="Ex. Qualiprim 15"></label>
+                        <label>Nom du contrôleur<input type="text" id="head-controllerName"></label>
+                        <label>Code du contrôleur<input type="text" id="head-controllerCode" placeholder="Automatique pour une ferme Q"></label>
                         <div class="inline-actions"><button type="button" class="btn btn-secondary" onclick="toggleHeaderEdit()">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
                     </form>
                 </article>
@@ -357,6 +363,25 @@
         </form>
     </dialog>
 
+    <dialog id="identityModal" class="modal" aria-labelledby="identity-title">
+        <form method="dialog" class="stack">
+            <h2 id="identity-title">Identifier la fiche</h2><p id="identity-date"></p>
+            <label>Code de la ferme<input name="farm" required maxlength="80" placeholder="Ex. Q15"></label>
+            <label>Nom de la ferme<input name="farmName" maxlength="120" placeholder="Ex. Qualiprim 15"></label>
+            <label>Nom du contrôleur<input name="controllerName" maxlength="120"></label>
+            <label>Code du contrôleur<input name="controllerCode" maxlength="80" placeholder="Automatique pour une ferme Q"></label>
+            <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Annuler</button><button type="submit" class="btn btn-primary" value="save">Exporter</button></div>
+        </form>
+    </dialog>
+
+    <dialog id="countModal" class="modal" aria-labelledby="count-title">
+        <form class="stack" onsubmit="event.preventDefault(); saveCountEditor()">
+            <h2 id="count-title"></h2>
+            <div id="count-fields" oninput="adjustGuardLimit(event.target)"></div>
+            <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
+        </form>
+    </dialog>
+
     <dialog id="opModal" class="modal" aria-labelledby="op-modal-title">
         <div class="modal-heading"><h2 id="op-modal-title">Ajouter une opération</h2><button type="button" class="icon-button" onclick="closeOpModal()" aria-label="Fermer"><i class="ui-icon icon-x" aria-hidden="true"></i></button></div>
         <label id="op-search-label">Rechercher une opération<input type="search" id="search-box" placeholder="Ex. Récolte" oninput="filterOps()" autocomplete="off" autofocus></label>
@@ -367,6 +392,7 @@
             <label>Origine / transport<select id="op-source-select"></select></label>
             <label>Effectif<input type="number" id="input-op-qty" min="0" step="1" inputmode="numeric" placeholder="À saisir"></label>
             <label>Catégorie<select id="op-cat-select"><option value="MO">Main-d’œuvre</option><option value="FF">Faux fixe (FF)</option><option value="PF">Poste fixe (PF)</option></select></label>
+            <button type="button" id="remove-allocation" class="btn btn-danger" onclick="if (confirm('Supprimer cette répartition ?')) { removeOp(currentModalMode, currentModalTeamIdx, currentAllocationIndex); closeOpModal(); }" hidden>Supprimer cette répartition</button>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="closeOpModal()">Annuler</button><button type="submit" class="btn btn-primary">Confirmer</button></div>
         </form>
     </dialog>

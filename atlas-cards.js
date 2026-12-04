@@ -17,9 +17,31 @@ const atlasCalendar = '<svg width="16" height="16" viewBox="0 0 24 24" fill="non
 const atlasPeople = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m2-15a3 3 0 0 1 0 6m0 3a4 4 0 0 1 4 4v2"/></svg>';
 
 function reportDomain(header = {}) {
-    const value = String(header.domaine || '');
-    const code = value.match(/\bQP?\s*(\d{1,3}[A-Z]?)\b/i)?.[1];
+    const value = String(header.domaine || '').trim();
+    const code = value.match(/\b(?:QP?|Qualiprim)\s*(\d{1,3}[A-Z]?)\b/i)?.[1] || value.match(/^\d{1,3}$/)?.[0];
     return code ? 'Q' + code.toUpperCase().padStart(2, '0') : value;
+}
+
+function reportIdentity(raw, stats = {}) {
+    const header = Object.create(null);
+    for (const fields of [stats.header, raw.headerInfo]) {
+        for (const [key, text] of Object.entries(fields || {})) {
+            if (typeof text === 'string' && text.trim()) header[key] = text.trim();
+        }
+    }
+    const origins = new Set([...(raw.teams || []), ...(raw.halfTeams || [])]
+        .map(team => reportDomain({ domaine: team.importDomain })).filter(Boolean));
+    const farm = reportDomain(header) || (origins.size === 1 ? [...origins][0] : '');
+    const qDomain = /^Q(\d+[A-Z]?)$/i.exec(farm);
+    const farmName = header.farmName?.trim() || (qDomain ? 'Qualiprim ' + qDomain[1] : '');
+    const controllerCode = header.controllerCode?.trim() || (qDomain ? 'CF' + farm : '');
+    const controller = [header.controllerName?.trim(), controllerCode].filter(Boolean).join(' · ');
+    const legacy = String(raw.copyrightText || '').trim();
+    const signature = [controller, legacy && ![controllerCode, header.controllerName?.trim(), controller].includes(legacy) ? legacy : '']
+        .filter(Boolean).join(' · ');
+    const company = [...new Set([farmName, header.societe, header.company].map(text => text?.trim())
+        .filter(text => text && !(farmName.startsWith('Qualiprim ') && text === 'Qualiprim')))].join(' · ');
+    return { farm, farmName, company, signature };
 }
 
 function atlasDate(value) {
@@ -222,8 +244,7 @@ function buildAtlasCard(key, date, data) {
     const stats = data.stats || {};
     const full = stats.full || {};
     const extra = raw.extraInfo || {};
-    const header = raw.headerInfo || {};
-    const farm = reportDomain(header);
+    const { farm, company, signature } = reportIdentity(raw, stats);
     const workforce = atlasWorkforce(full);
     const total = atlasTotal(workforce);
     const maroc = [
@@ -267,10 +288,8 @@ function buildAtlasCard(key, date, data) {
             + reportSection('Transport', atlasTransports(raw, stats))
             + reportSection('Sans transport', atlasResidence(people, Array.isArray(stats.sansTransList) ? stats.sansTransList : []))
     };
-    const company = [header.societe, header.company].filter(Boolean).map(escapeHTML).join(' · ');
-    const signature = String(raw.copyrightText || '').trim();
     return `<div class="atlas-export" lang="fr" dir="ltr"><article class="fiche" data-fiche="${key}">
-        <header class="mast${farm ? '' : ' no-domain'}"><div class="mast-copy">${company ? `<p class="company">${company}</p>` : ''}
+        <header class="mast${farm ? '' : ' no-domain'}"><div class="mast-copy">${company ? `<p class="company">${escapeHTML(company)}</p>` : ''}
             <h2>${atlasTitles[key]}</h2><time class="with-icon">${atlasCalendar} ${escapeHTML(atlasDate(date))}</time></div>
             ${farm ? `<div class="sector"><b>${escapeHTML(farm)}</b></div>` : ''}</header>
         <div class="body${key === 'rapport-journalier' ? ' archive' : ''}">${bodies[key]()}</div>

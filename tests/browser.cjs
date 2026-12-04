@@ -315,15 +315,30 @@ async function run() {
       await confirm.click();
 
       const group = s.page.locator('#teams-container .operation-group');
+      const editor = s.page.locator('#countModal');
+      assert.equal(await group.locator('input').count(), 0);
+      await group.locator('.operation-count').click();
+      await editor.locator('.count-value').fill('23');
+      await editor.getByRole('button', { name: 'Annuler' }).click();
+      assert.equal(await group.locator('.operation-count').textContent(), '5');
       for (const [source, count] of [['vehicle:b', '5'], ['residence:douar', '1'], ['unknown', '1']]) {
         await group.locator('.add-allocation').click();
         await origin.selectOption(source);
         await amount.fill(count);
         await confirm.click();
       }
+      await group.locator('.operation-count').click();
+      assert.equal(await editor.locator('.count-value').count(), 4);
+      await editor.locator('.count-value').first().fill('7');
+      await editor.getByRole('button', { name: 'Enregistrer' }).click();
+      assert.equal(await group.locator('.operation-count').textContent(), '14');
+      assert.deepEqual((await s.page.evaluate(() => calculateStats(false))).transportList.map(row => row.count), [7, 5]);
+      await group.locator('.allocation-count').first().click();
+      await editor.locator('.count-value').fill('5');
+      await editor.getByRole('button', { name: 'Enregistrer' }).click();
       assert.equal(await group.count(), 1);
       assert.equal(await group.locator('.operation-count').textContent(), '12');
-      assert.deepEqual(await group.locator('.op-input').evaluateAll(fields => fields.map(field => Number(field.value))), [5, 5, 1, 1]);
+      assert.deepEqual(await group.locator('.allocation-count').evaluateAll(fields => fields.map(field => Number(field.textContent))), [5, 5, 1, 1]);
       assert.match(await group.innerText(), /Ali • Aït Amira/);
       assert.match(await group.innerText(), /Saïd • Belfaa/);
       assert.match(await group.innerText(), /Douar/);
@@ -345,6 +360,37 @@ async function run() {
       assert.deepEqual(stats.transportList.map(row => row.count), [5, 5]);
       assert.ok(stats.sansTransList.some(row => row.mode === 'autonome' && row.count === 1));
       assert.equal(await s.page.locator('#origin-review-count').textContent(), '0');
+    } finally { await s.close(); }
+  });
+
+  await scenario('AMOLED persists and daily exports can save a missing farm identity', async () => {
+    const sample = draft();
+    sample.headerInfo = {};
+    sample.copyrightText = '';
+    const s = await session(seed(sample), { native: true });
+    try {
+      await s.page.locator('.hamburger').click();
+      await s.page.locator('#theme-choice').selectOption('amoled');
+      await s.page.reload({ waitUntil: 'load' });
+      assert.equal(await s.page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(0, 0, 0)');
+      assert.equal((await stored(s.page)).theme, 'amoled');
+      await view(s.page, 'fiches');
+      const file = await nativeFile(s.page, async () => {
+        await s.page.locator('button[onclick*="downloadCard(\'effectif"]').click();
+        const identity = s.page.locator('#identityModal');
+        await identity.locator('[name=controllerName]').fill('Nom exemple');
+        await identity.getByRole('button', { name: 'Exporter' }).click();
+      });
+      assert.equal(file.mime, 'image/png');
+      const state = await stored(s.page);
+      assert.equal(state.draft.headerInfo.domaine, 'Q15');
+      assert.equal(state.draft.headerInfo.controllerName, 'Nom exemple');
+      const cards = await s.page.evaluate(() => Object.keys(atlasTitles).map(key => buildAtlasCard(key, workingDate, currentReport())));
+      for (const html of cards) {
+        assert.match(html, /Qualiprim 15/);
+        assert.match(html, />Q15</);
+        assert.match(html, /Nom exemple · CFQ15/);
+      }
     } finally { await s.close(); }
   });
 

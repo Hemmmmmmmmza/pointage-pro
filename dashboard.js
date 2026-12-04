@@ -96,14 +96,15 @@ function clearOriginReview() {
 
 function setTheme(theme) {
     document.documentElement.dataset.theme = theme;
-    document.getElementById('theme-label').textContent = theme === 'light' ? 'Mode sombre' : 'Mode clair';
-    document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f4f2eb' : '#132620';
+    document.getElementById('theme-choice').value = theme;
+    document.querySelector('meta[name="theme-color"]').content = appThemes[theme];
+    window.PointageAndroid?.setAmoled?.(theme === 'amoled');
     drawTrend();
 }
 
-function toggleTheme() {
-    const theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-    if (saveTheme(theme)) setTheme(theme);
+function chooseTheme(select) {
+    if (saveTheme(select.value)) setTheme(select.value);
+    else select.value = document.documentElement.dataset.theme;
 }
 
 function archiveHistory() {
@@ -328,7 +329,7 @@ function drawTrend() {
 document.addEventListener('DOMContentLoaded', () => {
     let theme;
     try { theme = localStorage.getItem('agri_theme'); } catch {}
-    setTheme(theme === 'dark' ? 'dark' : 'light');
+    setTheme(Object.hasOwn(appThemes, theme) ? theme : 'light');
     if (location.hash) switchView(location.hash.slice(1), { updateHistory: false, focus: false });
     window.addEventListener('hashchange', () => {
         switchView(location.hash.slice(1) || 'overview', { updateHistory: false });
