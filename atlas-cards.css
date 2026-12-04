@@ -169,3 +169,5 @@
 .atlas-export .count-tone-africa { background: #a87958; }
 
 .atlas-export .source-fixes { margin-top: 6px; font-size: .76rem; color: var(--quiet); }
+
+.atlas-export .count-tone-pending, .atlas-export .counts .pending dt::before { background: #777c92; }

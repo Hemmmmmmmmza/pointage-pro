@@ -1,7 +1,7 @@
 const numberFormat = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
 const dayFormat = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short' });
 const longDayFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long' });
-const workforceKeys = ['m_mo', 'm_ff', 'm_pf', 'm_gard', 'a_mo', 'a_enc'];
+const workforceKeys = ['m_mo', 'm_ff', 'm_pf', 'm_gard', 'a_mo', 'a_enc', 'pending'];
 let chartPeriod = 7;
 let chartData = [];
 let chartMax = 4;

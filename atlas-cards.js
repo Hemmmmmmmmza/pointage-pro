@@ -58,7 +58,8 @@ function atlasWorkforce(stats) {
         ['Main-d’œuvre', countPeople(stats.m_mo) + countPeople(stats.a_mo) + countPeople(stats.a_enc)],
         ['Postes fixes', countPeople(stats.m_pf)],
         ['Faux fixes', countPeople(stats.m_ff)],
-        ['Gardiens', countPeople(stats.m_gard)]
+        ['Gardiens', countPeople(stats.m_gard)],
+        ...(stats.pending ? [['À classer', stats.pending]] : [])
     ];
 }
 
@@ -249,7 +250,8 @@ function buildAtlasCard(key, date, data) {
     const total = atlasTotal(workforce);
     const maroc = [
         ['Main-d’œuvre', countPeople(full.m_mo)], ['Postes fixes', countPeople(full.m_pf)],
-        ['Faux fixes', countPeople(full.m_ff)], ['Gardiens', countPeople(full.m_gard)]
+        ['Faux fixes', countPeople(full.m_ff)], ['Gardiens', countPeople(full.m_gard)],
+        ...(full.pending ? [['À classer', full.pending]] : [])
     ];
     const africain = [['Main-d’œuvre', countPeople(full.a_mo)], ['Encadrement', countPeople(full.a_enc)]];
     const people = atlasRoster(raw);
@@ -260,8 +262,8 @@ function buildAtlasCard(key, date, data) {
     const reportSection = (label, body) => `<section><h3>${label}</h3>${body}</section>`;
     const bodies = {
         effectif: () => {
-            const badges = ['agri', 'fixed', 'temp', 'guard'];
-            const tones = ['count-tone-0', 'count-tone-1', 'count-tone-2', 'count-tone-3'];
+            const badges = ['agri', 'fixed', 'temp', 'guard', 'pending'];
+            const tones = ['count-tone-0', 'count-tone-1', 'count-tone-2', 'count-tone-3', 'count-tone-pending'];
             return atlasHero(total) + atlasRibbon(workforce.map(row => row[1]), tones)
                 + atlasPairs(displayWorkforce(full, raw.sourceWorkforce, stats.guardsPending).map(([label, count], index) =>
                     [label, count, badges[index]]), 'counts')

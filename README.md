@@ -4,18 +4,18 @@
 
 An offline Android application for agricultural team attendance, production and daily reports. It is maintained from real field use, with separate screens for the day, data entry, daily cards and archives. Interface assets and report libraries are bundled in the app. Records stay on the phone; there is no account, backend or automatic synchronization.
 
-**Android source version 2.0.0.** The application uses the same package and signing certificate as the original Android release.
+**Android source version 2.1.0.** The application uses the same package and signing certificate as the original Android release.
 
 [User guide · Français / الدارجة](docs/user-guide.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Source repository](https://github.com/Hemmmmmmmmza/pointage-pro)
 
 ## Field workflow
 
 1. **Aujourd’hui** shows the current effectif, the day’s transport and production totals, and any people whose origin still needs to be recorded.
-2. **Saisie** provides separate workspaces for teams, transport, personnel and movements. Each operation shows a total and a directly editable number per origin. Add an origin to split one operation between vehicles, a douar, the farm’s residents, or people who came on their own.
+2. **Saisie** provides separate workspaces for teams, transport, personnel and movements. Tap an operation’s total to edit its quantities. The compact note shows the driver and departure for a single origin, and each share when there are several origins. Add an origin to split one operation between vehicles, a douar, the farm’s residents, or people who came on their own.
 3. **Fiches** contains the daily PNG exports. **Archives** provides the closed reports, retained versions, and PNG/PDF exports.
 4. **Clôturer la journée** archives the draft before clearing daily values. **Exporter en JSON** saves archives, the current draft, dates and settings.
 
-From **Saisie → Équipes → Importer les équipes**, choose the saved HTML or ZIP. Group by the report’s team leaders or by vehicles. The operation rows retain the original category and origin. Counts can be imported as shown on the dated report or left blank for a new day. The report model derives totals from allocations; entering the same manual headcount in different operations still counts each entry.
+From **Saisie → Équipes → Importer les équipes**, choose the saved HTML or ZIP. Group by the report’s team leaders or by vehicles. Each row keeps its source. Imported FF/PF rows start in **À classer** unless the operator selects **Reprendre les catégories FF / PF du relevé**. Tap the origin to set the category. A person listed without an operation remains visible in their team and contributes no headcount. Replacing previously imported teams preserves the prior draft as an archive version. Counts can be imported as shown on the dated report or left blank for a new day. The report model derives totals from allocations; entering the same manual headcount in different operations still counts each entry.
 
 The workflow draws on [ODK Collect’s offline field collection](https://github.com/getodk/collect) and the [GOV.UK task-list pattern](https://github.com/alphagov/govuk-design-system/blob/main/src/patterns/complete-multiple-tasks/index.md) for visible outstanding work. [Lucide](https://github.com/lucide-icons/lucide) icons and [Fuse.js](https://github.com/krisk/Fuse) operation search are bundled locally. Android saves PNG cards directly in Downloads.
 

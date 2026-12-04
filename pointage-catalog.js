@@ -3,7 +3,7 @@ const teamNameLabels = {
     team: 'Nom de l’équipe', chef: 'Nom du chef d’équipe', driver: 'Nom du chauffeur',
     vehicle: 'Nom du transport', caporal: 'Nom du caporal'
 };
-const operationCategories = { MO: 'Main-d’œuvre', FF: 'Faux fixe (FF)', PF: 'Poste fixe (PF)' };
+const operationCategories = { MO: 'Main-d’œuvre', FF: 'Faux fixe (FF)', PF: 'Poste fixe (PF)', pending: 'À classer' };
 const teamOriginLabels = { transport: 'Transport', ...residenceLabels, unknown: 'Transport à préciser' };
 const catalogKey = 'pointage-catalog-v1';
 
@@ -199,6 +199,7 @@ function validatedCatalog(data) {
         key: string(team?.key), name: string(team?.name), nameKind: string(team?.nameKind),
         transportMode: string(team?.transportMode), plate: formatTransportMatricule(string(team?.plate)),
         caporals: string(team?.caporals), chiefs: string(team?.chiefs),
+        unassignedNames: Array.isArray(team?.unassignedNames) ? team.unassignedNames.map(string).filter(Boolean) : [],
         ops: Array.isArray(team?.ops) ? team.ops.map(op => ({
             name: string(op?.name), category: string(op?.category), origin: string(op?.origin),
             names: Array.isArray(op?.names) ? [...new Set(op.names.map(string).filter(Boolean))] : [],
@@ -299,10 +300,7 @@ function readDomainSnapshot(html, layout) {
     const groups = new Map();
     const missingOperation = new Set();
     for (const person of people) {
-        if (!person.tasks.length) {
-            missingOperation.add(person.key);
-            continue;
-        }
+        if (!person.tasks.length) missingOperation.add(person.key);
         const chef = leaders.get(person.chef);
         const byVehicle = layout === 'vehicle' && person.plate;
         const byResidence = layout === 'vehicle' && person.residence;
@@ -350,7 +348,8 @@ function readDomainSnapshot(html, layout) {
             const guardMode = !guardCount ? 'none' : guardCount === members.length ? 'all' : 'mixed';
             return { ...op, names: members.map(person => person.name), count: members.length, guardCount, guardMode };
         });
-        return { key: group.kind + ':' + nameKey(name), name, nameKind, caporals, chiefs, transportMode, plate, ops };
+        return { key: group.kind + ':' + nameKey(name), name, nameKind, caporals, chiefs, transportMode, plate, ops,
+            unassignedNames: group.people.filter(person => !person.tasks.length).map(person => person.name) };
     });
     const statusTable = [...content.querySelectorAll('table')].find(table =>
         label(table.rows[0]?.cells[0]) === 'Type de pointage' && label(table.rows[0]?.cells[1]) === 'Statut'
@@ -385,11 +384,25 @@ function importDomainFile(bytes) {
         if (!ensureWorkingDay(false)) throw new Error('La saisie locale est indisponible.');
         const layout = document.getElementById('domain-import-layout').value;
         const includeCounts = document.getElementById('domain-import-counts').checked;
+        const useCategories = document.getElementById('domain-import-categories').checked;
         const catalog = validatedCatalog(parseDomainFile(bytes, layout));
-        if (catalog.teams.length && appData.teams.some(team =>
-            team.importDomain === catalog.domaine && team.importLayout && team.importLayout !== catalog.layout)) {
-            throw new Error('Des équipes de cette ferme existent déjà dans l’autre organisation. Importez dans la même organisation pour éviter les doublons.');
+        const matchingTeams = appData.teams.filter(team => team.importDomain && team.importDomain === catalog.domaine);
+        const replace = catalog.teams.length > 0 && matchingTeams.length > 0 && document.getElementById('replace-import').checked;
+        if (!replace && catalog.teams.length && matchingTeams.some(team => team.importLayout && team.importLayout !== catalog.layout)) {
+            throw new Error('Pour réorganiser les équipes déjà importées, cochez « Remplacer les équipes » puis choisissez le relevé.');
         }
+        if (replace && !confirm('Remplacer les équipes importées de ' + catalog.domaine + ' par celles du relevé ? La saisie actuelle sera conservée dans les archives.')) return;
+        const retainedTeams = replace ? appData.teams.filter(team => !matchingTeams.includes(team)) : appData.teams;
+        // Resolve references to removed teams against the old draft while it is still intact.
+        const preserveOrigins = team => {
+            if (!replace) return team;
+            return { ...team, ops: team.ops.map(op => {
+                if (!op.source || !matchingTeams.some(old => op.source === 'team:' + old.id || op.source === old.name)) return op;
+                const source = stableAllocationSource(appData, team, op.source);
+                if (source === op.source) throw new Error('Précisez le transport de ' + team.name + ' avant de remplacer les équipes.');
+                return { ...op, source };
+            }) };
+        };
         const registeredPlates = new Set(appData.transports.map(vehicle => formatTransportMatricule(vehicle.matricule) || nameKey(vehicle.name)));
         const registeredPeople = new Set(appData.localPeople.map(person => nameKey(person.name)));
         const unique = (rows, keys, keyOf) => rows.filter(row => {
@@ -402,17 +415,24 @@ function importDomainFile(bytes) {
         const people = unique(catalog.localPeople, registeredPeople, person => nameKey(person.name))
             .map(person => ({ ...person, present: includeCounts && person.present }));
         const markedPresent = new Set(catalog.localPeople.filter(person => person.present).map(person => nameKey(person.name)));
-        const existingPeople = includeCounts && !hasDailyEntries()
+        const listedPeople = new Set(catalog.localPeople.map(person => nameKey(person.name)));
+        const existingPeople = replace
+            ? appData.localPeople.map(person => listedPeople.has(nameKey(person.name))
+                ? { ...person, present: includeCounts && markedPresent.has(nameKey(person.name)) } : person)
+            : includeCounts && !hasDailyEntries()
             ? appData.localPeople.map(person => markedPresent.has(nameKey(person.name)) ? { ...person, present: true } : person)
             : appData.localPeople;
         const allTransports = [...appData.transports, ...transports];
         const vehicleByPlate = new Map(allTransports.filter(vehicle => vehicle.matricule)
             .map(vehicle => [formatTransportMatricule(vehicle.matricule), vehicle.id]));
-        const existingNames = new Set(appData.teams.map(team => nameKey(team.name)));
-        const existingImportKeys = new Set(appData.teams.filter(team => team.importDomain === catalog.domaine)
+        const existingNames = new Set(retainedTeams.map(team => nameKey(team.name)));
+        const existingImportKeys = new Set(retainedTeams.filter(team => team.importDomain === catalog.domaine)
             .map(team => team.importKey).filter(Boolean));
-        const newTeams = unique(catalog.teams.filter(team => !existingImportKeys.has(team.key)),
-            existingNames, team => nameKey(team.name));
+        const newTeams = catalog.teams.filter(team => !existingImportKeys.has(team.key));
+        for (const team of newTeams) {
+            if (existingNames.has(nameKey(team.name))) throw new Error('Une équipe porte déjà ce nom : ' + team.name + '. Renommez-la avant l’import.');
+            existingNames.add(nameKey(team.name));
+        }
         const sourceId = source => {
             if (!source.startsWith('plate:')) return source;
             const id = vehicleByPlate.get(source.slice(6));
@@ -420,7 +440,7 @@ function importDomainFile(bytes) {
         };
         const templates = new Map(catalog.teams.map(team => [team.key, team]));
         let updated = 0;
-        const keptTeams = appData.teams.map(team => {
+        const keptTeams = retainedTeams.map(preserveOrigins).map(team => {
             const template = team.importDomain === catalog.domaine && team.importDate === catalog.date
                 && templates.get(team.importKey);
             if (!template) return team;
@@ -440,11 +460,11 @@ function importDomainFile(bytes) {
         });
         const teams = newTeams.map(team => ({
             id: crypto.randomUUID(), name: team.name, nameKind: team.nameKind, type: 'domaine',
-            caporals: team.caporals, chiefs: team.chiefs, startT: '', endT: '', serre: '', showInTransport: true,
+            caporals: team.caporals, chiefs: team.chiefs, unassignedNames: team.unassignedNames, startT: '', endT: '', serre: '', showInTransport: true,
             transportMode: team.transportMode, transportId: vehicleByPlate.get(team.plate) || '',
             importDomain: catalog.domaine, importLayout: catalog.layout, importKey: team.key, importDate: catalog.date,
             ops: team.ops.map(op => ({
-                name: op.name, count: includeCounts ? op.count : 0, customCat: op.category,
+                name: op.name, count: includeCounts ? op.count : 0, customCat: !useCategories && ['FF', 'PF'].includes(op.category) ? 'pending' : op.category,
                 source: sourceId(op.origin), importedNames: op.names,
                 ...(op.guardMode ? { guardMode: op.guardMode, guardCount: includeCounts ? op.guardCount : 0 } : {})
             }))
@@ -458,15 +478,22 @@ function importDomainFile(bytes) {
                 team.importDomain === catalog.domaine && team.importDate === catalog.date && team.ops.some(op => op.count));
         const next = {
             ...appData,
-            sourceWorkforce: catalog.sourceFixed !== null && hasSourceCounts
-                ? { date: catalog.date, fixed: catalog.sourceFixed } : appData.sourceWorkforce,
+            sourceWorkforce: useCategories && catalog.sourceFixed !== null && hasSourceCounts
+                ? { date: catalog.date, fixed: catalog.sourceFixed } : replace ? null : appData.sourceWorkforce,
             headerInfo: { ...header, societe: header.societe || catalog.societe, domaine: header.domaine || catalog.domaine },
             teams: [...keptTeams, ...teams],
+            halfTeams: appData.halfTeams.map(preserveOrigins),
             transports: allTransports,
             localPeople: [...existingPeople, ...people],
             customOps: [...appData.customOps, ...operations]
         };
-        if (!writeTransaction({ [STORAGE.draft]: JSON.stringify(next), [STORAGE.closed]: null })) {
+        const changes = { [STORAGE.draft]: JSON.stringify(next), [STORAGE.closed]: null };
+        if (replace) {
+            const history = readHistory();
+            history[workingDate] = combineReports(history[workingDate], currentReport(), true);
+            changes[STORAGE.history] = JSON.stringify(history);
+        }
+        if (!writeTransaction(changes)) {
             throw new Error('L’import n’a pas pu être enregistré.');
         }
         appData = next;
@@ -478,6 +505,7 @@ function importDomainFile(bytes) {
         const effectif = operationRows.reduce((sum, op) => sum + op.count, 0);
         output.textContent = (teams.length ? `${teams.length} équipes prêtes${effectif ? ' · ' + effectif + ' personnes' : ''}.`
             : updated ? 'Fonctions actualisées.' : 'Équipes déjà présentes.')
+            + (catalog.missingOperation ? ' Sans opération dans le relevé : ' + catalog.missingOperation + '.' : '')
             + (conflictingDomain ? ` Ferme affichée : ${previousDomain}.` : '');
 
     } catch (error) {

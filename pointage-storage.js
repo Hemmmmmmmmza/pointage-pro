@@ -133,6 +133,7 @@ function normaliseDraft(value) {
                 throw new Error('Équipe invalide.');
             }
             team.ops ??= [];
+            if (team.unassignedNames !== undefined) stringList(team.unassignedNames);
             if (!Array.isArray(team.ops)) throw new Error('Opérations invalides.');
             for (const key of ['startT', 'endT', 'matricule', 'depart', 'vehicleType', 'transportMode', 'serre', 'id', 'nameKind', 'transportId', 'caporals', 'chiefs', 'importDomain', 'importLayout', 'importKey', 'importDate']) {
                 if (team[key] !== undefined && typeof team[key] !== 'string') throw new Error('Information d’équipe invalide.');

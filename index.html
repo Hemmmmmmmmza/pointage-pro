@@ -117,7 +117,7 @@
                     </div>
                     <div class="distribution-legend">
                         <details><summary><i class="legend-dot legend-maroc"></i><span id="main-team-group-label">Équipes marocaines</span> <b id="s-m-total">0</b></summary>
-                            <dl><dt>Main-d’œuvre</dt><dd id="s-m-mo">0</dd><dt>Faux fixes</dt><dd id="s-m-ff">0</dd><dt>Postes fixes</dt><dd id="s-m-pf">0</dd><dt>Gardiens</dt><dd id="s-m-gard">0</dd></dl>
+                            <dl><dt>Main-d’œuvre</dt><dd id="s-m-mo">0</dd><dt>Faux fixes</dt><dd id="s-m-ff">0</dd><dt>Postes fixes</dt><dd id="s-m-pf">0</dd><dt>Gardiens</dt><dd id="s-m-gard">0</dd><dt id="s-pending-label" hidden>À classer</dt><dd id="s-pending" hidden>0</dd></dl>
                         </details>
                         <details><summary><i class="legend-dot legend-africa"></i>Équipes africaines <b id="s-a-total">0</b></summary>
                             <dl><dt>Main-d’œuvre</dt><dd id="s-a-mo">0</dd><dt>Encadrement</dt><dd id="s-a-enc">0</dd></dl>
@@ -346,7 +346,9 @@
     <dialog id="domainImportModal" class="modal" aria-labelledby="domain-import-title">
         <div class="modal-heading"><h2 id="domain-import-title">Importer les équipes</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer"><i class="ui-icon icon-x" aria-hidden="true"></i></button></div>
         <form class="stack" onsubmit="event.preventDefault(); chooseDomainFile()">
-            <label>Organiser la saisie<select id="domain-import-layout"><option value="vehicle">Par transport</option><option value="chef">Par chef d’équipe / caporal</option></select></label>
+            <label>Organiser la saisie<select id="domain-import-layout"><option value="chef">Par chef d’équipe / caporal</option><option value="vehicle">Par transport</option></select></label>
+            <label class="check-row" id="replace-import-label" hidden><input type="checkbox" id="replace-import"> Remplacer les équipes déjà importées de cette ferme</label>
+            <label class="check-row"><input type="checkbox" id="domain-import-categories"> Reprendre les catégories FF / PF du relevé</label>
             <label class="check-row"><input type="checkbox" id="domain-import-counts" checked> Reprendre les effectifs du relevé</label>
             <button type="submit" class="btn btn-primary">Choisir un fichier de pointage</button>
         </form>
@@ -391,7 +393,7 @@
             <strong id="selected-op-name"></strong>
             <label>Origine / transport<select id="op-source-select"></select></label>
             <label>Effectif<input type="number" id="input-op-qty" min="0" step="1" inputmode="numeric" placeholder="À saisir"></label>
-            <label>Catégorie<select id="op-cat-select"><option value="MO">Main-d’œuvre</option><option value="FF">Faux fixe (FF)</option><option value="PF">Poste fixe (PF)</option></select></label>
+            <label>Catégorie<select id="op-cat-select"><option value="MO">Main-d’œuvre</option><option value="FF">Faux fixe (FF)</option><option value="PF">Poste fixe (PF)</option><option value="pending">À classer</option></select></label>
             <button type="button" id="remove-allocation" class="btn btn-danger" onclick="if (confirm('Supprimer cette répartition ?')) { removeOp(currentModalMode, currentModalTeamIdx, currentAllocationIndex); closeOpModal(); }" hidden>Supprimer cette répartition</button>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="closeOpModal()">Annuler</button><button type="submit" class="btn btn-primary">Confirmer</button></div>
         </form>

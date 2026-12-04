@@ -56,6 +56,7 @@ function allocationLabel(allocation, detailed = false) {
 function tallyOperation(result, team, operation, label) {
     const stats = result.full;
     const count = operation.count;
+    if (operation.customCat === 'pending') { stats.pending = (stats.pending || 0) + count; return; }
     if (operation.customCat === 'FF') { stats.m_ff += count; return; }
     if (operation.customCat === 'PF') { stats.m_pf += count; return; }
 

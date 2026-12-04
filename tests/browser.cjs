@@ -333,8 +333,8 @@ async function run() {
       await editor.getByRole('button', { name: 'Enregistrer' }).click();
       assert.equal(await group.locator('.operation-count').textContent(), '14');
       assert.deepEqual((await s.page.evaluate(() => calculateStats(false))).transportList.map(row => row.count), [7, 5]);
-      await group.locator('.allocation-count').first().click();
-      await editor.locator('.count-value').fill('5');
+      await group.locator('.operation-count').click();
+      await editor.locator('.count-value').first().fill('5');
       await editor.getByRole('button', { name: 'Enregistrer' }).click();
       assert.equal(await group.count(), 1);
       assert.equal(await group.locator('.operation-count').textContent(), '12');
@@ -360,6 +360,35 @@ async function run() {
       assert.deepEqual(stats.transportList.map(row => row.count), [5, 5]);
       assert.ok(stats.sansTransList.some(row => row.mode === 'autonome' && row.count === 1));
       assert.equal(await s.page.locator('#origin-review-count').textContent(), '0');
+    } finally { await s.close(); }
+  });
+
+  await scenario('manual import keeps pending workers in the total and merges the note by vehicle', async () => {
+    const s = await session({});
+    try {
+      await view(s.page, 'main');
+      await s.page.evaluate(() => {
+        const row = { name: 'Récolte', origin: '', guardMode: 'none', guardCount: 0 };
+        const file = { format: 'pointage-catalog-v1', domaine: 'Q12', layout: 'chef', date: '01/12/2026', localPeople: [],
+          transports: [{ name: 'Chauffeur test', matricule: '12345 | A | 08', depart: 'Départ test' }],
+          teams: [{ key: 'chef:essai', name: 'Essai', nameKind: 'chef', transportMode: 'transport', plate: '12345 | A | 08',
+            unassignedNames: ['Sans opération'], ops: [
+              { ...row, category: 'MO', count: 1, names: ['A'] }, { ...row, category: 'FF', count: 2, names: ['B', 'C'] }
+            ] }]
+        };
+        importDomainFile(new TextEncoder().encode(JSON.stringify(file)));
+      });
+      const group = s.page.locator('#teams-container .operation-group');
+      assert.equal(await group.locator('.operation-count').textContent(), '3');
+      assert.equal(await group.locator('.source-edit').count(), 1);
+      assert.equal(await group.locator('.allocation-count').count(), 0);
+      await group.locator('.operation-count').click();
+      await s.page.locator('#count-fields .count-detail').filter({ hasText: 'À classer' }).click();
+      await s.page.locator('#op-cat-select').selectOption('PF');
+      await s.page.locator('#op-qty-container [type=submit]').click();
+      await s.page.reload();
+      assert.equal(await s.page.locator('#s-grand-total').textContent(), '3');
+      assert.equal((await stored(s.page)).draft.teams[0].ops[1].customCat, 'PF');
     } finally { await s.close(); }
   });
 
