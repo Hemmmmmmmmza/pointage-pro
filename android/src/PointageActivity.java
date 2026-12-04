@@ -1,10 +1,17 @@
 package ma.pointage.pro.q;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -16,6 +23,8 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -28,10 +37,13 @@ public final class PointageActivity extends Activity {
     private static final int SAVE_DOCUMENT = 31;
     private static final int OPEN_BACKUP = 32;
     private static final int OPEN_CATALOG = 33;
+    private static final int WRITE_DOWNLOADS = 34;
     private static final int BASE64_LIMIT = 32 * 1024 * 1024;
     private static final int BACKUP_LIMIT = 8 * 1024 * 1024;
     private WebView web;
     private byte[] exportBytes;
+    private String pendingImageName;
+    private byte[] pendingImageBytes;
 
     @Override
     public void onCreate(Bundle state) {
@@ -131,7 +143,10 @@ public final class PointageActivity extends Activity {
             final byte[] bytes;
             try { bytes = Base64.decode(encoded, Base64.DEFAULT); }
             catch (IllegalArgumentException error) { return; }
-            runOnUiThread(() -> startExport(filename, mime, bytes));
+            runOnUiThread(() -> {
+                if ("image/png".equals(mime)) startImageDownload(filename, bytes);
+                else startExport(filename, mime, bytes);
+            });
         }
 
         @JavascriptInterface
@@ -152,6 +167,82 @@ public final class PointageActivity extends Activity {
                 catch (ActivityNotFoundException error) { notifyUser("Le sélecteur de fichiers est indisponible."); }
             });
         }
+    }
+
+    private void startImageDownload(String filename, byte[] bytes) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            if (pendingImageBytes != null) return;
+            pendingImageName = filename;
+            pendingImageBytes = bytes;
+            requestPermissions(new String[] { Manifest.permission.WRITE_EXTERNAL_STORAGE }, WRITE_DOWNLOADS);
+            return;
+        }
+        new Thread(() -> {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) writeImageToDownloads(filename, bytes);
+                else writeLegacyImageToDownloads(filename, bytes);
+                runOnUiThread(() -> notifyUser("Image enregistrée dans Téléchargements."));
+            } catch (IOException | RuntimeException error) {
+                runOnUiThread(() -> notifyUser("Impossible d’enregistrer l’image dans Téléchargements."));
+            }
+        }).start();
+    }
+
+    private void writeImageToDownloads(String filename, byte[] bytes) throws IOException {
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+        values.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        Uri item = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        if (item == null) throw new IOException("Downloads insert failed");
+        boolean published = false;
+        try {
+            try (OutputStream output = getContentResolver().openOutputStream(item, "w")) {
+                if (output == null) throw new IOException("Downloads output unavailable");
+                output.write(bytes);
+            }
+            values.clear();
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            if (getContentResolver().update(item, values, null, null) != 1) {
+                throw new IOException("Downloads publication failed");
+            }
+            published = true;
+        } finally {
+            if (!published) getContentResolver().delete(item, null, null);
+        }
+    }
+
+    private void writeLegacyImageToDownloads(String filename, byte[] bytes) throws IOException {
+        File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+        if (!downloads.isDirectory() && !downloads.mkdirs() && !downloads.isDirectory()) {
+            throw new IOException("Downloads directory unavailable");
+        }
+        File image = new File(downloads, filename);
+        if (!image.createNewFile()) {
+            image = File.createTempFile(filename.replaceFirst("\\.png$", "") + "-", ".png", downloads);
+        }
+        try (OutputStream output = new FileOutputStream(image)) {
+            output.write(bytes);
+        } catch (IOException | RuntimeException error) {
+            image.delete();
+            throw error;
+        }
+        MediaScannerConnection.scanFile(this, new String[] { image.getAbsolutePath() }, new String[] { "image/png" }, null);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(request, permissions, grantResults);
+        if (request != WRITE_DOWNLOADS) return;
+        String name = pendingImageName;
+        byte[] bytes = pendingImageBytes;
+        pendingImageName = null;
+        pendingImageBytes = null;
+        if (bytes == null) return;
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) startImageDownload(name, bytes);
+        else notifyUser("Autorisez le stockage pour enregistrer l’image dans Téléchargements.");
     }
 
     private void startExport(String filename, String mime, byte[] bytes) {

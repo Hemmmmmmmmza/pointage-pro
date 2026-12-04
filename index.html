@@ -123,7 +123,7 @@
                         <div><strong id="donut-total">0</strong><small>personnes</small></div>
                     </div>
                     <div class="distribution-legend">
-                        <details><summary><i class="legend-dot legend-maroc"></i>Équipes marocaines <b id="s-m-total">0</b></summary>
+                        <details><summary><i class="legend-dot legend-maroc"></i><span id="main-team-group-label">Équipes marocaines</span> <b id="s-m-total">0</b></summary>
                             <dl><dt>Main-d’œuvre</dt><dd id="s-m-mo">0</dd><dt>Faux fixes</dt><dd id="s-m-ff">0</dd><dt>Postes fixes</dt><dd id="s-m-pf">0</dd><dt>Gardiens</dt><dd id="s-m-gard">0</dd></dl>
                         </details>
                         <details><summary><i class="legend-dot legend-africa"></i>Équipes africaines <b id="s-a-total">0</b></summary>
@@ -182,7 +182,9 @@
             <div class="page-heading"><div><h1 id="pointage-title" tabindex="-1">Pointage</h1><p>Journée complète</p></div><button type="button" class="btn btn-primary" onclick="promptAddTeam('full')">+ Ajouter une équipe</button></div>
             <div class="work-grid">
                 <article class="panel">
-                    <header class="panel-heading"><h2>Équipes et opérations</h2></header>
+                    <header class="panel-heading"><h2>Équipes et opérations</h2><button type="button" class="btn btn-secondary" onclick="openDomainImport()">Importer les équipes</button></header>
+                    <input type="file" id="domain-file" hidden accept=".zip,.html,.htm,.json" onchange="readPointageInput(this, true)">
+                    <p id="catalog-feedback" class="field-feedback" role="status" tabindex="-1"></p>
                     <div id="teams-container"></div>
                 </article>
                 <div class="stack">
@@ -291,9 +293,7 @@
                 <div class="stack">
                     <article class="panel">
                         <header class="panel-heading"><h2>Données de la ferme</h2></header>
-                        <input type="file" id="domain-file" hidden accept=".zip,.html,.htm,.json" onchange="readPointageInput(this, true)">
-                        <button type="button" class="btn btn-secondary" onclick="chooseDomainFile()">Importer un fichier de pointage</button>
-                        <p id="catalog-feedback" class="field-feedback" role="status"></p>
+                        <button type="button" class="btn btn-secondary" onclick="openDomainImport()">Importer un fichier de pointage</button>
                     </article>
                     <article class="panel">
                         <header class="panel-heading"><h2>Préférences</h2></header>
@@ -325,13 +325,22 @@
         <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="downloadArchiveImage()">↓ PNG</button><button type="button" class="btn btn-primary" onclick="downloadArchivePDF()">↓ PDF</button></div>
     </dialog>
 
+    <dialog id="domainImportModal" class="modal" aria-labelledby="domain-import-title">
+        <div class="modal-heading"><h2 id="domain-import-title">Importer les équipes</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer">×</button></div>
+        <form class="stack" onsubmit="event.preventDefault(); chooseDomainFile()">
+            <label>Organiser la saisie<select id="domain-import-layout"><option value="vehicle">Par transport</option><option value="chef">Par chef d’équipe / caporal</option></select></label>
+            <label class="check-row"><input type="checkbox" id="domain-import-counts" checked> Reprendre les effectifs du relevé</label>
+            <button type="submit" class="btn btn-primary">Choisir un fichier de pointage</button>
+        </form>
+    </dialog>
+
     <dialog id="teamModal" class="modal" aria-labelledby="team-modal-title">
         <div class="modal-heading"><h2 id="team-modal-title">Ajouter une équipe</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer">×</button></div>
         <form class="stack" onsubmit="event.preventDefault(); confirmAddTeam()">
-            <label>Nommer l’équipe par<select id="new-team-kind" onchange="document.getElementById('new-team-label').textContent = teamNameLabels[this.value]"><option value="team">Nom d’équipe</option><option value="driver">Chauffeur</option><option value="caporal">Caporal</option></select></label>
+            <label>Nommer l’équipe par<select id="new-team-kind" onchange="document.getElementById('new-team-label').textContent = teamNameLabels[this.value]"><option value="team">Nom d’équipe</option><option value="chef">Chef d’équipe</option><option value="driver">Chauffeur</option><option value="vehicle">Transport</option><option value="caporal">Caporal</option></select></label>
             <label><span id="new-team-label">Nom de l’équipe</span><input type="text" id="new-team-name" maxlength="120" required autofocus></label>
             <label>Transport par défaut<select id="new-team-transport"></select></label>
-            <label>Groupe<select id="new-team-type"><option value="maroc">Équipe marocaine</option><option value="africain">Équipe africaine</option></select></label>
+            <label>Groupe<select id="new-team-type"><option value="maroc">Équipe marocaine</option><option value="africain">Équipe africaine</option><option value="domaine">Équipe du domaine</option></select></label>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Annuler</button><button type="submit" class="btn btn-primary">Ajouter</button></div>
         </form>
     </dialog>
@@ -345,7 +354,7 @@
             <strong id="selected-op-name"></strong>
             <label>Nombre de personnes<input type="number" id="input-op-qty" min="1" step="1" inputmode="numeric" placeholder="0" required></label>
             <label>Origine / transport<select id="op-source-select"></select></label>
-            <label>Catégorie<select id="op-cat-select"><option value="MO">Main-d’œuvre</option><option value="FF">Faux fixe</option><option value="PF">Poste fixe</option></select></label>
+            <label>Catégorie<select id="op-cat-select"><option value="MO">Main-d’œuvre</option><option value="FF">Faux fixe (FF)</option><option value="PF">Poste fixe (PF)</option></select></label>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="closeOpModal()">Annuler</button><button type="submit" class="btn btn-primary">Confirmer</button></div>
         </form>
     </dialog>

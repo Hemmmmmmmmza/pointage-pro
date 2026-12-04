@@ -377,3 +377,9 @@ button:disabled { opacity: .65; cursor: wait; }
 .person-row label { display: flex; align-items: center; gap: .55rem; }
 .person-row input[type="checkbox"] { appearance: auto; width: 1.25rem; height: 1.25rem; flex: 0 0 auto; }
 .op-origin { display: block; }
+
+.op-row > .op-copy { display: block; min-width: 0; }
+.op-people, .team-source { color: var(--text-muted); font-size: .78rem; }
+.op-people summary { cursor: pointer; }
+.op-people ul { margin: 4px 0 0; padding-inline-start: 1.25rem; }
+.team-source { margin: 0 0 .4rem; overflow-wrap: anywhere; }

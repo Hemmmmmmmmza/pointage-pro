@@ -177,12 +177,12 @@ function normaliseDraft(value) {
     for (const teams of [draft.teams, draft.halfTeams]) {
         if (!Array.isArray(teams)) throw new Error('Liste d’équipes invalide.');
         for (const team of teams) {
-            if (!isRecord(team) || typeof team.name !== 'string' || !['maroc', 'africain'].includes(team.type)) {
+            if (!isRecord(team) || typeof team.name !== 'string' || !['maroc', 'africain', 'domaine'].includes(team.type)) {
                 throw new Error('Équipe invalide.');
             }
             team.ops ??= [];
             if (!Array.isArray(team.ops)) throw new Error('Opérations invalides.');
-            for (const key of ['startT', 'endT', 'matricule', 'depart', 'vehicleType', 'transportMode', 'serre', 'id', 'nameKind', 'transportId']) {
+            for (const key of ['startT', 'endT', 'matricule', 'depart', 'vehicleType', 'transportMode', 'serre', 'id', 'nameKind', 'transportId', 'caporals', 'chiefs', 'importDomain', 'importLayout', 'importKey', 'importDate']) {
                 if (team[key] !== undefined && typeof team[key] !== 'string') throw new Error('Information d’équipe invalide.');
             }
             if (team.showInTransport !== undefined && typeof team.showInTransport !== 'boolean') throw new Error('Transport invalide.');
@@ -193,6 +193,7 @@ function normaliseDraft(value) {
                     throw new Error('Opération invalide.');
                 }
                 numberMap({ count: operation.count });
+                if (operation.importedNames !== undefined) stringList(operation.importedNames);
             }
         }
     }
@@ -502,7 +503,7 @@ function renderTeams(mode) {
         return;
     }
 
-    const groups = [['maroc', 'Équipes marocaines'], ['africain', 'Équipes africaines']];
+    const groups = [['domaine', 'Équipes du domaine'], ['maroc', 'Équipes marocaines'], ['africain', 'Équipes africaines']];
     container.innerHTML = groups.map(([group, label]) => {
         const cards = teams.map((team, index) => team.type === group ? renderTeam(team, mode, index) : '').join('');
         return cards ? `<h3 class="team-group-separator">${label}</h3>${cards}` : '';
@@ -514,24 +515,33 @@ function renderTeam(team, mode, index) {
     const total = team.ops.reduce((sum, op) => sum + (parseInt(op.count) || 0), 0);
     const duration = mode === 'half' ? calcDuration(team.startT, team.endT) : '';
     const transport = team.transportMode || 'transport';
-    const transportLabels = { transport: 'Transport', ...residenceLabels };
+    const transportLabels = teamOriginLabels;
     const linked = appData.transports.find(vehicle => vehicle.id === team.transportId);
     const formId = `team-edit-${mode}-${index}`;
     const call = `'${mode}', ${index}`;
     const matricule = formatTransportMatricule(team.matricule);
-    const transportInfo = [transportLabels[transport], linked?.name, linked?.vehicleType || team.vehicleType,
+    const sources = new Set(team.ops.map(op => op.source).filter(Boolean));
+    const originLabel = !linked && sources.size > 1 ? 'Origines multiples' : transportLabels[transport];
+    const transportInfo = [originLabel, linked?.name, linked?.vehicleType || team.vehicleType,
         linked?.matricule || matricule, linked?.depart || team.depart, team.serre]
         .filter(Boolean).map(escapeHTML).join(' · ');
     const times = mode === 'half' ? `<div class="time-inputs">
         <label>Début<input type="time" name="startT" value="${escapeHTML(team.startT)}" onchange="updateTeamTime(${index}, 'startT', this.value)"></label>
         <label>Fin<input type="time" name="endT" value="${escapeHTML(team.endT)}" onchange="updateTeamTime(${index}, 'endT', this.value)"></label>
     </div>` : '';
-    const operations = team.ops.map((op, opIndex) => `
-        <div class="op-row">
-            <span>${escapeHTML(op.name)}${operationOrigin(op) ? `<small class="muted op-origin">${escapeHTML(operationOrigin(op))}</small>` : ''}</span>
-            <div><input type="number" min="0" step="1" inputmode="numeric" class="op-input" aria-label="Effectif · ${escapeHTML(op.name)}" value="${escapeHTML(op.count)}" onchange="updateOpCount(${call}, ${opIndex}, this.value)">
+    const operations = team.ops.map((op, opIndex) => {
+        const origin = operationOrigin(op);
+        const category = operationCategories[op.customCat || 'MO'];
+        const namedPeople = op.importedNames?.length ? `<details class="op-people"><summary>Personnel du relevé (${op.importedNames.length})</summary>
+            <ul>${op.importedNames.map(person => `<li>${escapeHTML(person)}</li>`).join('')}</ul></details>` : '';
+        const metadata = [origin, category !== operationCategories.MO || namedPeople ? category : ''].filter(Boolean).map(escapeHTML).join(' · ');
+        return `<div class="op-row">
+            <div class="op-copy"><span>${escapeHTML(op.name)}</span>
+                ${metadata ? `<small class="muted op-origin">${metadata}</small>` : ''}${namedPeople}</div>
+            <div><input type="number" min="0" step="1" inputmode="numeric" class="op-input" aria-label="Effectif · ${escapeHTML([op.name, category, origin].filter(Boolean).join(' · '))}" value="${escapeHTML(op.count || '')}" placeholder="0" onchange="updateOpCount(${call}, ${opIndex}, this.value)">
                 <button type="button" class="icon-button op-delete" aria-label="Supprimer l’opération" onclick="removeOp(${call}, ${opIndex})">×</button></div>
-        </div>`).join('');
+        </div>`;
+    }).join('');
 
     return `<article class="team-card ${team.type}">
         <div class="team-header">
@@ -543,6 +553,9 @@ function renderTeam(team, mode, index) {
             </div>
         </div>
         <p class="team-info-display">${transportInfo}${team.showInTransport === false ? ' · Masquée dans le récapitulatif' : ''}</p>
+        ${team.importDate ? `<p class="team-source">Relevé du ${escapeHTML(team.importDate)}</p>` : ''}
+        ${team.chiefs ? `<p class="team-source">Chefs d’équipe · ${escapeHTML(team.chiefs)}</p>` : ''}
+        ${team.caporals ? `<p class="team-source">Caporal(s) · ${escapeHTML(team.caporals)}</p>` : ''}
         <form id="${formId}" class="team-edit-form stack" hidden onsubmit="event.preventDefault(); saveTeamDetails(${call}, this)">
             <label>Nommer l’équipe par<select name="nameKind" onchange="this.form.querySelector('[data-name-label]').textContent = teamNameLabels[this.value]">
                 ${Object.entries(teamNameLabels).map(([value, label]) => `<option value="${value}" ${team.nameKind === value ? 'selected' : ''}>${escapeHTML(label)}</option>`).join('')}
@@ -557,6 +570,7 @@ function renderTeam(team, mode, index) {
                 <label>Matricule<input type="text" name="matricule" dir="ltr" placeholder="XXXXX | X | XX" value="${escapeHTML(matricule)}" onblur="this.value = formatTransportMatricule(this.value)"></label>
                 <label>Départ<input type="text" name="depart" value="${escapeHTML(team.depart)}"></label>
             </div>
+            <label>Caporal(s)<input type="text" name="caporals" value="${escapeHTML(team.caporals)}"></label>
             <label>Lieu / serre<input type="text" name="serre" list="location-list" value="${escapeHTML(team.serre)}"></label>
             <label class="check-row"><input type="checkbox" name="showInTransport" ${team.showInTransport !== false ? 'checked' : ''}> Afficher dans le récapitulatif des transports</label>
             <div class="inline-actions">
@@ -571,6 +585,8 @@ function renderTeam(team, mode, index) {
 
 function operationOrigin(op) {
     const source = op.source || '';
+    if (source === 'unknown') return teamOriginLabels.unknown;
+    if (source.startsWith('residence:')) return residenceLabels[source.slice(10)] || '';
     if (source.startsWith('vehicle:')) {
         const vehicle = appData.transports.find(entry => entry.id === source.slice(8));
         return vehicle ? vehicleLabel(vehicle) : '';
@@ -609,6 +625,7 @@ function saveTeamDetails(mode, index, form) {
     team.name = name;
     team.id ||= crypto.randomUUID();
     team.nameKind = values.get('nameKind');
+    team.caporals = values.get('caporals')?.trim() || '';
     if (team.transportMode === 'transport') {
         const chosen = values.get('transportId');
         team.transportId = chosen || (team.matricule || team.depart || team.vehicleType
@@ -798,6 +815,11 @@ function openOpModal(mode, teamIdx) {
         transportGroup.append(new Option(vehicleLabel(vehicle), 'vehicle:' + vehicle.id));
     }
     sourceSelect.append(transportGroup);
+    const residenceGroup = document.createElement('optgroup');
+    residenceGroup.label = 'Sans transport';
+    for (const [code, label] of Object.entries(residenceLabels)) residenceGroup.append(new Option(label, 'residence:' + code));
+    residenceGroup.append(new Option(teamOriginLabels.unknown, 'unknown'));
+    sourceSelect.append(residenceGroup);
     const teamGroup = document.createElement('optgroup');
     teamGroup.label = 'Transport ou résidence d’une équipe';
     for (const team of allTeams) teamGroup.append(new Option(team.name, team.id ? 'team:' + team.id : team.name));
@@ -859,8 +881,8 @@ function confirmAddOp() {
     const sourceVal = document.getElementById('op-source-select').value;
     const team = currentModalMode === 'full' ? appData.teams[currentModalTeamIdx] : appData.halfTeams[currentModalTeamIdx];
     if (!ALL_OPS.includes(selectedOp) && !appData.customOps.includes(selectedOp)) { appData.customOps.push(selectedOp); }
-    const existingOp = team.ops.find(o => o.name === selectedOp && (o.source || '') === sourceVal);
-    if(existingOp) { existingOp.count += count; if(customCat !== 'MO') existingOp.customCat = customCat; }
+    const existingOp = team.ops.find(op => op.name === selectedOp && (op.source || '') === sourceVal && op.customCat === customCat);
+    if (existingOp) existingOp.count += count;
     else { let newOp = { name: selectedOp, count: count, customCat: customCat }; if(sourceVal) newOp.source = sourceVal; team.ops.push(newOp); }
     closeOpModal(); renderTeams(currentModalMode); saveAndCalc();
 }
@@ -880,6 +902,7 @@ function calculateStats(render = true) {
     let recStats = { mar: { rec: 0, deg: 0, enc: 0 }, afr: { rec: 0, deg: 0, enc: 0 } };
     let recTeamsMaroc = []; let recTeamsAfricain = [];
     let africainTeamsList = []; let africainSum = 0;
+    let hasDomainTeams = false;
     let rendementData = Object.create(null); let globalRecolteWorkers = 0; let activeSerresCount = 0;
 
     function processTeam(team, isHalfDay) {
@@ -889,6 +912,7 @@ function calculateStats(render = true) {
         if (teamTotal === 0) return;
 
         const skipMainStats = isHalfDay && !appData.includeHalfDayInRecap;
+        if (!skipMainStats && team.type === 'domaine') hasDomainTeams = true;
 
         let hasRecolteOp = false;
         let teamCap = 0, teamRec = 0, teamDeg = 0;
@@ -900,15 +924,15 @@ function calculateStats(render = true) {
                 if(!globalOps[op.name]) globalOps[op.name] = 0;
                 globalOps[op.name] += op.count;
 
-                if (opName.includes("gardiennage") || opName.includes("gardien")) { s.m_gard += op.count; }
-                else {
-                    if (team.type === 'maroc') {
-                        if (op.customCat) { if(op.customCat === 'FF') s.m_ff += op.count; else if(op.customCat === 'PF') s.m_pf += op.count; else s.m_mo += op.count; }
-                        else { if (opName.includes("encadrement") || opName.includes("contrôle")) s.m_ff += op.count; else s.m_mo += op.count; }
-                    } else {
-                        if (opName.includes("encadrement")) s.a_enc += op.count; else s.a_mo += op.count;
-                    }
-                }
+                if (op.customCat === 'FF') s.m_ff += op.count;
+                else if (op.customCat === 'PF') s.m_pf += op.count;
+                else if (opName.includes('gardiennage') || opName.includes('gardien')) s.m_gard += op.count;
+                else if (team.type === 'africain') {
+                    if (opName.includes('encadrement')) s.a_enc += op.count;
+                    else s.a_mo += op.count;
+                } else if (!op.customCat && (opName.includes('encadrement') || opName.includes('contrôle'))) {
+                    s.m_ff += op.count;
+                } else s.m_mo += op.count;
             }
 
             if (isHarvestOperation(opName)) {
@@ -950,6 +974,8 @@ function calculateStats(render = true) {
     const safeText = (id, text) => { if (render) document.getElementById(id).textContent = text; };
     const safeHTML = (id, html) => { if (render) document.getElementById(id).innerHTML = html; };
 
+    const regularTeamTitle = hasDomainTeams ? 'Équipes du domaine' : 'Équipes marocaines';
+    safeText('main-team-group-label', regularTeamTitle);
     safeText('s-m-mo', s.m_mo); safeText('s-m-ff', s.m_ff); safeText('s-m-pf', s.m_pf); safeText('s-m-gard', s.m_gard); safeText('s-m-total', s.m_mo + s.m_ff + s.m_pf + s.m_gard);
     safeText('s-a-enc', s.a_enc); safeText('s-a-mo', s.a_mo); safeText('s-a-total', s.a_enc + s.a_mo);
     safeText('s-grand-total', s.m_mo + s.m_ff + s.m_pf + s.m_gard + s.a_enc + s.a_mo);
@@ -992,10 +1018,10 @@ function calculateStats(render = true) {
         if(recTeamsAfricain.length === 0 && recTeamsMaroc.length === 0) { recList.innerHTML = '<li style="text-align:center; color:var(--text-muted);">Aucune équipe de récolte</li>'; }
         else {
             if(recTeamsAfricain.length > 0) { recList.innerHTML += `<div class="hd-sum-group-title">🌍 AFRICAINS</div>`; recTeamsAfricain.forEach(t => { recList.innerHTML += `<li class="hd-sum-item"><span>ÉQ : ${escapeHTML(t.name)}</span> <span class="hd-sum-data">CAP:${t.cap} | RÉC:${t.rec} | DÉG:${t.deg}</span></li>`; }); }
-            if(recTeamsMaroc.length > 0) { recList.innerHTML += `<div class="hd-sum-group-title">🇲🇦 MAROCAINS</div>`; recTeamsMaroc.forEach(t => { recList.innerHTML += `<li class="hd-sum-item"><span>ÉQ : ${escapeHTML(t.name)}</span> <span class="hd-sum-data">CAP:${t.cap} | RÉC:${t.rec} | DÉG:${t.deg}</span></li>`; }); }
+            if(recTeamsMaroc.length > 0) { recList.innerHTML += `<div class="hd-sum-group-title">${regularTeamTitle}</div>`; recTeamsMaroc.forEach(t => { recList.innerHTML += `<li class="hd-sum-item"><span>ÉQ : ${escapeHTML(t.name)}</span> <span class="hd-sum-data">CAP:${t.cap} | RÉC:${t.rec} | DÉG:${t.deg}</span></li>`; }); }
         }
     });
-    safeHTML('rec-card-footer', `<div style="width:100%; border-bottom:1px dashed var(--text-muted); margin-bottom:5px; padding-bottom:5px; font-size:0.9em; font-weight:600;"><strong>MAROCAINS</strong><br>Encadrement : ${recStats.mar.enc} | Récolte : ${recStats.mar.rec} | Dégagement : ${recStats.mar.deg}</div><div style="width:100%; font-size:0.9em; font-weight:600;"><strong>AFRICAINS</strong><br>Encadrement : ${recStats.afr.enc} | Récolte : ${recStats.afr.rec} | Dégagement : ${recStats.afr.deg}</div>`);
+    safeHTML('rec-card-footer', `<div style="width:100%; border-bottom:1px dashed var(--text-muted); margin-bottom:5px; padding-bottom:5px; font-size:0.9em; font-weight:600;"><strong>${regularTeamTitle}</strong><br>Encadrement : ${recStats.mar.enc} | Récolte : ${recStats.mar.rec} | Dégagement : ${recStats.mar.deg}</div><div style="width:100%; font-size:0.9em; font-weight:600;"><strong>AFRICAINS</strong><br>Encadrement : ${recStats.afr.enc} | Récolte : ${recStats.afr.rec} | Dégagement : ${recStats.afr.deg}</div>`);
     safeHTML('rec-total-bar', `TOTAL GLOBAL :<br>Encadrement : ${recStats.mar.enc + recStats.afr.enc} | Récolte : ${recStats.mar.rec + recStats.afr.rec} | Dégagement : ${recStats.mar.deg + recStats.afr.deg}`);
 
     activeSerresCount = Object.keys(rendementData).length;
@@ -1070,7 +1096,7 @@ function calculateStats(render = true) {
         transportList, sansTransList, rendement: rendementData, globalRecolteWorkers,
         halfRows: hdTeamsList, halfDetails: hd_stats,
         harvest: { maroc: recTeamsMaroc, africain: recTeamsAfricain },
-        africanTeams: africainTeamsList
+        africanTeams: africainTeamsList, hasDomainTeams
     };
 }
 
@@ -1175,6 +1201,7 @@ function generateReportHTML(date, data) {
     const s = (data.stats && data.stats.full) ? data.stats.full : { m_mo:0, m_ff:0, m_pf:0, m_gard:0, a_mo:0, a_enc:0 };
     const h = (data.stats && data.stats.half) ? data.stats.half : { count:0, mo:0, enc:0 };
     const hi = raw.headerInfo || {};
+    const mainGroup = data.stats?.hasDomainTeams ? 'DOMAINE' : 'MAROC';
     const ex = raw.extraInfo || { transfers:[], strangers:[], hires:{ancien:0,nouveau:0,af:0} };
     const gOps = (data.stats && data.stats.globalOps) ? data.stats.globalOps : {};
     const total = (s.m_mo||0)+(s.m_ff||0)+(s.m_pf||0)+(s.m_gard||0)+(s.a_mo||0)+(s.a_enc||0);
@@ -1192,7 +1219,7 @@ function generateReportHTML(date, data) {
 
     const copyText = raw.copyrightText || "";
 
-    return `<div class="report-wrapper"><div class="rep-header"><h2>${escapeHTML(hi.societe || 'SOCIÉTÉ')}</h2><p>${escapeHTML(hi.company)} - ${escapeHTML(hi.domaine)}</p><div class="rep-date">RAPPORT DU : ${escapeHTML(date)}</div></div><div class="rep-total-box">EFFECTIF TOTAL : ${total}</div><div class="rep-top-grid"><div class="rep-box"><div class="rep-box-title">RÉCAPITULATIF</div><div class="rep-box-content"><table class="rep-table"><tr><td>MAROC (MO)</td><td class="rep-val">${s.m_mo||0}</td></tr><tr><td>MAROC (FF)</td><td class="rep-val">${s.m_ff||0}</td></tr><tr><td>MAROC (PF)</td><td class="rep-val">${s.m_pf||0}</td></tr><tr><td>MAROC (Gardiens)</td><td class="rep-val">${s.m_gard||0}</td></tr><tr><td>AFRIQUE (MO)</td><td class="rep-val">${s.a_mo||0}</td></tr><tr><td>AFRIQUE (ENC)</td><td class="rep-val">${s.a_enc||0}</td></tr></table></div></div><div class="rep-box"><div class="rep-box-title">RH & MOUVEMENTS</div><div class="rep-box-content"><div class="rep-hr-group"><div class="rep-hr-label">EMBAUCHE</div><ul class="rep-hr-list"><li>Anc: ${ex.hires?.ancien||0}, Nouv: ${ex.hires?.nouveau||0}, AF: ${ex.hires?.af||0}</li></ul></div><div class="rep-hr-group"><div class="rep-hr-label">TRANSFERTS</div><ul class="rep-hr-list">${transList}</ul></div><div class="rep-hr-group"><div class="rep-hr-label">ETRANGERS</div><ul class="rep-hr-list">${stranList}</ul></div></div></div><div class="rep-box"><div class="rep-box-title">DEMI-JOURNÉE</div><div class="rep-box-content"><table class="rep-table"><tr><td>Nbr Équipes</td><td class="rep-val">${h.count||0}</td></tr><tr><td>Main d'Oeuvre</td><td class="rep-val">${h.mo||0}</td></tr><tr><td>Encadrement</td><td class="rep-val">${h.enc||0}</td></tr><tr><td>Total Pers.</td><td class="rep-val">${(h.enc||0)+(h.mo||0)}</td></tr></table></div></div></div><div class="rep-trans-title">DÉTAILS DES OPÉRATIONS (GLOBAL)</div><div class="rep-ops-grid">${opsGrid || '<div style="grid-column:1/-1;text-align:center;">Aucune opération</div>'}</div><div style="text-align:right; font-weight:bold; font-size:12px; margin-bottom:15px; padding-right:10px;">TOTAL OPÉRATIONS : ${opsTotal}</div><div class="rep-trans-title">DÉTAILS TRANSPORT & ÉQUIPES</div><div class="rep-trans-grid">${transportGrid}</div><div class="rep-footer">${copyText ? `Établi par ${escapeHTML(copyText)}` : ""}</div></div>`;
+    return `<div class="report-wrapper"><div class="rep-header"><h2>${escapeHTML(hi.societe || 'SOCIÉTÉ')}</h2><p>${escapeHTML(hi.company)} - ${escapeHTML(hi.domaine)}</p><div class="rep-date">RAPPORT DU : ${escapeHTML(date)}</div></div><div class="rep-total-box">EFFECTIF TOTAL : ${total}</div><div class="rep-top-grid"><div class="rep-box"><div class="rep-box-title">RÉCAPITULATIF</div><div class="rep-box-content"><table class="rep-table"><tr><td>${mainGroup} (MO)</td><td class="rep-val">${s.m_mo||0}</td></tr><tr><td>${mainGroup} (FF)</td><td class="rep-val">${s.m_ff||0}</td></tr><tr><td>${mainGroup} (PF)</td><td class="rep-val">${s.m_pf||0}</td></tr><tr><td>${mainGroup} (Gardiens)</td><td class="rep-val">${s.m_gard||0}</td></tr><tr><td>AFRIQUE (MO)</td><td class="rep-val">${s.a_mo||0}</td></tr><tr><td>AFRIQUE (ENC)</td><td class="rep-val">${s.a_enc||0}</td></tr></table></div></div><div class="rep-box"><div class="rep-box-title">RH & MOUVEMENTS</div><div class="rep-box-content"><div class="rep-hr-group"><div class="rep-hr-label">EMBAUCHE</div><ul class="rep-hr-list"><li>Anc: ${ex.hires?.ancien||0}, Nouv: ${ex.hires?.nouveau||0}, AF: ${ex.hires?.af||0}</li></ul></div><div class="rep-hr-group"><div class="rep-hr-label">TRANSFERTS</div><ul class="rep-hr-list">${transList}</ul></div><div class="rep-hr-group"><div class="rep-hr-label">ETRANGERS</div><ul class="rep-hr-list">${stranList}</ul></div></div></div><div class="rep-box"><div class="rep-box-title">DEMI-JOURNÉE</div><div class="rep-box-content"><table class="rep-table"><tr><td>Nbr Équipes</td><td class="rep-val">${h.count||0}</td></tr><tr><td>Main d'Oeuvre</td><td class="rep-val">${h.mo||0}</td></tr><tr><td>Encadrement</td><td class="rep-val">${h.enc||0}</td></tr><tr><td>Total Pers.</td><td class="rep-val">${(h.enc||0)+(h.mo||0)}</td></tr></table></div></div></div><div class="rep-trans-title">DÉTAILS DES OPÉRATIONS (GLOBAL)</div><div class="rep-ops-grid">${opsGrid || '<div style="grid-column:1/-1;text-align:center;">Aucune opération</div>'}</div><div style="text-align:right; font-weight:bold; font-size:12px; margin-bottom:15px; padding-right:10px;">TOTAL OPÉRATIONS : ${opsTotal}</div><div class="rep-trans-title">DÉTAILS TRANSPORT & ÉQUIPES</div><div class="rep-trans-grid">${transportGrid}</div><div class="rep-footer">${copyText ? `Établi par ${escapeHTML(copyText)}` : ""}</div></div>`;
 }
 
 function showReport(date, data) {
@@ -1334,7 +1361,13 @@ function chooseArchiveBackup() {
     else document.getElementById('archive-backup').click();
 }
 
+function openDomainImport() {
+    document.getElementById('domainImportModal').showModal();
+}
+
 function chooseDomainFile() {
+    document.getElementById('domainImportModal').close();
+    if (!document.getElementById('view-main').classList.contains('active')) switchView('main');
     if (window.PointageAndroid?.openCatalog) window.PointageAndroid.openCatalog();
     else document.getElementById('domain-file').click();
 }

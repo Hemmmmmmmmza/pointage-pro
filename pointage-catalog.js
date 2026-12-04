@@ -1,5 +1,10 @@
 const residenceLabels = { secteur: 'Secteur', douar: 'Douar' };
-const teamNameLabels = { team: 'Nom de l’équipe', driver: 'Nom du chauffeur', caporal: 'Nom du caporal' };
+const teamNameLabels = {
+    team: 'Nom de l’équipe', chef: 'Nom du chef d’équipe', driver: 'Nom du chauffeur',
+    vehicle: 'Nom du transport', caporal: 'Nom du caporal'
+};
+const operationCategories = { MO: 'Main-d’œuvre', FF: 'Faux fixe (FF)', PF: 'Poste fixe (PF)' };
+const teamOriginLabels = { transport: 'Transport', ...residenceLabels, unknown: 'Transport à préciser' };
 const catalogKey = 'pointage-catalog-v1';
 
 function countPeople(value) {
@@ -12,7 +17,7 @@ function nameKey(value) {
 }
 
 function vehicleLabel(vehicle) {
-    return [vehicle.name, vehicle.matricule].filter(Boolean).join(' · ') || vehicle.vehicleType || 'Transport';
+    return [vehicle.name || vehicle.depart, vehicle.matricule].filter(Boolean).join(' · ') || vehicle.vehicleType || 'Transport';
 }
 
 function vehicleOptions(value) {
@@ -135,6 +140,13 @@ function collectTransports(draft, teams) {
         return row;
     }
 
+    function addResidence(team, mode, count) {
+        const key = JSON.stringify([team.id || team.name, mode]);
+        const row = residences.get(key) || { name: team.name, mode, count: 0 };
+        row.count += count;
+        residences.set(key, row);
+    }
+
     // Catalogue entries supply the vehicle metadata when an older team also specifies its plate.
     for (const vehicle of draft.transports) addVehicle(vehicle, 0, vehicle.id);
 
@@ -143,6 +155,12 @@ function collectTransports(draft, teams) {
             const count = countPeople(op.count);
             if (!count) continue;
             const source = op.source || '';
+            if (source === 'unknown') continue;
+            if (source.startsWith('residence:')) {
+                const mode = source.slice(10);
+                if (Object.hasOwn(residenceLabels, mode)) addResidence(team, mode, count);
+                continue;
+            }
             if (source.startsWith('vehicle:')) {
                 const vehicle = byId.get(source.slice(8));
                 if (vehicle) addVehicle(vehicle, count, vehicle.id);
@@ -153,9 +171,7 @@ function collectTransports(draft, teams) {
             if (!owner || owner.showInTransport === false) continue;
             teamCounts[owner.name] = (teamCounts[owner.name] || 0) + count;
             if (Object.hasOwn(residenceLabels, owner.transportMode)) {
-                const row = residences.get(owner) || { name: owner.name, mode: owner.transportMode, count: 0 };
-                row.count += count;
-                residences.set(owner, row);
+                addResidence(owner, owner.transportMode, count);
                 continue;
             }
             const linked = byId.get(owner.transportId);
@@ -187,20 +203,37 @@ function validatedCatalog(data) {
     }));
     const localPeople = data.localPeople.map(entry => ({
         id: crypto.randomUUID(), name: string(entry?.name), role: string(entry?.role),
-        group: string(entry?.group), origin: string(entry?.origin), present: false
+        group: string(entry?.group), origin: string(entry?.origin), present: entry?.present === true
     }));
     if (transports.some(vehicle => !vehicle.name && !vehicle.matricule)
         || localPeople.some(person => !person.name || !Object.hasOwn(residenceLabels, person.group))) {
         throw new Error('Une fiche de transport ou de personne est incomplète.');
     }
+    const teams = Array.isArray(data.teams) ? data.teams.map(team => ({
+        key: string(team?.key), name: string(team?.name), nameKind: string(team?.nameKind),
+        transportMode: string(team?.transportMode), plate: formatTransportMatricule(string(team?.plate)),
+        caporals: string(team?.caporals), chiefs: string(team?.chiefs),
+        ops: Array.isArray(team?.ops) ? team.ops.map(op => ({
+            name: string(op?.name), category: string(op?.category), origin: string(op?.origin),
+            names: Array.isArray(op?.names) ? [...new Set(op.names.map(string).filter(Boolean))] : [],
+            count: countPeople(op?.count)
+        })) : []
+    })) : [];
+    if (teams.some(team => !team.name || !team.key
+        || !Object.hasOwn(teamNameLabels, team.nameKind) || !Object.hasOwn(teamOriginLabels, team.transportMode)
+        || team.ops.some(op => !op.name || !Object.hasOwn(operationCategories, op.category)))) {
+        throw new Error('Une équipe ou une opération du relevé est incomplète.');
+    }
     return {
         societe: string(data.societe), domaine: string(data.domaine),
-        transports, localPeople,
+        date: validDate(data.date) ? data.date : '',
+        layout: data.layout === 'vehicle' ? 'vehicle' : 'chef',
+        transports, localPeople, teams, missingOperation: countPeople(data.missingOperation),
         operations: Array.isArray(data.operations) ? data.operations.map(string).filter(Boolean) : []
     };
 }
 
-function readDomainSnapshot(html) {
+function readDomainSnapshot(html, layout) {
     // A template parses saved markup without running its forms, scripts or resources.
     const template = document.createElement('template');
     template.innerHTML = html;
@@ -221,20 +254,36 @@ function readDomainSnapshot(html) {
             const depart = label(row.cells[0]);
             return { name: '', vehicleType, matricule: label(row.cells[2]), depart };
         });
-    const localPeople = [];
-    for (const cell of sourceRows) {
+    const availablePlates = new Map(transports.map(vehicle => [formatTransportMatricule(vehicle.matricule), vehicle]));
+    const people = sourceRows.map((cell, index) => {
         const row = cell.parentElement;
         const roleCell = row.cells[3];
-        const marker = label(roleCell?.querySelector('span')).toLocaleLowerCase('fr');
-        if (!Object.hasOwn(residenceLabels, marker)) continue;
+        const marker = label(roleCell?.querySelector('span'));
+        const residence = marker.toLocaleLowerCase('fr');
+        const plate = formatTransportMatricule(marker);
         const affiliation = label(row.cells[5]);
-        localPeople.push({
+        const role = clean([...roleCell.childNodes].filter(node => node.nodeType === Node.TEXT_NODE)
+            .map(node => node.textContent).join(' '));
+        const category = role.match(/\(\s*(FF|PF)\s*\)/i)?.[1].toUpperCase() || 'MO';
+        const tasks = [...(row.querySelector('td[id="tch"]')?.childNodes || [])]
+            .filter(node => node.nodeType === Node.TEXT_NODE)
+            .map(node => clean(node.textContent)).filter(text => /^[-–—]\s*/.test(text))
+            .map(text => text.replace(/^[-–—]\s*/, '')).filter(Boolean);
+        return {
+            key: label(row.cells[2]?.querySelector('b')) || 'ligne:' + index, chef: label(row.cells[1]),
             name: clean([...cell.childNodes].map(node => node.textContent).join(' ')),
-            role: clean([...roleCell.childNodes].filter(node => node.nodeType === Node.TEXT_NODE)
-                .map(node => node.textContent).join(' ')).replace(/Stationaire/i, 'Stationnaire').replace(/\(FF\)/i, '· Faux fixe'),
-            group: marker, origin: /^Q\d/i.test(affiliation) && affiliation !== domaine ? affiliation : ''
-        });
-    }
+            role: role.replace(/Stationaire/i, 'Stationnaire').replace(/\(\s*(FF|PF)\s*\)/i,
+                (_, code) => '· ' + operationCategories[code.toUpperCase()].split(' (')[0]),
+            category, tasks,
+            residence: Object.hasOwn(residenceLabels, residence) ? residence : '',
+            plate: availablePlates.has(plate) ? plate : '',
+            origin: /^Q\d/i.test(affiliation) && affiliation !== domaine ? affiliation : ''
+        };
+    });
+    const localPeople = people.filter(person => person.residence).map(person => ({
+        name: person.name, role: person.role, group: person.residence, origin: person.origin,
+        present: person.tasks.length > 0
+    }));
     const corrections = {
         'Activité Tractoriste': 'Activité tractoriste',
         'Charge & décharge produits colis, barquettes... (récolte)': 'Charge et décharge de produits (colis, barquettes…) – Récolte',
@@ -257,10 +306,66 @@ function readDomainSnapshot(html) {
         .map(row => label(row.cells[0])).filter(name => name && !name.startsWith('Total'))
         .map(name => corrections[name] || name);
     const societe = content.textContent.includes('Présents Qualiprim') ? 'Qualiprim' : '';
-    return { format: catalogKey, societe, domaine, transports, localPeople, operations };
+    const date = content.querySelector('input[name="datepoint"]')?.getAttribute('value') || '';
+    const leaders = new Map(people.map(person => [person.key, person]));
+    const groups = new Map();
+    const missingOperation = new Set();
+    for (const person of people) {
+        if (!person.tasks.length) {
+            missingOperation.add(person.key);
+            continue;
+        }
+        const chef = leaders.get(person.chef);
+        const byVehicle = layout === 'vehicle' && person.plate;
+        const byResidence = layout === 'vehicle' && person.residence;
+        const kind = byVehicle ? 'vehicle' : byResidence ? 'residence' : 'chef';
+        const id = byVehicle || byResidence || person.chef || 'non-renseigné';
+        const groupId = kind + ':' + id;
+        let group = groups.get(groupId);
+        if (!group) {
+            group = { kind, id, chef, people: [] };
+            groups.set(groupId, group);
+        }
+        group.people.push(person);
+    }
+    const teams = [...groups.values()].map((group, index) => {
+        const leader = group.chef;
+        const origins = new Set(group.people.map(person => person.plate
+            ? 'plate:' + person.plate : person.residence ? 'residence:' + person.residence : 'unknown'));
+        const origin = origins.size === 1 ? [...origins][0] : '';
+        const plate = origin.startsWith('plate:') ? origin.slice(6) : '';
+        const vehicle = availablePlates.get(plate);
+        const transportMode = origin.startsWith('residence:') ? origin.slice(10)
+            : origin === 'unknown' ? 'unknown' : 'transport';
+        const name = group.kind === 'vehicle' ? [vehicle?.depart, plate].filter(Boolean).join(' · ')
+            : group.kind === 'residence' ? residenceLabels[group.id] : (leader?.name || 'Équipe du relevé ' + (index + 1));
+        const nameKind = group.kind === 'vehicle' ? 'vehicle' : group.kind === 'residence' ? 'team'
+            : /^caporal\b/i.test(leader?.role || '') ? 'caporal' : 'chef';
+        const caporals = [...new Set(group.people.filter(person => /^caporal\b/i.test(person.role)).map(person => person.name))].join(' / ');
+        const chiefs = group.kind === 'chef' ? '' : [...new Set(group.people
+            .map(person => leaders.get(person.chef)?.name).filter(Boolean))].join(' / ');
+        const rows = new Map();
+        for (const person of group.people) {
+            const personOrigin = person.plate ? 'plate:' + person.plate
+                : person.residence ? 'residence:' + person.residence : 'unknown';
+            const operationOrigin = origins.size === 1 ? '' : personOrigin;
+            for (const task of person.tasks) {
+                const name = corrections[task] || task;
+                const key = JSON.stringify([name, person.category, operationOrigin]);
+                if (!rows.has(key)) rows.set(key, { name, category: person.category, origin: operationOrigin, people: new Map() });
+                rows.get(key).people.set(person.key, person.name);
+            }
+        }
+        const ops = [...rows.values()].map(({ people: assigned, ...op }) => ({
+            ...op, names: [...assigned.values()], count: assigned.size
+        }));
+        return { key: group.kind + ':' + nameKey(name), name, nameKind, caporals, chiefs, transportMode, plate, ops };
+    });
+    return { format: catalogKey, societe, domaine, date, layout, transports, localPeople, operations, teams,
+        missingOperation: missingOperation.size };
 }
 
-function parseDomainFile(bytes) {
+function parseDomainFile(bytes, layout) {
     if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
         let htmlFiles = 0;
         const files = fflate.unzipSync(bytes, { filter(file) {
@@ -272,17 +377,23 @@ function parseDomainFile(bytes) {
         } });
         const entries = Object.values(files);
         if (entries.length !== 1) throw new Error('Le ZIP doit contenir une seule fiche HTML de pointage.');
-        return readDomainSnapshot(new TextDecoder().decode(entries[0]));
+        return readDomainSnapshot(new TextDecoder().decode(entries[0]), layout);
     }
     const text = new TextDecoder().decode(bytes).trimStart();
-    return text.startsWith('<') ? readDomainSnapshot(text) : JSON.parse(text);
+    return text.startsWith('<') ? readDomainSnapshot(text, layout) : JSON.parse(text);
 }
 
 function importDomainFile(bytes) {
     const output = document.getElementById('catalog-feedback');
     try {
         if (!ensureWorkingDay(false)) throw new Error('La saisie locale est indisponible.');
-        const catalog = validatedCatalog(parseDomainFile(bytes));
+        const layout = document.getElementById('domain-import-layout').value;
+        const includeCounts = document.getElementById('domain-import-counts').checked;
+        const catalog = validatedCatalog(parseDomainFile(bytes, layout));
+        if (catalog.teams.length && appData.teams.some(team =>
+            team.importDomain === catalog.domaine && team.importLayout && team.importLayout !== catalog.layout)) {
+            throw new Error('Des équipes de cette ferme existent déjà dans l’autre organisation. Importez dans la même organisation pour éviter les doublons.');
+        }
         const registeredPlates = new Set(appData.transports.map(vehicle => formatTransportMatricule(vehicle.matricule) || nameKey(vehicle.name)));
         const registeredPeople = new Set(appData.localPeople.map(person => nameKey(person.name)));
         const unique = (rows, keys, keyOf) => rows.filter(row => {
@@ -292,7 +403,34 @@ function importDomainFile(bytes) {
             return true;
         });
         const transports = unique(catalog.transports, registeredPlates, vehicle => vehicle.matricule || nameKey(vehicle.name));
-        const people = unique(catalog.localPeople, registeredPeople, person => nameKey(person.name));
+        const people = unique(catalog.localPeople, registeredPeople, person => nameKey(person.name))
+            .map(person => ({ ...person, present: includeCounts && person.present }));
+        const markedPresent = new Set(catalog.localPeople.filter(person => person.present).map(person => nameKey(person.name)));
+        const existingPeople = includeCounts && !hasDailyEntries()
+            ? appData.localPeople.map(person => markedPresent.has(nameKey(person.name)) ? { ...person, present: true } : person)
+            : appData.localPeople;
+        const allTransports = [...appData.transports, ...transports];
+        const vehicleByPlate = new Map(allTransports.filter(vehicle => vehicle.matricule)
+            .map(vehicle => [formatTransportMatricule(vehicle.matricule), vehicle.id]));
+        const existingNames = new Set(appData.teams.map(team => nameKey(team.name)));
+        const existingImportKeys = new Set(appData.teams.filter(team => team.importDomain === catalog.domaine)
+            .map(team => team.importKey).filter(Boolean));
+        const newTeams = unique(catalog.teams.filter(team => !existingImportKeys.has(team.key)),
+            existingNames, team => nameKey(team.name));
+        const teams = newTeams.map(team => ({
+            id: crypto.randomUUID(), name: team.name, nameKind: team.nameKind, type: 'domaine',
+            caporals: team.caporals, chiefs: team.chiefs, startT: '', endT: '', serre: '', showInTransport: true,
+            transportMode: team.transportMode, transportId: vehicleByPlate.get(team.plate) || '',
+            importDomain: catalog.domaine, importLayout: catalog.layout, importKey: team.key, importDate: catalog.date,
+            ops: team.ops.map(op => {
+                const assignedPlate = op.origin.startsWith('plate:') ? vehicleByPlate.get(op.origin.slice(6)) : '';
+                return {
+                    name: op.name, count: includeCounts ? op.count : 0, customCat: op.category,
+                    source: assignedPlate ? 'vehicle:' + assignedPlate : op.origin.startsWith('plate:') ? 'unknown' : op.origin,
+                    importedNames: op.names
+                };
+            })
+        }));
         const operations = unique(catalog.operations, new Set([...ALL_OPS, ...appData.customOps].map(nameKey)), nameKey);
         const header = appData.headerInfo;
         const previousDomain = reportDomain(header);
@@ -300,17 +438,25 @@ function importDomainFile(bytes) {
         const next = {
             ...appData,
             headerInfo: { ...header, societe: header.societe || catalog.societe, domaine: header.domaine || catalog.domaine },
-            transports: [...appData.transports, ...transports],
-            localPeople: [...appData.localPeople, ...people],
+            teams: [...appData.teams, ...teams],
+            transports: allTransports,
+            localPeople: [...existingPeople, ...people],
             customOps: [...appData.customOps, ...operations]
         };
-        if (!writeTransaction({ [STORAGE.draft]: JSON.stringify(next) })) throw new Error('L’import n’a pas pu être enregistré.');
+        if (!writeTransaction({ [STORAGE.draft]: JSON.stringify(next), [STORAGE.closed]: null })) {
+            throw new Error('L’import n’a pas pu être enregistré.');
+        }
         appData = next;
         unsavedChanges = false;
         savedStatus();
         refreshDraftView();
         calculateStats();
-        output.textContent = `${transports.length} transport(s), ${people.length} personne(s) et ${operations.length} opération(s) ajoutés.`
+        const operationRows = teams.flatMap(team => team.ops);
+        const effectif = operationRows.reduce((sum, op) => sum + op.count, 0);
+        output.textContent = `${teams.length} équipe(s), ${operationRows.length} ligne(s) d’opération, ${transports.length} transport(s) et ${people.length} fiche(s) de résidence ajoutés.`
+            + (catalog.date ? ` Relevé du ${catalog.date}.` : '')
+            + (includeCounts && teams.length ? ` Effectif saisi : ${effectif}.` : '')
+            + (catalog.missingOperation ? ` ${catalog.missingOperation} ligne(s) sans opération dans le relevé.` : '')
             + (conflictingDomain ? ` Vérifiez le code de la ferme dans Entreprise (actuellement ${previousDomain}).` : '');
     } catch (error) {
         output.textContent = error instanceof SyntaxError ? 'Fichier de domaine illisible.' : error.message;

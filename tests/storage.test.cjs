@@ -283,3 +283,23 @@ test('corrupt draft with valid history exports its exact original and never over
     assert.equal(recovery.rawStorage.agri_history_v12, initial.agri_history_v12);
     assert.deepEqual(Object.fromEntries(env.values), initial);
 });
+
+test('explicit FF and PF operations count once in their categories, even when the work matches another category', () => {
+    const env = harness();
+    env.run(`
+        appData.teams.push({
+            name: 'Équipe du domaine', type: 'domaine',
+            ops: [
+                { name: 'Couture', count: 3, customCat: 'MO' },
+                { name: 'Couture', count: 2, customCat: 'FF' },
+                { name: 'Gardiennage', count: 1, customCat: 'PF' },
+                { name: 'Gardiennage', count: 2, customCat: 'MO' }
+            ]
+        });
+        saveAndCalc();
+    `);
+    assert.deepEqual(env.json('calculateStats(false).full'), {
+        m_mo: 3, m_ff: 2, m_pf: 1, m_gard: 2, a_mo: 0, a_enc: 0
+    });
+    assert.equal(env.json('normaliseDraft(createBackup().draft).teams[0].ops').length, 4);
+});

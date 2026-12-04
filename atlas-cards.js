@@ -169,7 +169,7 @@ function atlasHalfDay(stats, archive = false) {
 function atlasHarvest(stats) {
     const columns = ['Équipe', 'Encadr.', 'Récolte', 'Dégagem.'];
     const harvest = stats.harvest || {};
-    const groups = [['Équipes marocaines', harvest.maroc], ['Équipes africaines', harvest.africain]].map(([title, teams]) => ({
+    const groups = [[stats.hasDomainTeams ? 'Équipes du domaine' : 'Équipes marocaines', harvest.maroc], ['Équipes africaines', harvest.africain]].map(([title, teams]) => ({
         title, rows: (teams || []).map(team => [team.name, team.cap, team.rec, team.deg])
     })).filter(group => group.rows.length);
     const all = groups.flatMap(group => group.rows);
@@ -215,7 +215,7 @@ function buildAtlasCard(key, date, data) {
     ];
     const africain = [['Main-d’œuvre', countPeople(full.a_mo)], ['Encadrement', countPeople(full.a_enc)]];
     const people = atlasRoster(raw);
-    const split = withTotals => `<div class="summary-columns">${[[maroc, 'Équipes marocaines'], [africain, 'Équipes africaines']]
+    const split = withTotals => `<div class="summary-columns">${[[maroc, stats.hasDomainTeams ? 'Équipes du domaine' : 'Équipes marocaines'], [africain, 'Équipes africaines']]
         .map(([rows, label]) => `<section><h3>${label}</h3>${atlasPairs(withTotals ? [...rows, ['Total', atlasTotal(rows), 'subtotal']] : rows)}</section>`).join('')}</div>`;
     const reportSection = (label, body) => `<section><h3>${label}</h3>${body}</section>`;
     const bodies = {
