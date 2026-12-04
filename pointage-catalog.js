@@ -344,7 +344,7 @@ function readDomainSnapshot(html, layout) {
         }
         const ops = [...rows.values()].map(({ people: assigned, ...op }) => {
             const members = [...assigned.values()];
-            const guardCount = members.filter(person => person.isGuard).length;
+            const guardCount = isGuardDuty(op.name) ? members.length : members.filter(person => person.isGuard).length;
             const guardMode = !guardCount ? 'none' : guardCount === members.length ? 'all' : 'mixed';
             return { ...op, names: members.map(person => person.name), count: members.length, guardCount, guardMode };
         });

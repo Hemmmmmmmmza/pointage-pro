@@ -95,7 +95,7 @@ function refreshDraftView() {
     renderExtraInfoInputs();
     refreshCatalog();
     const needsFunctions = appData.teams.some(team => team.ops.some(op =>
-        op.importedNames?.length && !op.guardMode && /gardien/i.test(op.name)));
+        op.importedNames?.length && !op.guardMode && /gardien/i.test(op.name) && !isGuardDuty(op.name)));
     document.getElementById('catalog-refresh-note').hidden = !needsFunctions;
     renderTeams('full');
     renderTeams('half');
@@ -484,7 +484,7 @@ function openCountEditor(mode, teamIndex, groupIndex, opIndex, trigger) {
         const origin = allocationLabel(resolveAllocation(appData, team, op.source));
         const category = op.customCat && op.customCat !== 'MO' ? operationCategories[op.customCat] : '';
         const label = [origin, category].filter(Boolean).join(' · ');
-        const mixed = op.guardMode === 'mixed' && !['FF', 'PF'].includes(op.customCat);
+        const mixed = op.guardMode === 'mixed' && !isGuardDuty(op.name) && !['FF', 'PF'].includes(op.customCat);
         return `<div class="count-field" data-index="${index}">
             <button type="button" class="count-detail" onclick="editCountAllocation(${index})">${escapeHTML(label)} <span aria-hidden="true">›</span></button>
             <label class="count-number"><span>Effectif</span><input aria-label="Effectif · ${escapeHTML(label)}" type="number" class="count-value" min="0" step="1" inputmode="numeric" placeholder="0" value="${countPeople(op.count)}"></label>

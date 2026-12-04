@@ -53,12 +53,18 @@ function allocationLabel(allocation, detailed = false) {
     return [...new Set(parts.filter(Boolean))].join(' • ') || vehicle.vehicleType || 'Véhicule';
 }
 
+function isGuardDuty(name) {
+    return nameKey(name) === 'gardiennage';
+}
+
 function tallyOperation(result, team, operation, label) {
     const stats = result.full;
     const count = operation.count;
     if (operation.customCat === 'pending') { stats.pending = (stats.pending || 0) + count; return; }
     if (operation.customCat === 'FF') { stats.m_ff += count; return; }
     if (operation.customCat === 'PF') { stats.m_pf += count; return; }
+    // Gardiennage records the duty performed that day, including assigned workers.
+    if (isGuardDuty(operation.name)) { stats.m_gard += count; return; }
 
     if (count && ((!operation.guardMode && operation.importedNames?.length && /gardien/i.test(label))
         || (operation.guardMode === 'mixed' && operation.guardCount === null))) result.guardsPending = true;
