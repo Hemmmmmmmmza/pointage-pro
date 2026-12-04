@@ -130,7 +130,6 @@ function collectTransports(draft, teams) {
     const vehicles = new Map();
     const residences = new Map();
     const teamCounts = Object.create(null);
-    const byId = new Map(draft.transports.map(vehicle => [vehicle.id, vehicle]));
     function addVehicle(vehicle, count, key) {
         const mat = formatTransportMatricule(vehicle.matricule);
         const groupKey = mat || key;
@@ -147,6 +146,8 @@ function collectTransports(draft, teams) {
         residences.set(key, row);
     }
 
+    const knownTeams = draft.teams ? [...draft.teams, ...draft.halfTeams] : teams;
+
     // Catalogue entries supply the vehicle metadata when an older team also specifies its plate.
     for (const vehicle of draft.transports) addVehicle(vehicle, 0, vehicle.id);
 
@@ -155,30 +156,15 @@ function collectTransports(draft, teams) {
             const count = countPeople(op.count);
             if (!count) continue;
             const source = op.source || '';
-            if (source === 'unknown') continue;
-            if (source.startsWith('residence:')) {
-                const mode = source.slice(10);
-                if (Object.hasOwn(residenceLabels, mode)) addResidence(team, mode, count);
-                continue;
+            const allocation = resolveAllocation(draft, team, source, knownTeams);
+            const owner = allocation.owner;
+            const explicit = source.startsWith('residence:') || source.startsWith('vehicle:');
+            if (!explicit && owner?.showInTransport === false) continue;
+            if (owner && !source.startsWith('residence:')) {
+                teamCounts[owner.name] = (teamCounts[owner.name] || 0) + count;
             }
-            if (source.startsWith('vehicle:')) {
-                const vehicle = byId.get(source.slice(8));
-                if (vehicle) addVehicle(vehicle, count, vehicle.id);
-                continue;
-            }
-            const owner = source.startsWith('team:') ? teams.find(entry => entry.id === source.slice(5))
-                : source ? teams.find(entry => entry.name === source) : team;
-            if (!owner || owner.showInTransport === false) continue;
-            teamCounts[owner.name] = (teamCounts[owner.name] || 0) + count;
-            if (Object.hasOwn(residenceLabels, owner.transportMode)) {
-                addResidence(owner, owner.transportMode, count);
-                continue;
-            }
-            const linked = byId.get(owner.transportId);
-            if (linked) addVehicle(linked, count, linked.id);
-            else if (!owner.nameKind || owner.nameKind === 'driver' || owner.matricule || owner.depart || owner.vehicleType) {
-                addVehicle(owner, count, owner.id || owner.name);
-            }
+            if (allocation.kind === 'residence') addResidence(owner, allocation.mode, count);
+            else if (allocation.kind === 'vehicle') addVehicle(allocation.vehicle, count, allocation.id);
         }
     }
     for (const vehicle of draft.transports) {

@@ -2,39 +2,22 @@
 
 [![Android field app checks](https://github.com/Hemmmmmmmmza/pointage-pro/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/Hemmmmmmmmza/pointage-pro/actions/workflows/checks.yml)
 
-An offline Android application for agricultural team attendance, production and daily reports. It is maintained from real field use, with a French interface, a dark and lime color scheme, and all interface assets and report libraries bundled in the app. Records stay on the phone; there is no account, backend or automatic synchronization.
+An offline Android application for agricultural team attendance, production and daily reports. It is maintained from real field use, with separate screens for the day, data entry, daily cards and archives. Interface assets and report libraries are bundled in the app. Records stay on the phone; there is no account, backend or automatic synchronization.
 
-**Android source version 1.2.3.** The application uses the same package and signing certificate as the original Android release.
+**Android source version 2.0.0.** The application uses the same package and signing certificate as the original Android release.
 
 [User guide · Français / الدارجة](docs/user-guide.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Source repository](https://github.com/Hemmmmmmmmza/pointage-pro)
 
 ## Field workflow
 
-1. **Prepare teams:** add teams, operations, headcounts, work locations and transport in **Pointage**. Record half-day teams separately in **Demi-journée**.
-2. **Record the day:** enter production totals and greenhouse quantities in **Rendement**, then check the dashboard's attendance and production figures.
-3. **Close and review:** **Clôturer la journée** archives the report before clearing daily values. Teams and configuration remain available. **Archives** provides report history, retained versions and PNG/PDF exports.
-4. **Keep a backup:** **Exporter en JSON** saves archives, report versions, the current draft, dates and settings. **Restaurer un JSON** validates and merges a backup while preserving local work.
+1. **Aujourd’hui** shows the current effectif, the day’s transport and production totals, and any people whose origin still needs to be recorded.
+2. **Saisie** provides separate workspaces for teams, transport, personnel and movements. Each operation shows a total and a directly editable number per origin. Add an origin to split one operation between vehicles, a douar, the farm’s residents, or people who came on their own.
+3. **Fiches** contains the daily PNG exports. **Archives** provides the closed reports, retained versions, and PNG/PDF exports.
+4. **Clôturer la journée** archives the draft before clearing daily values. **Exporter en JSON** saves archives, the current draft, dates and settings.
 
-Counts represent the values entered for each operation; people entered in several operations are not deduplicated. Including half-day teams adds their headcount to totals, without calculating half-day pay.
+From **Saisie → Équipes → Importer les équipes**, choose the saved HTML or ZIP. Group by the report’s team leaders or by vehicles. The operation rows retain the original category and origin. Counts can be imported as shown on the dated report or left blank for a new day. The report model derives totals from allocations; entering the same manual headcount in different operations still counts each entry.
 
-**Sur téléphone :** le [guide utilisateur](docs/user-guide.md) explique le pointage, la clôture et les sauvegardes. **بالدارجة:** دليل الاستعمال فيه كيفاش تخدم فالميدان وتحافظ على نسخة من البيانات قبل التحديث أو تبديل الهاتف.
-
-From **Pointage → Équipes et opérations → Importer les équipes**, choose the saved HTML or ZIP. The import adds editable teams and operations, either grouped by vehicle or by the report’s team leader. **Reprendre les effectifs du relevé** fills counts from the dated report. Clear the option to prepare the same teams with blank counts for a new day. FF and PF annotations are carried into the operation’s category. Existing entries and archives are retained when importing. Guard duties and guard roles are counted separately. The source’s aggregate Fixe status is shown separately when the source does not assign PF to individuals.
-
-Android saves PNG cards directly in **Downloads**. Other exports use the system document picker.
-
-## Interface
-
-These screenshots contain **synthetic demonstration data**.
-
-<img src="docs/images/archives.png" width="280" alt="Archives on a mobile screen, with synthetic demonstration data">
-
-<details>
-<summary>View the full dashboard screenshot — synthetic demonstration data</summary>
-
-![Full mobile dashboard with synthetic demonstration data](docs/images/dashboard.png)
-
-</details>
+The workflow draws on [ODK Collect’s offline field collection](https://github.com/getodk/collect) and the [GOV.UK task-list pattern](https://github.com/alphagov/govuk-design-system/blob/main/src/patterns/complete-multiple-tasks/index.md) for visible outstanding work. [Lucide](https://github.com/lucide-icons/lucide) icons and [Fuse.js](https://github.com/krisk/Fuse) operation search are bundled locally. Android saves PNG cards directly in Downloads.
 
 ## Protecting field records
 

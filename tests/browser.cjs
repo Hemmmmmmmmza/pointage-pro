@@ -188,11 +188,17 @@ async function storageSnapshot(page) {
 }
 
 async function view(page, name) {
-  await page.locator(`.mobile-nav [data-view="${name}"]`).click();
+  if (name === 'half') {
+    await page.locator('.mobile-nav [data-view="main"]').click();
+    await page.locator("#view-main [onclick=\"switchView('half')\"]").click();
+  } else await page.locator(`.mobile-nav [data-view="${name}"]`).click();
   assert.ok(await page.locator(`#view-${name}`).isVisible());
 }
 
 async function editCount(page, selector, value) {
+  if (selector === '#input-pf' && !await page.locator(selector).isVisible()) {
+    await page.locator('[data-work-panel="people"]').click();
+  }
   await page.locator(selector).fill(String(value));
   await page.locator(selector).press('Tab');
 }
@@ -244,14 +250,14 @@ async function run() {
   browser = await chromium.launch({ headless: true,
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 
-  await scenario('original dark/lime mobile UI loads bundled assets without a network', async () => {
+  await scenario('field workspace loads bundled fonts and icons without a network', async () => {
     const s = await session(seed(draft(), { [YESTERDAY_KEY]: report() }));
     try {
       await s.assertNetworkOffline();
-      assert.equal(await s.page.locator('#overview-title').textContent(), 'Tableau de bord');
+      assert.equal(await s.page.locator('#overview-title').textContent(), 'Aujourd’hui');
       assert.equal(await s.page.locator('#s-grand-total').textContent(), '29');
-      assert.equal(await s.page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(16, 19, 23)');
-      assert.equal(await s.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()), '#c8f582');
+      assert.equal(await s.page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(19, 38, 32)');
+      assert.equal(await s.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()), '#a0d5b4');
       assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Mobile dashboard has no horizontal overflow');
       assert.ok(s.requests.some(url => url.endsWith('/vendor/manrope.woff2')), 'Bundled font requested');
       if (process.env.SCREENSHOTS === '1') {
@@ -282,6 +288,63 @@ async function run() {
       await view(s.page, 'half');
       await s.page.locator('#view-half .hd-recap-toggle').check();
       assert.equal(await s.page.locator('#s-grand-total').textContent(), '36');
+    } finally { await s.close(); }
+  });
+
+  await scenario('one operation keeps each vehicle, Douar and unassigned counts distinct', async () => {
+    const sample = draft(0);
+    sample.inputs = {};
+    sample.halfTeams = [];
+    sample.teams[0].ops = [];
+    sample.transports = [
+      { id: 'a', name: 'Ali', depart: 'Aït Amira', matricule: '22953 | A | 13', vehicleType: 'Minibus' },
+      { id: 'b', name: 'Saïd', depart: 'Belfaa', matricule: '235 | B | 26', vehicleType: 'Pick-up' }
+    ];
+    const s = await session(seed(sample));
+    try {
+      await view(s.page, 'main');
+      await s.page.locator('#teams-container .btn-add').first().click();
+      // Typo in the operation name tests the bundled fuzzy search offline.
+      await s.page.locator('#search-box').fill('Nettoayge');
+      await s.page.getByRole('button', { name: 'Nettoyage + Evacuation', exact: true }).click();
+      const amount = s.page.locator('#input-op-qty');
+      const origin = s.page.locator('#op-source-select');
+      const confirm = s.page.locator('#op-qty-container [type="submit"]');
+      await origin.selectOption('vehicle:a');
+      await amount.fill('5');
+      await confirm.click();
+
+      const group = s.page.locator('#teams-container .operation-group');
+      for (const [source, count] of [['vehicle:b', '5'], ['residence:douar', '1'], ['unknown', '1']]) {
+        await group.locator('.add-allocation').click();
+        await origin.selectOption(source);
+        await amount.fill(count);
+        await confirm.click();
+      }
+      assert.equal(await group.count(), 1);
+      assert.equal(await group.locator('.operation-count').textContent(), '12');
+      assert.deepEqual(await group.locator('.op-input').evaluateAll(fields => fields.map(field => Number(field.value))), [5, 5, 1, 1]);
+      assert.match(await group.innerText(), /Ali • Aït Amira/);
+      assert.match(await group.innerText(), /Saïd • Belfaa/);
+      assert.match(await group.innerText(), /Douar/);
+      assert.match(await group.innerText(), /À préciser/);
+      let stats = await s.page.evaluate(() => calculateStats(false));
+      assert.deepEqual(stats.transportList.map(row => row.count), [5, 5]);
+      assert.ok(stats.sansTransList.some(row => row.mode === 'douar' && row.count === 1));
+
+      await view(s.page, 'overview');
+      assert.equal(await s.page.locator('#origin-review-count').textContent(), '1');
+      await s.page.locator('#origin-review').click();
+      await group.locator('.source-edit').last().click();
+      await origin.selectOption('residence:autonome');
+      await confirm.click();
+      await s.page.getByRole('button', { name: 'Voir toutes les équipes' }).click();
+      assert.match(await group.innerText(), /Sans transport/);
+      assert.equal(await group.locator('.operation-count').textContent(), '12');
+      stats = await s.page.evaluate(() => calculateStats(false));
+      assert.deepEqual(stats.transportList.map(row => row.count), [5, 5]);
+      assert.ok(stats.sansTransList.some(row => row.mode === 'autonome' && row.count === 1));
+      assert.equal(await s.page.locator('#origin-review-count').textContent(), '0');
     } finally { await s.close(); }
   });
 

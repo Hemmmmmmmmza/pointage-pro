@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 
-const sources = ['pointage-catalog.js', 'atlas-cards.js', 'pointage.js'].map(file =>
+const sources = ['pointage-catalog.js', 'atlas-cards.js', 'pointage-model.js', 'pointage-storage.js', 'pointage-reports.js', 'pointage.js'].map(file =>
     fs.readFileSync(path.join(__dirname, '..', file), 'utf8'));
 
 function harness(initial = {}, time = '2026-12-01T12:00:00Z') {

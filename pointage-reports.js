@@ -1,0 +1,146 @@
+let archivedView = null;
+
+function generateReportHTML(date, data) {
+    const raw = data.raw || {};
+    const s = (data.stats && data.stats.full) ? data.stats.full : { m_mo:0, m_ff:0, m_pf:0, m_gard:0, a_mo:0, a_enc:0 };
+    const h = (data.stats && data.stats.half) ? data.stats.half : { count:0, mo:0, enc:0 };
+    const hi = raw.headerInfo || {};
+    const mainGroup = data.stats?.hasDomainTeams ? 'DOMAINE' : 'MAROC';
+    const ex = raw.extraInfo || { transfers:[], strangers:[], hires:{ancien:0,nouveau:0,af:0} };
+    const gOps = (data.stats && data.stats.globalOps) ? data.stats.globalOps : {};
+    const total = (s.m_mo||0)+(s.m_ff||0)+(s.m_pf||0)+(s.m_gard||0)+(s.a_mo||0)+(s.a_enc||0);
+
+    let transList = ex.transfers && ex.transfers.length ? ex.transfers.map(t=>`<li>${escapeHTML(t)}</li>`).join('') : '<li>-</li>';
+    let stranList = ex.strangers && ex.strangers.length ? ex.strangers.map(t=>`<li>${escapeHTML(t)}</li>`).join('') : '<li>-</li>';
+
+    let opsGrid = ""; let opsTotal = 0; for (const [key, val] of Object.entries(gOps)) { opsTotal += val; opsGrid += `<div class="rep-ops-item"><span>${escapeHTML(key)}</span><span>${val}</span></div>`; }
+
+    let transportGrid = atlasTransportRows(raw, data.stats || {}).map(row =>
+        `<div class="rep-team-card"><div class="rep-team-name"><span>${escapeHTML(row.name || row.type)}</span><span>${countPeople(row.count)}</span></div>
+        <div class="rep-team-detail">${escapeHTML(row.type)} · <bdi dir="ltr">${escapeHTML(formatTransportMatricule(row.mat))}</bdi> · ${escapeHTML(row.dep)}</div></div>`
+    ).join('');
+    if (transportGrid === "") transportGrid = '<div style="grid-column:1/-1;text-align:center;color:#ccc;">Aucune équipe</div>';
+
+    const copyText = raw.copyrightText || "";
+
+    return `<div class="report-wrapper"><div class="rep-header"><h2>${escapeHTML(hi.societe || 'SOCIÉTÉ')}</h2><p>${escapeHTML(hi.company)} - ${escapeHTML(hi.domaine)}</p><div class="rep-date">RAPPORT DU : ${escapeHTML(date)}</div></div><div class="rep-total-box">EFFECTIF TOTAL : ${total}</div><div class="rep-top-grid"><div class="rep-box"><div class="rep-box-title">RÉCAPITULATIF</div><div class="rep-box-content"><table class="rep-table"><tr><td>${mainGroup} (MO)</td><td class="rep-val">${s.m_mo||0}</td></tr><tr><td>${mainGroup} (FF)</td><td class="rep-val">${s.m_ff||0}</td></tr><tr><td>${mainGroup} (PF)</td><td class="rep-val">${s.m_pf||0}</td></tr><tr><td>${mainGroup} (Gardiens)</td><td class="rep-val">${s.m_gard||0}</td></tr><tr><td>AFRIQUE (MO)</td><td class="rep-val">${s.a_mo||0}</td></tr><tr><td>AFRIQUE (ENC)</td><td class="rep-val">${s.a_enc||0}</td></tr></table></div></div><div class="rep-box"><div class="rep-box-title">RH & MOUVEMENTS</div><div class="rep-box-content"><div class="rep-hr-group"><div class="rep-hr-label">EMBAUCHE</div><ul class="rep-hr-list"><li>Anc: ${ex.hires?.ancien||0}, Nouv: ${ex.hires?.nouveau||0}, AF: ${ex.hires?.af||0}</li></ul></div><div class="rep-hr-group"><div class="rep-hr-label">TRANSFERTS</div><ul class="rep-hr-list">${transList}</ul></div><div class="rep-hr-group"><div class="rep-hr-label">ETRANGERS</div><ul class="rep-hr-list">${stranList}</ul></div></div></div><div class="rep-box"><div class="rep-box-title">DEMI-JOURNÉE</div><div class="rep-box-content"><table class="rep-table"><tr><td>Nbr Équipes</td><td class="rep-val">${h.count||0}</td></tr><tr><td>Main d'Oeuvre</td><td class="rep-val">${h.mo||0}</td></tr><tr><td>Encadrement</td><td class="rep-val">${h.enc||0}</td></tr><tr><td>Total Pers.</td><td class="rep-val">${(h.enc||0)+(h.mo||0)}</td></tr></table></div></div></div><div class="rep-trans-title">DÉTAILS DES OPÉRATIONS (GLOBAL)</div><div class="rep-ops-grid">${opsGrid || '<div style="grid-column:1/-1;text-align:center;">Aucune opération</div>'}</div><div style="text-align:right; font-weight:bold; font-size:12px; margin-bottom:15px; padding-right:10px;">TOTAL OPÉRATIONS : ${opsTotal}</div><div class="rep-trans-title">DÉTAILS TRANSPORT & ÉQUIPES</div><div class="rep-trans-grid">${transportGrid}</div><div class="rep-footer">${copyText ? `Établi par ${escapeHTML(copyText)}` : ""}</div></div>`;
+}
+
+function showReport(date, data) {
+    try {
+        if (!validDate(date)) throw new Error('Date de rapport invalide.');
+        const report = normaliseReport(data);
+        archivedView = { date, versions: [reportWithoutVersions(report), ...(report.revisions || [])] };
+        const select = document.getElementById('archive-version');
+        const label = document.getElementById('archive-version-label');
+        if (select) {
+            select.replaceChildren();
+            archivedView.versions.forEach((version, index) => {
+                const title = (index === 0 ? 'Version actuelle' : 'Version conservée ' + index)
+                    + (version.savedAt ? ' · ' + new Date(version.savedAt).toLocaleString('fr-FR') : '');
+                select.append(new Option(title, String(index)));
+            });
+            select.hidden = archivedView.versions.length < 2;
+            if (label) label.hidden = select.hidden;
+        }
+        const html = generateReportHTML(date, report);
+        document.getElementById('modal-title').innerText = "Rapport : " + date;
+        document.getElementById('modal-body-container').innerHTML = html;
+        document.getElementById('archiveModal').showModal();
+        closeNav();
+    } catch(e) {
+        alert("Erreur critique lors de l'affichage du rapport : " + e.message);
+    }
+}
+
+function selectArchiveVersion(index) {
+    const number = Number(index);
+    if (!Number.isInteger(number) || !archivedView?.versions[number]) return;
+    document.getElementById('modal-body-container').innerHTML = generateReportHTML(archivedView.date, archivedView.versions[number]);
+}
+
+async function downloadFile(blob, filename) {
+    if (window.PointageAndroid) {
+        const encoded = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result.split(',')[1]);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
+        });
+        window.PointageAndroid.saveFile(filename, blob.type, encoded);
+        return;
+    }
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = filename;
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function saveCanvas(canvas, filename) {
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('La conversion PNG a échoué.');
+    await downloadFile(blob, filename);
+}
+
+async function downloadReport(format) {
+    if (!archivedView) return;
+    const index = Number(document.getElementById('archive-version')?.value || 0);
+    const template = document.createElement('template');
+    template.innerHTML = buildAtlasCard('rapport-journalier', archivedView.date, archivedView.versions[index]);
+    const report = template.content.firstElementChild;
+    const host = document.getElementById('export-container');
+    const buttons = document.querySelectorAll('#archiveModal .modal-actions button');
+    buttons.forEach(button => button.disabled = true);
+    host.append(report);
+
+    try {
+        await document.fonts.ready;
+        if (format === 'pdf') {
+            const pdf = await html2pdf().set({
+                margin: 0.2,
+                filename: 'Rapport.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, backgroundColor: null, windowWidth: 500 },
+                jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
+            }).from(report).outputPdf('blob');
+            await downloadFile(pdf, 'Rapport.pdf');
+        } else {
+            await saveCanvas(await html2canvas(report, { scale: 2, backgroundColor: null, windowWidth: 500 }), 'Rapport.png');
+        }
+    } catch (error) {
+        console.error('Export du rapport impossible.', error);
+        alert('Impossible de télécharger le rapport. Réessayez dans un instant.');
+    } finally {
+        report.remove();
+        buttons.forEach(button => button.disabled = false);
+    }
+}
+
+function downloadArchiveImage() { return downloadReport('png'); }
+function downloadArchivePDF() { return downloadReport('pdf'); }
+
+async function downloadCard(key, button) {
+    const date = workingDate || localDate();
+    const card = document.createElement('div');
+    card.innerHTML = buildAtlasCard(key, date, { raw: appData, stats: calculateStats(false) });
+    const report = card.firstElementChild;
+    document.getElementById('temp-download-container').append(report);
+    button.disabled = true;
+    try {
+        await document.fonts.ready;
+        await saveCanvas(await html2canvas(report, { scale: 2, backgroundColor: null, windowWidth: 500 }),
+            `${key}-${date.replaceAll('/', '-')}.png`);
+    } catch (error) {
+        console.error('Export de la carte impossible.', error);
+        alert('Impossible de télécharger cette carte.');
+    } finally {
+        report.remove();
+        button.disabled = false;
+    }
+}
+
+// Keep the previous day's draft intact until rollover is durable. Do not rerender a form
+// before its handler has read the pending input; refresh the new day's values afterwards.

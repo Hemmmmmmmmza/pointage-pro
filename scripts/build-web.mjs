@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 
 const root = new URL('../', import.meta.url);
 const dist = new URL('dist/web/', root);
-const files = ['index.html', 'pointage.js', 'dashboard.js', 'styles.css', 'pointage-catalog.js', 'atlas-cards.js', 'atlas-cards.css'];
+const files = ['index.html', 'pointage.js', 'pointage-model.js', 'pointage-storage.js', 'pointage-reports.js', 'dashboard.js', 'styles.css', 'pointage-catalog.js', 'atlas-cards.js', 'atlas-cards.css'];
 
 await rm(dist, { recursive: true, force: true });
 await mkdir(new URL('vendor/', dist), { recursive: true });
@@ -20,6 +20,25 @@ await Promise.all([
     copyFile(new URL('node_modules/@fontsource-variable/manrope/LICENSE', root), new URL('vendor/manrope-LICENSE.txt', dist)),
     copyFile(new URL('node_modules/@fontsource-variable/space-grotesk/LICENSE', root), new URL('vendor/space-grotesk-LICENSE.txt', dist)),
     copyFile(new URL('node_modules/html2canvas/LICENSE', root), new URL('vendor/html2canvas-LICENSE.txt', dist))
+]);
+
+const iconNames = ['archive', 'arrow-down-to-line', 'chevron-right', 'clipboard-list', 'files',
+    'layout-dashboard', 'leaf', 'list-checks', 'menu', 'plus', 'search', 'settings',
+    'timer', 'tractor', 'truck', 'users', 'x'];
+const icons = await Promise.all(iconNames.map(async name => {
+    const source = await readFile(new URL('node_modules/lucide-static/icons/' + name + '.svg', root), 'utf8');
+    return '.icon-' + name + '{--icon:url("data:image/svg+xml;base64,' + Buffer.from(source).toString('base64') + '")}';
+}));
+await Promise.all([
+    writeFile(new URL('vendor/icons.css', dist), icons.join('\n')),
+    copyFile(new URL('node_modules/lucide-static/LICENSE', root), new URL('vendor/lucide-LICENSE.txt', dist)),
+    copyFile(new URL('node_modules/fuse.js/LICENSE', root), new URL('vendor/fuse-LICENSE.txt', dist)),
+    build({
+        absWorkingDir: fileURLToPath(root),
+        stdin: { contents: "import Fuse from 'fuse.js/basic'; window.Fuse = Fuse;", resolveDir: fileURLToPath(root) },
+        outfile: fileURLToPath(new URL('vendor/fuse.js', dist)),
+        bundle: true, platform: 'browser', format: 'iife', target: ['es2018'], minify: true
+    })
 ]);
 
 // Upstream prebuilt bundles embed older jsPDF/DOMPurify copies even when npm resolves

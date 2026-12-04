@@ -4,14 +4,19 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; frame-src 'self' about: blob:; object-src 'none'; base-uri 'none'">
-    <meta name="theme-color" content="#101317">
+    <meta name="theme-color" content="#f4f2eb">
     <title>Pointage Pro</title>
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="vendor/icons.css">
     <link rel="stylesheet" href="atlas-cards.css">
     <script defer src="vendor/html2pdf.bundle.min.js"></script>
     <script defer src="vendor/html2canvas.min.js"></script>
     <script defer src="vendor/fflate.js"></script>
+    <script defer src="vendor/fuse.js"></script>
     <script defer src="pointage-catalog.js"></script>
+    <script defer src="pointage-model.js"></script>
+    <script defer src="pointage-storage.js"></script>
+    <script defer src="pointage-reports.js"></script>
     <script defer src="atlas-cards.js"></script>
     <script defer src="pointage.js"></script>
     <script defer src="dashboard.js"></script>
@@ -21,19 +26,20 @@
     <button type="button" class="nav-backdrop" onclick="closeNav()" aria-label="Fermer le menu" tabindex="-1"></button>
     <aside id="side-menu" class="sidebar" aria-label="Menu">
         <div class="sidebar-brand">
-            <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-            <div><strong>Pointage<span> Pro</span></strong><small>Suivi agricole</small></div>
-            <button type="button" class="icon-button sidebar-close" onclick="closeNav(true)" aria-label="Fermer le menu">×</button>
+            <span class="brand-mark" aria-hidden="true"><i class="ui-icon icon-list-checks" aria-hidden="true"></i></span>
+            <div><strong>Pointage<span> Pro</span></strong></div>
+            <button type="button" class="icon-button sidebar-close" onclick="closeNav(true)" aria-label="Fermer le menu"><i class="ui-icon icon-x" aria-hidden="true"></i></button>
         </div>
         <nav aria-label="Navigation principale" class="sidebar-nav">
-            <button type="button" class="menu-btn" data-view="overview" onclick="switchView('overview')" aria-current="page"><span aria-hidden="true">◫</span>Vue d’ensemble</button>
-            <button type="button" class="menu-btn" data-view="main" onclick="switchView('main')"><span aria-hidden="true">▤</span>Pointage</button>
-            <button type="button" class="menu-btn" data-view="half" onclick="switchView('half')"><span aria-hidden="true">◷</span>Demi-journée</button>
-            <button type="button" class="menu-btn" data-view="rendement" onclick="switchView('rendement')"><span aria-hidden="true">↑</span>Rendement</button>
-            <button type="button" class="menu-btn" data-view="archives" onclick="switchView('archives')"><span aria-hidden="true">▱</span>Archives</button>
+            <button type="button" class="menu-btn" data-view="overview" onclick="switchView('overview')" aria-current="page"><i class="ui-icon icon-layout-dashboard" aria-hidden="true"></i>Aujourd’hui</button>
+            <button type="button" class="menu-btn" data-view="main" onclick="switchView('main')"><i class="ui-icon icon-clipboard-list" aria-hidden="true"></i>Saisie</button>
+            <button type="button" class="menu-btn" data-view="half" onclick="switchView('half')"><i class="ui-icon icon-timer" aria-hidden="true"></i>Demi-journée</button>
+            <button type="button" class="menu-btn" data-view="fiches" onclick="switchView('fiches')"><i class="ui-icon icon-files" aria-hidden="true"></i>Fiches</button>
+            <button type="button" class="menu-btn" data-view="rendement" onclick="switchView('rendement')"><i class="ui-icon icon-leaf" aria-hidden="true"></i>Rendement</button>
+            <button type="button" class="menu-btn" data-view="archives" onclick="switchView('archives')"><i class="ui-icon icon-archive" aria-hidden="true"></i>Archives</button>
         </nav>
         <div class="sidebar-bottom">
-            <button type="button" class="menu-btn" data-view="settings" onclick="switchView('settings')"><span aria-hidden="true">⚙︎</span>Paramètres</button>
+            <button type="button" class="menu-btn" data-view="settings" onclick="switchView('settings')"><i class="ui-icon icon-settings" aria-hidden="true"></i>Réglages</button>
             <button type="button" class="menu-btn" id="theme-toggle" onclick="toggleTheme()"><span aria-hidden="true">☼</span><span id="theme-label">Mode clair</span></button>
             <div id="copyright-footer"></div>
         </div>
@@ -42,12 +48,12 @@
     <main id="workspace">
         <header class="topbar">
             <div class="topbar-context">
-                <button type="button" class="icon-button hamburger" onclick="openNav()" aria-label="Ouvrir le menu" aria-controls="side-menu" aria-expanded="false">☰</button>
-                <span id="topbar-label">Vue d’ensemble</span>
+                <button type="button" class="icon-button hamburger" onclick="openNav()" aria-label="Ouvrir le menu" aria-controls="side-menu" aria-expanded="false"><i class="ui-icon icon-menu" aria-hidden="true"></i></button>
+                <span id="topbar-label">Aujourd’hui</span>
             </div>
             <div class="topbar-actions">
                 <span id="local-save-status" class="local-save-status" role="status"></span>
-                <time id="today-date"></time>
+                <span id="topbar-farm" class="topbar-farm" hidden></span><time id="today-date"></time>
                 <button type="button" class="btn btn-secondary" onclick="saveDay()">Clôturer la journée</button>
             </div>
         </header>
@@ -55,42 +61,20 @@
         <p id="storage-message" class="field-feedback" role="status" aria-live="polite" hidden></p>
 
         <section id="view-overview" class="view-container active" aria-labelledby="overview-title">
-            <div class="page-heading">
-                <div><h1 id="overview-title" tabindex="-1">Tableau de bord</h1><p>Effectifs, opérations et production de la journée.</p></div>
-                <button type="button" class="btn btn-primary" onclick="switchView('main')"><span aria-hidden="true">+</span> Saisir le pointage</button>
+            <header class="page-heading"><div><h1 id="overview-title" tabindex="-1">Aujourd’hui</h1><p><time id="field-date"></time></p></div></header>
+            <section class="day-board" aria-label="Effectif du jour">
+                <div><p class="day-label">Effectif du jour</p><strong id="s-grand-total" class="day-number">0</strong><p id="overview-half-status">Journée complète</p></div>
+                <button type="button" class="btn day-action" onclick="switchView('main')">Ouvrir la saisie</button>
+            </section>
+            <div class="day-links">
+                <button type="button" class="day-link" onclick="openDashboardDetail('transport-summary-card')"><i class="ui-icon icon-truck" aria-hidden="true"></i><span>Transport</span><strong id="trans-sum-count">0</strong><small><span id="trans-sum-people">0</span> personnes</small></button>
+                <button type="button" class="day-link" onclick="openDashboardDetail('recolte-summary-card')"><i class="ui-icon icon-leaf" aria-hidden="true"></i><span>Récolte</span><strong id="metric-harvest">0</strong><small>personnes</small></button>
+                <button type="button" class="day-link" onclick="switchView('rendement')"><i class="ui-icon icon-tractor" aria-hidden="true"></i><span>Production</span><strong><span id="metric-production">0</span> <small>kg</small></strong><small id="metric-yield">0 kg / personne</small></button>
             </div>
-            <div class="metric-grid">
-                <article class="metric-card metric-people">
-                    <span class="metric-icon" aria-hidden="true">▥</span>
-                    <button type="button" class="metric-open" aria-label="Ouvrir la saisie du pointage" onclick="switchView('main')">›</button>
-                    <h2>Effectif total</h2>
-                    <div class="metric-value" id="s-grand-total">0</div>
-                    <p id="overview-half-status">Journée complète</p>
-                </article>
-                <article class="metric-card metric-harvest">
-                    <span class="metric-icon" aria-hidden="true">✳</span>
-                    <button type="button" class="metric-open" aria-label="Ouvrir le détail de la récolte" onclick="openDashboardDetail('recolte-summary-card')">›</button>
-                    <h2>Récolte</h2>
-                    <div class="metric-value"><span id="metric-harvest">0</span></div>
-                    <p>Personnes affectées</p>
-                </article>
-                <article class="metric-card metric-production">
-                    <span class="metric-icon" aria-hidden="true">↑</span>
-                    <button type="button" class="metric-open" aria-label="Ouvrir la saisie du rendement" onclick="switchView('rendement')">›</button>
-                    <h2>Production totale</h2>
-                    <div class="metric-value"><span id="metric-production">0</span> <small>kg</small></div>
-                    <p id="metric-yield">0 kg / personne</p>
-                </article>
-                <article class="metric-card metric-transport">
-                    <span class="metric-icon" aria-hidden="true">⇄</span>
-                    <button type="button" class="metric-open" aria-label="Ouvrir le détail des transports" onclick="openDashboardDetail('transport-summary-card')">›</button>
-                    <h2>Équipes transportées</h2>
-                    <div class="metric-value" id="trans-sum-count">0</div>
-                    <p><span id="trans-sum-people">0</span> personnes transportées</p>
-                </article>
-            </div>
-
-            <div class="analytics-grid">
+            <button type="button" class="review-link" id="origin-review" onclick="openOriginReview()" hidden>
+                <span><b id="origin-review-count">0</b> <span id="origin-review-label">origines à préciser</span></span><i class="ui-icon icon-chevron-right" aria-hidden="true"></i>
+            </button>
+            <div class="trend-section">
                 <article class="panel trend-panel">
                     <header class="panel-heading">
                         <div><h2>Évolution des effectifs</h2><p>Journées archivées et saisie du jour</p></div>
@@ -114,10 +98,16 @@
                         <output id="chart-selection" aria-live="polite"></output>
                     </div>
                 </article>
+            </div>
+        </section>
+
+        <section id="view-fiches" class="view-container" aria-labelledby="fiches-title">
+            <header class="page-heading"><div><h1 id="fiches-title" tabindex="-1">Fiches du jour</h1></div><button type="button" class="btn btn-secondary" onclick="switchView('archives')">Rapports archivés</button></header>
+            <div class="summary-grid">
                 <article class="panel distribution-panel" id="staff-summary">
                     <header class="panel-heading">
                         <div><h2>Répartition des équipes</h2><p>Effectif de la journée</p></div>
-                        <button type="button" class="icon-button" aria-label="Exporter la répartition en PNG" title="Exporter en PNG" onclick="downloadCard('repartition', this)">↓</button>
+                        <button type="button" class="icon-button" aria-label="Exporter la répartition en PNG" title="Exporter en PNG" onclick="downloadCard('repartition', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button>
                     </header>
                     <div class="donut" id="staff-donut">
                         <div><strong id="donut-total">0</strong><small>personnes</small></div>
@@ -131,69 +121,91 @@
                         </details>
                     </div>
                 </article>
-            </div>
-
-            <div class="page-heading compact-heading"><h2>Détail de la journée</h2></div>
-            <div class="summary-grid">
                 <article class="panel">
-                    <header class="panel-heading"><h2>Effectif du jour</h2><button type="button" class="icon-button" aria-label="Exporter l’effectif du jour en PNG" onclick="downloadCard('effectif', this)">↓</button></header>
+                    <header class="panel-heading"><h2>Effectif du jour</h2><button type="button" class="icon-button" aria-label="Exporter l’effectif du jour en PNG" onclick="downloadCard('effectif', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
                     <dl id="day-workforce" class="stats-list"></dl>
                     <p id="day-source-fixes" class="field-feedback source-fixes"></p>
                 </article>
                 <article class="panel">
-                    <header class="panel-heading"><h2>Ouvriers des secteurs</h2><button type="button" class="icon-button" aria-label="Exporter les ouvriers des secteurs en PNG" onclick="downloadCard('ouvriers-secteurs', this)">↓</button></header>
+                    <header class="panel-heading"><h2>Ouvriers des secteurs</h2><button type="button" class="icon-button" aria-label="Exporter les ouvriers des secteurs en PNG" onclick="downloadCard('ouvriers-secteurs', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
                     <ul class="hd-sum-list" id="residents-summary-list"></ul>
                 </article>
                 <article class="panel">
-                    <header class="panel-heading"><h2>Sans transport</h2><button type="button" class="icon-button" aria-label="Exporter les personnes sans transport en PNG" onclick="downloadCard('sans-transport', this)">↓</button></header>
+                    <header class="panel-heading"><h2>Sans transport</h2><button type="button" class="icon-button" aria-label="Exporter les personnes sans transport en PNG" onclick="downloadCard('sans-transport', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
                     <div id="sans-transport-list"></div>
                 </article>
                 <article class="panel" id="recolte-summary-card" tabindex="-1">
-                    <header class="panel-heading"><h2>Récolte</h2><button type="button" class="icon-button" aria-label="Exporter la récolte en PNG" onclick="downloadCard('recolte', this)">↓</button></header>
+                    <header class="panel-heading"><h2>Récolte</h2><button type="button" class="icon-button" aria-label="Exporter la récolte en PNG" onclick="downloadCard('recolte', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
                     <ul class="hd-sum-list" id="rec-summary-list"></ul><div class="panel-summary" id="rec-card-footer"></div><div class="panel-total" id="rec-total-bar"></div>
                 </article>
                 <article class="panel" id="transport-summary-card" tabindex="-1">
-                    <header class="panel-heading"><h2>Transport</h2><button type="button" class="icon-button" aria-label="Exporter les transports en PNG" onclick="downloadCard('transport', this)">↓</button></header>
+                    <header class="panel-heading"><h2>Transport</h2><button type="button" class="icon-button" aria-label="Exporter les transports en PNG" onclick="downloadCard('transport', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
                     <ul class="hd-sum-list" id="transport-summary-list"></ul>
                     <div class="panel-total" id="transport-card-total"></div>
                 </article>
                 <article class="panel" id="extra-info-summary">
-                    <header class="panel-heading"><h2>Embauche et transfert</h2><button type="button" class="icon-button" aria-label="Exporter les mouvements en PNG" onclick="downloadCard('embauche-transfert', this)">↓</button></header>
+                    <header class="panel-heading"><h2>Embauche et transfert</h2><button type="button" class="icon-button" aria-label="Exporter les mouvements en PNG" onclick="downloadCard('embauche-transfert', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
                     <div id="summary-hires" class="movement-summary"></div><div id="summary-transfers" class="movement-summary"></div><div id="summary-strangers" class="movement-summary"></div>
                     <dl class="stats-list"><dt>Embauches · anciennes équipes</dt><dd id="sum-emb-ancien">0</dd><dt>Embauches · nouvelles équipes</dt><dd id="sum-emb-nouveau">0</dd><dt>Embauches · équipes africaines</dt><dd id="sum-emb-af">0</dd></dl>
                 </article>
                 <article class="panel">
-                    <header class="panel-heading"><h2>Détail par opération</h2><button type="button" class="icon-button" aria-label="Exporter les opérations en PNG" onclick="downloadCard('operations', this)">↓</button></header>
+                    <header class="panel-heading"><h2>Détail par opération</h2><button type="button" class="icon-button" aria-label="Exporter les opérations en PNG" onclick="downloadCard('operations', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
                     <div id="main-ops-list" class="main-ops-list"></div>
                 </article>
                 <article class="panel" id="africain-summary-card">
-                    <header class="panel-heading"><h2>Équipes africaines</h2><button type="button" class="icon-button" aria-label="Exporter les équipes africaines en PNG" onclick="downloadCard('equipes-africaines', this)">↓</button></header>
+                    <header class="panel-heading"><h2>Équipes africaines</h2><button type="button" class="icon-button" aria-label="Exporter les équipes africaines en PNG" onclick="downloadCard('equipes-africaines', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
                     <ul class="hd-sum-list" id="africain-summary-list"></ul><div class="panel-total">Total <b id="africain-sum-total">0</b></div>
                 </article>
                 <article class="panel" id="half-day-summary-card-main">
-                    <header class="panel-heading"><h2>Demi-journée</h2><button type="button" class="icon-button" aria-label="Exporter la demi-journée en PNG" onclick="downloadCard('demi-journee', this)">↓</button></header>
+                    <header class="panel-heading"><h2>Demi-journée</h2><button type="button" class="icon-button" aria-label="Exporter la demi-journée en PNG" onclick="downloadCard('demi-journee', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
                     <ul class="hd-sum-list" id="hd-summary-list-main"></ul>
                     <div class="hd-footer-stats"><span>Équipes <b id="hd-sum-count-main">0</b></span><span>Récolte <b id="hd-sum-rec-main">0</b></span><span>Dégagement <b id="hd-sum-deg-main">0</b></span><span>Encadrement <b id="hd-sum-enc-main">0</b></span></div>
                     <div class="panel-total" id="hd-grand-total-main"></div>
+                </article>
+                <article class="panel" id="rendement-card" tabindex="-1">
+                    <header class="panel-heading"><h2>Rendement par serre</h2><button type="button" class="icon-button" aria-label="Exporter le rendement en PNG" onclick="downloadCard('rendement', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
+                    <ul class="hd-sum-list" id="rendement-list"></ul>
+                    <dl class="stats-list"><dt>Moyenne globale</dt><dd id="rend-global-avg">0 kg / personne</dd><dt>Moyenne par serre</dt><dd id="rend-serre-avg">0 kg / serre</dd></dl>
+                    <div class="panel-total" id="rend-global-total"></div>
                 </article>
             </div>
         </section>
 
         <section id="view-main" class="view-container" aria-labelledby="pointage-title">
-            <div class="page-heading"><div><h1 id="pointage-title" tabindex="-1">Pointage</h1><p>Journée complète</p></div><button type="button" class="btn btn-primary" onclick="promptAddTeam('full')">+ Ajouter une équipe</button></div>
-            <div class="work-grid">
-                <article class="panel">
-                    <header class="panel-heading"><h2>Équipes et opérations</h2><button type="button" class="btn btn-secondary" onclick="openDomainImport()">Importer les équipes</button></header>
-                    <input type="file" id="domain-file" hidden accept=".zip,.html,.htm,.json" onchange="readPointageInput(this, true)">
-                    <p id="catalog-feedback" class="field-feedback" role="status" tabindex="-1"></p>
-                    <p id="catalog-refresh-note" class="field-feedback" hidden>Réimportez le relevé pour actualiser les fonctions.</p>
-                    <div id="teams-container"></div>
-                </article>
-                <div class="stack">
+            <header class="page-heading field-heading">
+                <div><h1 id="pointage-title" tabindex="-1">Pointage</h1></div>
+                <nav class="segmented" aria-label="Période de saisie">
+                    <span aria-current="page">Journée</span><button type="button" onclick="switchView('half')">Demi-journée</button>
+                </nav>
+            </header>
+            <nav class="field-tabs" aria-label="Sections du pointage">
+                <button type="button" data-work-panel="teams" aria-pressed="true" aria-controls="field-teams" onclick="selectWorkPanel('teams')"><i class="ui-icon icon-users" aria-hidden="true"></i> Équipes</button>
+                <button type="button" data-work-panel="transport" aria-pressed="false" aria-controls="field-transport" onclick="selectWorkPanel('transport')"><i class="ui-icon icon-truck" aria-hidden="true"></i> Transport</button>
+                <button type="button" data-work-panel="people" aria-pressed="false" aria-controls="field-people" onclick="selectWorkPanel('people')"><i class="ui-icon icon-clipboard-list" aria-hidden="true"></i> Personnel</button>
+                <button type="button" data-work-panel="movements" aria-pressed="false" aria-controls="field-movements" onclick="selectWorkPanel('movements')"><i class="ui-icon icon-list-checks" aria-hidden="true"></i> Mouvements</button>
+            </nav>
+            <section id="field-teams" class="field-pane" data-field-pane="teams" aria-label="Équipes">
+                <div class="field-toolbar">
+                    <label class="team-search"><i class="ui-icon icon-search" aria-hidden="true"></i><input type="search" id="team-search" placeholder="Rechercher une équipe" aria-label="Rechercher une équipe" oninput="filterWorkTeams()"></label>
+                    <div class="inline-actions">
+                        <button type="button" class="btn btn-secondary" onclick="openDomainImport()">Importer les équipes</button>
+                        <button type="button" class="btn btn-primary" onclick="promptAddTeam('full')"><i class="ui-icon icon-plus" aria-hidden="true"></i> Ajouter une équipe</button>
+                    </div>
+                </div>
+                <input type="file" id="domain-file" hidden accept=".zip,.html,.htm,.json" onchange="readPointageInput(this, true)">
+                <p id="catalog-feedback" class="field-feedback" role="status" tabindex="-1"></p>
+                <p id="catalog-refresh-note" class="field-feedback" hidden>Réimportez le relevé pour actualiser les fonctions.</p>
+                <p id="team-search-empty" class="empty-state" hidden>Aucune équipe ne correspond.</p>
+                <p id="origin-review-active" class="inline-actions review-active" hidden>Origines à préciser <button type="button" class="btn btn-text" onclick="clearOriginReview()">Voir toutes les équipes</button></p>
+                <div id="teams-container"></div>
+            </section>
+            <section id="field-transport" class="field-pane" data-field-pane="transport" aria-label="Transport" hidden>
                     <article class="panel">
                         <header class="panel-heading"><h2>Transports</h2><button type="button" class="btn btn-secondary" onclick="openCatalogEditor('transport')">+ Transport</button></header>
                         <div id="registered-transports"></div>
                     </article>
+            </section>
+            <section id="field-people" class="field-pane field-pair" data-field-pane="people" aria-label="Personnel" hidden>
                     <article class="panel">
                         <header class="panel-heading"><h2>Personnel sans transport</h2><button type="button" class="btn btn-secondary" onclick="openCatalogEditor('person')">+ Personne</button></header>
                         <p class="muted">Cochez les présences pour les fiches Secteur et Douar. Saisissez les effectifs dans les opérations ou les postes.</p>
@@ -208,6 +220,8 @@
                             <label>Gardiens<input type="number" inputmode="numeric" id="input-gardien" placeholder="0" onfocus="this.select()" onchange="updateIndividualInput('GARDIENS', this.value)"></label>
                         </div>
                     </article>
+            </section>
+            <section id="field-movements" class="field-pane" data-field-pane="movements" aria-label="Mouvements" hidden>
                     <article class="panel">
                         <header class="panel-heading"><h2>Embauches et transferts</h2></header>
                         <div class="inline-actions"><button type="button" class="btn btn-secondary" onclick="openMovementModal('transfert')">+ Transfert</button><button type="button" class="btn btn-secondary" onclick="openMovementModal('etranger')">+ Étrangers</button></div>
@@ -220,18 +234,20 @@
                             <label>Équipes africaines<input type="number" inputmode="numeric" id="inp-emb-af" placeholder="0" onchange="updateEmbauche('af', this.value)"></label>
                         </div>
                     </article>
-                </div>
-            </div>
+            </section>
         </section>
 
         <section id="view-half" class="view-container" aria-labelledby="half-title">
-            <div class="page-heading"><div><h1 id="half-title" tabindex="-1">Demi-journée</h1><p>Équipes, horaires et opérations</p></div><button type="button" class="btn btn-primary" onclick="promptAddTeam('half')">+ Ajouter une équipe</button></div>
+            <header class="page-heading field-heading"><div><h1 id="half-title" tabindex="-1">Demi-journée</h1></div>
+                <nav class="segmented" aria-label="Période de saisie"><button type="button" onclick="switchView('main')">Journée</button><span aria-current="page">Demi-journée</span></nav>
+            </header>
+            <div class="field-toolbar"><button type="button" class="btn btn-primary" onclick="promptAddTeam('half')"><i class="ui-icon icon-plus" aria-hidden="true"></i> Ajouter une équipe</button></div>
             <div class="work-grid">
                 <article class="panel"><header class="panel-heading"><h2>Équipes et opérations</h2></header><div id="half-teams-container"></div></article>
                 <div class="stack">
                     <article class="panel"><label class="check-row"><input type="checkbox" class="hd-recap-toggle" onchange="toggleHalfDayRecap(this.checked)"> Inclure dans le récapitulatif global</label></article>
                     <article class="panel" id="half-day-summary-card-half">
-                        <header class="panel-heading"><h2>Récapitulatif</h2><button type="button" class="icon-button" aria-label="Exporter le récapitulatif en PNG" onclick="downloadCard('demi-journee', this)">↓</button></header>
+                        <header class="panel-heading"><h2>Récapitulatif</h2><button type="button" class="icon-button" aria-label="Exporter le récapitulatif en PNG" onclick="downloadCard('demi-journee', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
                         <ul class="hd-sum-list" id="hd-summary-list-half"></ul>
                         <div class="hd-footer-stats"><span>Équipes <b id="hd-sum-count-half">0</b></span><span>Récolte <b id="hd-sum-rec-half">0</b></span><span>Dégagement <b id="hd-sum-deg-half">0</b></span><span>Encadrement <b id="hd-sum-enc-half">0</b></span></div>
                         <div class="panel-total" id="hd-grand-total-half"></div>
@@ -241,18 +257,13 @@
         </section>
 
         <section id="view-rendement" class="view-container" aria-labelledby="rendement-title">
-            <div class="page-heading"><div><h1 id="rendement-title" tabindex="-1">Rendement</h1><p>Production totale et par serre</p></div></div>
+            <div class="page-heading"><div><h1 id="rendement-title" tabindex="-1">Rendement</h1><p>Production totale et par serre</p></div><button type="button" class="btn btn-secondary" onclick="openDashboardDetail('rendement-card')">Voir la fiche</button></div>
             <div class="work-grid">
                 <div class="stack">
                     <article class="panel"><label>Production totale (kg)<input type="number" inputmode="decimal" id="global-prod-input" placeholder="0" step="any" onchange="updateGlobalProduction(this.value)"></label></article>
                     <article class="panel"><header class="panel-heading"><h2>Production par serre</h2></header><div id="rendement-inputs-list"></div></article>
                 </div>
-                <article class="panel" id="rendement-card">
-                    <header class="panel-heading"><h2>Rendement par serre</h2><button type="button" class="icon-button" aria-label="Exporter le rendement en PNG" onclick="downloadCard('rendement', this)">↓</button></header>
-                    <ul class="hd-sum-list" id="rendement-list"></ul>
-                    <dl class="stats-list"><dt>Moyenne globale</dt><dd id="rend-global-avg">0 kg / personne</dd><dt>Moyenne par serre</dt><dd id="rend-serre-avg">0 kg / serre</dd></dl>
-                    <div class="panel-total" id="rend-global-total"></div>
-                </article>
+
             </div>
         </section>
 
@@ -312,22 +323,22 @@
     </main>
 
     <nav class="mobile-nav" aria-label="Navigation rapide">
-        <button type="button" data-view="overview" onclick="switchView('overview')" aria-current="page"><span aria-hidden="true">◫</span>Accueil</button>
-        <button type="button" data-view="main" onclick="switchView('main')"><span aria-hidden="true">▤</span>Pointage</button>
-        <button type="button" data-view="half" onclick="switchView('half')" aria-label="Demi-journée"><span aria-hidden="true">◷</span>Demi-j.</button>
-        <button type="button" data-view="rendement" onclick="switchView('rendement')"><span aria-hidden="true">↑</span>Rendement</button>
-        <button type="button" data-view="archives" onclick="switchView('archives')"><span aria-hidden="true">▱</span>Archives</button>
+        <button type="button" data-view="overview" onclick="switchView('overview')" aria-current="page"><i class="ui-icon icon-layout-dashboard" aria-hidden="true"></i>Aujourd’hui</button>
+        <button type="button" data-view="main" onclick="switchView('main')"><i class="ui-icon icon-clipboard-list" aria-hidden="true"></i>Saisie</button>
+        <button type="button" data-view="fiches" onclick="switchView('fiches')"><i class="ui-icon icon-files" aria-hidden="true"></i>Fiches</button>
+        <button type="button" data-view="archives" onclick="switchView('archives')"><i class="ui-icon icon-archive" aria-hidden="true"></i>Archives</button>
+        <button type="button" onclick="openNav()"><i class="ui-icon icon-menu" aria-hidden="true"></i>Menu</button>
     </nav>
 
     <dialog id="archiveModal" class="modal modal-wide" aria-labelledby="modal-title">
-        <div class="modal-heading"><h2 id="modal-title">Rapport</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer">×</button></div>
+        <div class="modal-heading"><h2 id="modal-title">Rapport</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer"><i class="ui-icon icon-x" aria-hidden="true"></i></button></div>
         <label id="archive-version-label" hidden>Version du rapport<select id="archive-version" onchange="selectArchiveVersion(this.value)"></select></label>
         <div id="modal-body-container"></div>
         <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="downloadArchiveImage()">↓ PNG</button><button type="button" class="btn btn-primary" onclick="downloadArchivePDF()">↓ PDF</button></div>
     </dialog>
 
     <dialog id="domainImportModal" class="modal" aria-labelledby="domain-import-title">
-        <div class="modal-heading"><h2 id="domain-import-title">Importer les équipes</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer">×</button></div>
+        <div class="modal-heading"><h2 id="domain-import-title">Importer les équipes</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer"><i class="ui-icon icon-x" aria-hidden="true"></i></button></div>
         <form class="stack" onsubmit="event.preventDefault(); chooseDomainFile()">
             <label>Organiser la saisie<select id="domain-import-layout"><option value="vehicle">Par transport</option><option value="chef">Par chef d’équipe / caporal</option></select></label>
             <label class="check-row"><input type="checkbox" id="domain-import-counts" checked> Reprendre les effectifs du relevé</label>
@@ -336,7 +347,7 @@
     </dialog>
 
     <dialog id="teamModal" class="modal" aria-labelledby="team-modal-title">
-        <div class="modal-heading"><h2 id="team-modal-title">Ajouter une équipe</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer">×</button></div>
+        <div class="modal-heading"><h2 id="team-modal-title">Ajouter une équipe</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer"><i class="ui-icon icon-x" aria-hidden="true"></i></button></div>
         <form class="stack" onsubmit="event.preventDefault(); confirmAddTeam()">
             <label>Nommer l’équipe par<select id="new-team-kind" onchange="document.getElementById('new-team-label').textContent = teamNameLabels[this.value]"><option value="team">Nom d’équipe</option><option value="chef">Chef d’équipe</option><option value="driver">Chauffeur</option><option value="vehicle">Transport</option><option value="caporal">Caporal</option></select></label>
             <label><span id="new-team-label">Nom de l’équipe</span><input type="text" id="new-team-name" maxlength="120" required autofocus></label>
@@ -347,21 +358,21 @@
     </dialog>
 
     <dialog id="opModal" class="modal" aria-labelledby="op-modal-title">
-        <div class="modal-heading"><h2 id="op-modal-title">Ajouter une opération</h2><button type="button" class="icon-button" onclick="closeOpModal()" aria-label="Fermer">×</button></div>
-        <label>Rechercher une opération<input type="search" id="search-box" placeholder="Ex. Récolte" oninput="filterOps()" autocomplete="off" autofocus></label>
+        <div class="modal-heading"><h2 id="op-modal-title">Ajouter une opération</h2><button type="button" class="icon-button" onclick="closeOpModal()" aria-label="Fermer"><i class="ui-icon icon-x" aria-hidden="true"></i></button></div>
+        <label id="op-search-label">Rechercher une opération<input type="search" id="search-box" placeholder="Ex. Récolte" oninput="filterOps()" autocomplete="off" autofocus></label>
         <div id="search-results"></div>
         <button type="button" class="btn btn-secondary" id="btn-custom-op" onclick="useCustomOp()" hidden>Utiliser ce nom personnalisé</button>
         <form id="op-qty-container" class="stack" hidden onsubmit="event.preventDefault(); confirmAddOp()">
             <strong id="selected-op-name"></strong>
-            <label>Nombre de personnes<input type="number" id="input-op-qty" min="1" step="1" inputmode="numeric" placeholder="0" required></label>
             <label>Origine / transport<select id="op-source-select"></select></label>
+            <label>Effectif<input type="number" id="input-op-qty" min="0" step="1" inputmode="numeric" placeholder="À saisir"></label>
             <label>Catégorie<select id="op-cat-select"><option value="MO">Main-d’œuvre</option><option value="FF">Faux fixe (FF)</option><option value="PF">Poste fixe (PF)</option></select></label>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="closeOpModal()">Annuler</button><button type="submit" class="btn btn-primary">Confirmer</button></div>
         </form>
     </dialog>
 
     <dialog id="movementModal" class="modal" aria-labelledby="mov-modal-title">
-        <div class="modal-heading"><h2 id="mov-modal-title">Mouvement</h2><button type="button" class="icon-button" onclick="closeMovModal()" aria-label="Fermer">×</button></div>
+        <div class="modal-heading"><h2 id="mov-modal-title">Mouvement</h2><button type="button" class="icon-button" onclick="closeMovModal()" aria-label="Fermer"><i class="ui-icon icon-x" aria-hidden="true"></i></button></div>
         <form class="stack" onsubmit="event.preventDefault(); confirmMovement()">
             <label>Type<select id="mov-type" onchange="updateMovementFields()"><option value="OUVRIER">Ouvrier(s)</option><option value="ÉQUIPE">Équipe(s)</option><option value="CAPORAL">Caporal(s)</option><option value="TRACTORISTE">Tractoriste</option><option value="Autre">Autre…</option></select></label>
             <input type="text" id="mov-type-custom" placeholder="Préciser le type" aria-label="Type personnalisé" hidden>
@@ -374,7 +385,7 @@
     </dialog>
 
     <dialog id="transportEditor" class="modal" aria-labelledby="transport-editor-title">
-        <div class="modal-heading"><h2 id="transport-editor-title">Transport</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer">×</button></div>
+        <div class="modal-heading"><h2 id="transport-editor-title">Transport</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer"><i class="ui-icon icon-x" aria-hidden="true"></i></button></div>
         <form class="stack" onsubmit="event.preventDefault(); saveCatalogEntry('transport', this)">
             <label>Nom du chauffeur ou du transport<input name="name" maxlength="120" autofocus></label>
             <label>Véhicule<input name="vehicleType" list="vehicle-list" maxlength="60"></label>
@@ -385,7 +396,7 @@
     </dialog>
 
     <dialog id="personEditor" class="modal" aria-labelledby="person-editor-title">
-        <div class="modal-heading"><h2 id="person-editor-title">Personnel sans transport</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer">×</button></div>
+        <div class="modal-heading"><h2 id="person-editor-title">Personnel sans transport</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer"><i class="ui-icon icon-x" aria-hidden="true"></i></button></div>
         <form class="stack" onsubmit="event.preventDefault(); saveCatalogEntry('person', this)">
             <label>Nom complet<input name="name" required maxlength="120" autofocus></label>
             <label>Fonction<input name="role" list="local-roles" maxlength="80"></label>

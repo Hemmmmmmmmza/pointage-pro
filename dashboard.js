@@ -59,16 +59,45 @@ function switchView(name, { updateHistory = true, focus = true } = {}) {
 }
 
 function openDashboardDetail(id) {
+    switchView('fiches', { focus: false });
     const panel = document.getElementById(id);
     panel.focus({ preventScroll: true });
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     panel.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
 }
 
+let reviewOrigins = false;
+
+function selectWorkPanel(name) {
+    for (const panel of document.querySelectorAll('[data-field-pane]')) panel.hidden = panel.dataset.fieldPane !== name;
+    for (const tab of document.querySelectorAll('[data-work-panel]')) {
+        tab.setAttribute('aria-pressed', String(tab.dataset.workPanel === name));
+    }
+}
+
+function openOriginReview() {
+    const hasFull = appData.teams.some(team => team.ops.some(op => countPeople(op.count)
+        && resolveAllocation(appData, team, op.source).kind === 'unknown'));
+    if (!hasFull && appData.halfTeams.length) {
+        switchView('half');
+        return;
+    }
+    switchView('main');
+    selectWorkPanel('teams');
+    document.getElementById('team-search').value = '';
+    reviewOrigins = true;
+    filterWorkTeams();
+}
+
+function clearOriginReview() {
+    reviewOrigins = false;
+    filterWorkTeams();
+}
+
 function setTheme(theme) {
     document.documentElement.dataset.theme = theme;
     document.getElementById('theme-label').textContent = theme === 'light' ? 'Mode sombre' : 'Mode clair';
-    document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f2f4ef' : '#101317';
+    document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f4f2eb' : '#132620';
     drawTrend();
 }
 
@@ -159,6 +188,9 @@ function updateTopbarDate() {
     const label = document.getElementById('today-date');
     label.dateTime = isoLocalDate(date);
     label.textContent = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(date);
+    const fieldDate = document.getElementById('field-date');
+    fieldDate.dateTime = label.dateTime;
+    fieldDate.textContent = label.textContent;
 }
 
 function renderDashboard({ maroc, africain, harvest, production, yieldPerPerson, includeHalfDay }) {
@@ -296,7 +328,7 @@ function drawTrend() {
 document.addEventListener('DOMContentLoaded', () => {
     let theme;
     try { theme = localStorage.getItem('agri_theme'); } catch {}
-    setTheme(theme === 'light' ? 'light' : 'dark');
+    setTheme(theme === 'dark' ? 'dark' : 'light');
     if (location.hash) switchView(location.hash.slice(1), { updateHistory: false, focus: false });
     window.addEventListener('hashchange', () => {
         switchView(location.hash.slice(1) || 'overview', { updateHistory: false });
