@@ -238,7 +238,6 @@ input.rendement-input { max-width: 115px; text-align: right; }
 .team-edit-form { padding-top: 8px; }
 .team-edit-form .edit-row { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .time-inputs { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.team-card .btn-add { margin-top: 7px; }
 .delete-icon, .op-delete, .mov-remove { color: var(--danger); }
 .mov-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 #movements-input-list:not(:empty) { margin-top: 8px; }
@@ -511,7 +510,8 @@ button:disabled { opacity: .65; cursor: wait; }
 .team-name-text { font: 700 1.12rem/1.25 var(--heading-font); letter-spacing: -.02em; }
 .team-body { padding-top: 3px; }
 .team-group-separator { color: var(--text-muted); font-size: .8rem; }
-.team-card .btn-add { width: 100%; margin-top: 9px; }
+.team-operation-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 6px; margin-top: 9px; }
+.team-operation-actions .btn { min-width: 0; padding-inline: 7px; }
 .operation-group { padding: 2px 0; border-bottom: 1px solid var(--border); }
 .operation-line { display: grid; grid-template-columns: minmax(0,1fr) auto 28px; align-items: center; column-gap: 5px; }
 .operation-line h4 { margin: 0; font: 420 .92rem/1.25 var(--body-font); overflow-wrap: anywhere; }

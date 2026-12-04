@@ -1,4 +1,5 @@
-const ALL_OPS = [ "Arcage", "Arrosage", "Bobinage", "Brumisation", "Cecidomyie", "Charge + Décharge", "Contrôle", "Couture", "Débobinage", "Découpage bloc coco", "Découpe de ficelle", "Dégagement (Myrtille)", "Désherbage", "Désinstallation isonet et adhésif", "Divers", "Eclaircissage (Taille)", "Emballage (Myrtille)", "Encadrement", "Entretien Filet", "Evacuation coco", "Finition de l'évacuation des résidus", "Finition général", "Fixation rampe sur pot", "Gardiennage", "Hygiène", "Installation - Ajustement briques", "Installation adhésif", "Installation cornières", "Installation ficelle (Myrtille)", "Installation gouttières", "Installation piquet", "Irrigation + Fertilisation", "Lavage + Chaulage", "Lessivage", "Nettoyage + Evacuation", "Nettoyage gouttières", "Nivellement substrat", "Ouverture des apexes", "Palissage (Myrtille)", "Pépinière", "Pincement", "Plantation", "Pointage ou Magasin", "Pose coco", "Pots (Myrtille)", "Ramassage des supports des tiges", "Récolte", "Remplissage pot avec substrat", "Séparation palissage", "Surveillance", "Surveillance cultures", "Taille", "Traitement", "Travaux du sol (MR)", "Triporteur (Myrtille)", "Tubing (Myrtille)", "z_Chômé",
+const SUPERVISION_OP = 'Encadrement';
+const ALL_OPS = [ "Arcage", "Arrosage", "Bobinage", "Brumisation", "Cecidomyie", "Charge + Décharge", "Contrôle", "Couture", "Débobinage", "Découpage bloc coco", "Découpe de ficelle", "Dégagement (Myrtille)", "Désherbage", "Désinstallation isonet et adhésif", "Divers", "Eclaircissage (Taille)", "Emballage (Myrtille)", SUPERVISION_OP, "Entretien Filet", "Evacuation coco", "Finition de l'évacuation des résidus", "Finition général", "Fixation rampe sur pot", "Gardiennage", "Hygiène", "Installation - Ajustement briques", "Installation adhésif", "Installation cornières", "Installation ficelle (Myrtille)", "Installation gouttières", "Installation piquet", "Irrigation + Fertilisation", "Lavage + Chaulage", "Lessivage", "Nettoyage + Evacuation", "Nettoyage gouttières", "Nivellement substrat", "Ouverture des apexes", "Palissage (Myrtille)", "Pépinière", "Pincement", "Plantation", "Pointage ou Magasin", "Pose coco", "Pots (Myrtille)", "Ramassage des supports des tiges", "Récolte", "Remplissage pot avec substrat", "Séparation palissage", "Surveillance", "Surveillance cultures", "Taille", "Traitement", "Travaux du sol (MR)", "Triporteur (Myrtille)", "Tubing (Myrtille)", "z_Chômé",
     'Activité tractoriste',
     'Arcage des plantes',
     'Charge et décharge de produits (colis, barquettes…) – Récolte',
@@ -239,6 +240,7 @@ function renderTeam(team, mode, index) {
     </div>` : '';
     const teams = [...appData.teams, ...appData.halfTeams];
     const groups = operationGroups(team.ops);
+    const hasSupervision = groups.some(group => nameKey(group.name) === nameKey(SUPERVISION_OP));
     const operations = groups.map((group, groupIndex) => {
         const args = `${call}, ${groupIndex}`;
         const origins = new Map();
@@ -309,7 +311,10 @@ function renderTeam(team, mode, index) {
             </div>
         </form>
         ${times}<div class="team-body">${operations}</div>
-        <button type="button" class="btn btn-add" onclick="openOpModal(${call})">+ Opération</button>
+        <div class="team-operation-actions">
+            <button type="button" class="btn btn-add" onclick="openOpModal(${call})">+ Opération</button>
+            ${hasSupervision ? '' : `<button type="button" class="btn btn-add" onclick="openOpModal(${call}, -1, -1, SUPERVISION_OP)">+ Encadrement</button>`}
+        </div>
     </article>`;
 }
 
@@ -571,7 +576,7 @@ function updateTeamTime(index, field, value) {
     saveAndCalc();
 }
 
-function openOpModal(mode, teamIdx, groupIndex = -1, editIndex = -1) {
+function openOpModal(mode, teamIdx, groupIndex = -1, editIndex = -1, initialOperation = '') {
     currentModalMode = mode;
     currentModalTeamIdx = teamIdx;
     currentAllocationIndex = editIndex;
@@ -580,13 +585,14 @@ function openOpModal(mode, teamIdx, groupIndex = -1, editIndex = -1) {
     const team = teamsFor(mode)[teamIdx];
     const original = team.ops[editIndex];
     const group = operationGroups(team.ops)[groupIndex];
+    const operation = original?.name || group?.name || initialOperation;
     const search = document.getElementById('search-box');
     const results = document.getElementById('search-results');
     const count = document.getElementById('input-op-qty');
     const type = document.getElementById('op-cat-select');
     const sourceSelect = document.getElementById('op-source-select');
     document.getElementById('op-modal-title').textContent = original ? 'Modifier la répartition' : 'Ajouter une opération';
-    document.getElementById('op-search-label').hidden = Boolean(original || group);
+    document.getElementById('op-search-label').hidden = Boolean(operation);
     search.value = '';
     results.replaceChildren();
     count.value = original?.count || '';
@@ -625,9 +631,9 @@ function openOpModal(mode, teamIdx, groupIndex = -1, editIndex = -1) {
     }
     sourceSelect.value = original?.source || '';
     document.getElementById('opModal').showModal();
-    if (original || group) {
-        selectOp(original?.name || group.name, false);
-        sourceSelect.focus();
+    if (operation) {
+        selectOp(operation, false);
+        (initialOperation ? count : sourceSelect).focus();
     } else search.focus();
 }
 

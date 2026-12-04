@@ -363,6 +363,33 @@ async function run() {
     } finally { await s.close(); }
   });
 
+  await scenario('Encadrement is an editable operation counted in the team', async () => {
+    const sample = draft();
+    sample.inputs = {};
+    sample.teams[0].ops = [{ name: 'Couture', count: 5, customCat: 'MO' }];
+    const s = await session(seed(sample));
+    try {
+      await view(s.page, 'main');
+      const card = s.page.locator('#teams-container .team-card');
+      const shortcut = card.getByRole('button', { name: '+ Encadrement', exact: true });
+      const dialog = s.page.locator('#opModal');
+      await shortcut.click();
+      assert.equal(await dialog.locator('#selected-op-name').textContent(), 'Encadrement');
+      await dialog.getByRole('button', { name: 'Annuler' }).click();
+      assert.equal(await card.locator('.count-badge').textContent(), '5 pers.');
+      await shortcut.click();
+      await dialog.locator('#input-op-qty').fill('1');
+      await dialog.getByRole('button', { name: 'Confirmer' }).click();
+      assert.equal(await card.locator('.count-badge').textContent(), '6 pers.');
+      assert.equal(await s.page.locator('#s-grand-total').textContent(), '6');
+      assert.equal(await shortcut.count(), 0);
+      assert.equal(await s.page.evaluate(() => summarizeDraft(appData).globalOps.Encadrement), 1);
+      await s.page.reload();
+      await view(s.page, 'main');
+      assert.equal(await card.locator('.operation-group').filter({ hasText: 'Encadrement' }).locator('.operation-count').textContent(), '1');
+    } finally { await s.close(); }
+  });
+
   await scenario('manual import keeps pending workers in the total and merges the note by vehicle', async () => {
     const s = await session({});
     try {
