@@ -3,8 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { webcrypto } = require('node:crypto');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'pointage.js'), 'utf8');
+const sources = ['pointage-catalog.js', 'atlas-cards.js', 'pointage.js'].map(file =>
+    fs.readFileSync(path.join(__dirname, '..', file), 'utf8'));
 
 function harness(initial = {}, time = '2026-12-01T12:00:00Z') {
     const values = new Map(Object.entries(initial));
@@ -38,7 +40,7 @@ function harness(initial = {}, time = '2026-12-01T12:00:00Z') {
         static now() { return new Date(now).valueOf(); }
     }
     const context = {
-        document, Date: Clock, console, Blob, URL,
+        document, Date: Clock, console, Blob, URL, crypto: webcrypto,
         Option: function (text, value = text) { this.textContent = text; this.value = value; },
         FormData: class {
             constructor(form) { this.values = form.values; }
@@ -57,7 +59,7 @@ function harness(initial = {}, time = '2026-12-01T12:00:00Z') {
     context.window = context;
     vm.createContext(context);
     const run = code => vm.runInContext(code, context);
-    run(source);
+    for (const source of sources) run(source);
     context.downloadFile = async (blob, filename) => downloads.push({ blob, filename });
     run('init()');
     return {

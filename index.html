@@ -7,8 +7,12 @@
     <meta name="theme-color" content="#101317">
     <title>Pointage Pro</title>
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="atlas-cards.css">
     <script defer src="vendor/html2pdf.bundle.min.js"></script>
     <script defer src="vendor/html2canvas.min.js"></script>
+    <script defer src="vendor/fflate.js"></script>
+    <script defer src="pointage-catalog.js"></script>
+    <script defer src="atlas-cards.js"></script>
     <script defer src="pointage.js"></script>
     <script defer src="dashboard.js"></script>
 </head>
@@ -113,7 +117,7 @@
                 <article class="panel distribution-panel" id="staff-summary">
                     <header class="panel-heading">
                         <div><h2>Répartition des équipes</h2><p>Effectif de la journée</p></div>
-                        <button type="button" class="icon-button" aria-label="Exporter la répartition en PNG" title="Exporter en PNG" onclick="downloadCard(this.closest('article'))">↓</button>
+                        <button type="button" class="icon-button" aria-label="Exporter la répartition en PNG" title="Exporter en PNG" onclick="downloadCard('repartition', this)">↓</button>
                     </header>
                     <div class="donut" id="staff-donut">
                         <div><strong id="donut-total">0</strong><small>personnes</small></div>
@@ -131,30 +135,42 @@
 
             <div class="page-heading compact-heading"><h2>Détail de la journée</h2></div>
             <div class="summary-grid">
+                <article class="panel">
+                    <header class="panel-heading"><h2>Effectif du jour</h2><button type="button" class="icon-button" aria-label="Exporter l’effectif du jour en PNG" onclick="downloadCard('effectif', this)">↓</button></header>
+                    <dl id="day-workforce" class="stats-list"></dl>
+                </article>
+                <article class="panel">
+                    <header class="panel-heading"><h2>Ouvriers des secteurs</h2><button type="button" class="icon-button" aria-label="Exporter les ouvriers des secteurs en PNG" onclick="downloadCard('ouvriers-secteurs', this)">↓</button></header>
+                    <ul class="hd-sum-list" id="residents-summary-list"></ul>
+                </article>
+                <article class="panel">
+                    <header class="panel-heading"><h2>Sans transport</h2><button type="button" class="icon-button" aria-label="Exporter les personnes sans transport en PNG" onclick="downloadCard('sans-transport', this)">↓</button></header>
+                    <div id="sans-transport-list"></div>
+                </article>
                 <article class="panel" id="recolte-summary-card" tabindex="-1">
-                    <header class="panel-heading"><h2>Récolte</h2><button type="button" class="icon-button" aria-label="Exporter la récolte en PNG" onclick="downloadCard(this.closest('article'))">↓</button></header>
+                    <header class="panel-heading"><h2>Récolte</h2><button type="button" class="icon-button" aria-label="Exporter la récolte en PNG" onclick="downloadCard('recolte', this)">↓</button></header>
                     <ul class="hd-sum-list" id="rec-summary-list"></ul><div class="panel-summary" id="rec-card-footer"></div><div class="panel-total" id="rec-total-bar"></div>
                 </article>
                 <article class="panel" id="transport-summary-card" tabindex="-1">
-                    <header class="panel-heading"><h2>Transports</h2><button type="button" class="icon-button" aria-label="Exporter les transports en PNG" onclick="downloadCard(this.closest('article'))">↓</button></header>
-                    <ul class="hd-sum-list" id="transport-summary-list"></ul><div id="sans-transport-list"></div>
+                    <header class="panel-heading"><h2>Transport</h2><button type="button" class="icon-button" aria-label="Exporter les transports en PNG" onclick="downloadCard('transport', this)">↓</button></header>
+                    <ul class="hd-sum-list" id="transport-summary-list"></ul>
                     <div class="panel-total" id="transport-card-total"></div>
                 </article>
                 <article class="panel" id="extra-info-summary">
-                    <header class="panel-heading"><h2>Mouvements RH</h2><button type="button" class="icon-button" aria-label="Exporter les mouvements en PNG" onclick="downloadCard(this.closest('article'))">↓</button></header>
-                    <div id="summary-transfers" class="movement-summary"></div><div id="summary-strangers" class="movement-summary"></div>
+                    <header class="panel-heading"><h2>Embauche et transfert</h2><button type="button" class="icon-button" aria-label="Exporter les mouvements en PNG" onclick="downloadCard('embauche-transfert', this)">↓</button></header>
+                    <div id="summary-hires" class="movement-summary"></div><div id="summary-transfers" class="movement-summary"></div><div id="summary-strangers" class="movement-summary"></div>
                     <dl class="stats-list"><dt>Embauches · anciennes équipes</dt><dd id="sum-emb-ancien">0</dd><dt>Embauches · nouvelles équipes</dt><dd id="sum-emb-nouveau">0</dd><dt>Embauches · équipes africaines</dt><dd id="sum-emb-af">0</dd></dl>
                 </article>
                 <article class="panel">
-                    <header class="panel-heading"><h2>Opérations</h2><button type="button" class="icon-button" aria-label="Exporter les opérations en PNG" onclick="downloadCard(this.closest('article'))">↓</button></header>
+                    <header class="panel-heading"><h2>Détail par opération</h2><button type="button" class="icon-button" aria-label="Exporter les opérations en PNG" onclick="downloadCard('operations', this)">↓</button></header>
                     <div id="main-ops-list" class="main-ops-list"></div>
                 </article>
                 <article class="panel" id="africain-summary-card">
-                    <header class="panel-heading"><h2>Équipes africaines</h2><button type="button" class="icon-button" aria-label="Exporter les équipes africaines en PNG" onclick="downloadCard(this.closest('article'))">↓</button></header>
+                    <header class="panel-heading"><h2>Équipes africaines</h2><button type="button" class="icon-button" aria-label="Exporter les équipes africaines en PNG" onclick="downloadCard('equipes-africaines', this)">↓</button></header>
                     <ul class="hd-sum-list" id="africain-summary-list"></ul><div class="panel-total">Total <b id="africain-sum-total">0</b></div>
                 </article>
                 <article class="panel" id="half-day-summary-card-main">
-                    <header class="panel-heading"><h2>Demi-journée</h2><button type="button" class="icon-button" aria-label="Exporter la demi-journée en PNG" onclick="downloadCard(this.closest('article'))">↓</button></header>
+                    <header class="panel-heading"><h2>Demi-journée</h2><button type="button" class="icon-button" aria-label="Exporter la demi-journée en PNG" onclick="downloadCard('demi-journee', this)">↓</button></header>
                     <ul class="hd-sum-list" id="hd-summary-list-main"></ul>
                     <div class="hd-footer-stats"><span>Équipes <b id="hd-sum-count-main">0</b></span><span>Récolte <b id="hd-sum-rec-main">0</b></span><span>Dégagement <b id="hd-sum-deg-main">0</b></span><span>Encadrement <b id="hd-sum-enc-main">0</b></span></div>
                     <div class="panel-total" id="hd-grand-total-main"></div>
@@ -171,6 +187,16 @@
                 </article>
                 <div class="stack">
                     <article class="panel">
+                        <header class="panel-heading"><h2>Transports</h2><button type="button" class="btn btn-secondary" onclick="openCatalogEditor('transport')">+ Transport</button></header>
+                        <p class="muted">Effectif automatique par équipe ou saisie directe par véhicule.</p>
+                        <div id="registered-transports"></div>
+                    </article>
+                    <article class="panel">
+                        <header class="panel-heading"><h2>Personnel sans transport</h2><button type="button" class="btn btn-secondary" onclick="openCatalogEditor('person')">+ Personne</button></header>
+                        <p class="muted">Cochez les présences pour les fiches Secteur et Douar. Saisissez les effectifs dans les opérations ou les postes.</p>
+                        <div id="local-people-list"></div>
+                    </article>
+                    <article class="panel">
                         <header class="panel-heading"><h2>Postes et faux fixes</h2></header>
                         <div class="inputs-grid">
                             <label>Poste fixe<input type="number" inputmode="numeric" id="input-pf" placeholder="0" onfocus="this.select()" onchange="updateIndividualInput('POSTE FIXE', this.value)"></label>
@@ -183,6 +209,7 @@
                         <header class="panel-heading"><h2>Embauches et transferts</h2></header>
                         <div class="inline-actions"><button type="button" class="btn btn-secondary" onclick="openMovementModal('transfert')">+ Transfert</button><button type="button" class="btn btn-secondary" onclick="openMovementModal('etranger')">+ Étrangers</button></div>
                         <div id="movements-input-list"></div>
+                        <button type="button" class="btn btn-secondary" onclick="openMovementModal('hire')">+ Embauche détaillée</button>
                         <h3 class="form-heading">Embauches</h3>
                         <div class="inputs-grid">
                             <label>Anciennes équipes<input type="number" inputmode="numeric" id="inp-emb-ancien" placeholder="0" onchange="updateEmbauche('ancien', this.value)"></label>
@@ -201,7 +228,7 @@
                 <div class="stack">
                     <article class="panel"><label class="check-row"><input type="checkbox" class="hd-recap-toggle" onchange="toggleHalfDayRecap(this.checked)"> Inclure dans le récapitulatif global</label></article>
                     <article class="panel" id="half-day-summary-card-half">
-                        <header class="panel-heading"><h2>Récapitulatif</h2><button type="button" class="icon-button" aria-label="Exporter le récapitulatif en PNG" onclick="downloadCard(this.closest('article'))">↓</button></header>
+                        <header class="panel-heading"><h2>Récapitulatif</h2><button type="button" class="icon-button" aria-label="Exporter le récapitulatif en PNG" onclick="downloadCard('demi-journee', this)">↓</button></header>
                         <ul class="hd-sum-list" id="hd-summary-list-half"></ul>
                         <div class="hd-footer-stats"><span>Équipes <b id="hd-sum-count-half">0</b></span><span>Récolte <b id="hd-sum-rec-half">0</b></span><span>Dégagement <b id="hd-sum-deg-half">0</b></span><span>Encadrement <b id="hd-sum-enc-half">0</b></span></div>
                         <div class="panel-total" id="hd-grand-total-half"></div>
@@ -218,7 +245,7 @@
                     <article class="panel"><header class="panel-heading"><h2>Production par serre</h2></header><div id="rendement-inputs-list"></div></article>
                 </div>
                 <article class="panel" id="rendement-card">
-                    <header class="panel-heading"><h2>Rendement par serre</h2><button type="button" class="icon-button" aria-label="Exporter le rendement en PNG" onclick="downloadCard(this.closest('article'))">↓</button></header>
+                    <header class="panel-heading"><h2>Rendement par serre</h2><button type="button" class="icon-button" aria-label="Exporter le rendement en PNG" onclick="downloadCard('rendement', this)">↓</button></header>
                     <ul class="hd-sum-list" id="rendement-list"></ul>
                     <dl class="stats-list"><dt>Moyenne globale</dt><dd id="rend-global-avg">0 kg / personne</dd><dt>Moyenne par serre</dt><dd id="rend-serre-avg">0 kg / serre</dd></dl>
                     <div class="panel-total" id="rend-global-total"></div>
@@ -227,7 +254,7 @@
         </section>
 
         <section id="view-archives" class="view-container" aria-labelledby="archives-title">
-            <input id="archive-backup" type="file" accept=".json,application/json" onchange="restoreArchiveFile(this)" hidden>
+            <input id="archive-backup" type="file" accept=".json,application/json" onchange="readPointageInput(this, false)" hidden>
             <div class="page-heading"><div><h1 id="archives-title" tabindex="-1">Archives</h1><p>Rapports des journées clôturées</p></div><div class="inline-actions">
                 <button type="button" class="btn btn-secondary" onclick="chooseArchiveBackup()">Restaurer un JSON</button>
                 <button type="button" class="btn btn-secondary" onclick="exportData()">↓ Exporter en JSON</button>
@@ -251,17 +278,23 @@
                 <article class="panel">
                     <header class="panel-heading"><h2>Entreprise</h2></header>
                     <div id="header-display" class="settings-summary">
-                        <div><strong id="disp-societe">Société</strong><p><span id="disp-company">Company</span> · <span id="disp-domaine">Domaine</span></p></div>
+                        <div><strong id="disp-societe">Société</strong><p><span id="disp-company">Service / unité</span> · <span id="disp-domaine">Domaine</span></p></div>
                         <button type="button" class="btn btn-secondary" onclick="toggleHeaderEdit()">Modifier</button>
                     </div>
                     <form id="header-edit" class="stack" hidden onsubmit="event.preventDefault(); saveHeaderInfo()">
                         <label>Société<input type="text" id="head-societe"></label>
-                        <label>Company<input type="text" id="head-company"></label>
-                        <label>Domaine<input type="text" id="head-domaine"></label>
+                        <label>Service / unité<input type="text" id="head-company"></label>
+                        <label>Code de la ferme<input type="text" id="head-domaine" placeholder="Ex. Q15"></label>
                         <div class="inline-actions"><button type="button" class="btn btn-secondary" onclick="toggleHeaderEdit()">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
                     </form>
                 </article>
                 <div class="stack">
+                    <article class="panel">
+                        <header class="panel-heading"><h2>Données de la ferme</h2></header>
+                        <input type="file" id="domain-file" hidden accept=".zip,.html,.htm,.json" onchange="readPointageInput(this, true)">
+                        <button type="button" class="btn btn-secondary" onclick="chooseDomainFile()">Importer un fichier de pointage</button>
+                        <p id="catalog-feedback" class="field-feedback" role="status"></p>
+                    </article>
                     <article class="panel">
                         <header class="panel-heading"><h2>Préférences</h2></header>
                         <div class="stack"><label>Signature des rapports<input type="text" id="copyright-input" placeholder="@hm.chb" onchange="updateCopyright(this.value)"></label>
@@ -295,7 +328,9 @@
     <dialog id="teamModal" class="modal" aria-labelledby="team-modal-title">
         <div class="modal-heading"><h2 id="team-modal-title">Ajouter une équipe</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer">×</button></div>
         <form class="stack" onsubmit="event.preventDefault(); confirmAddTeam()">
-            <label>Nom de l’équipe<input type="text" id="new-team-name" required autofocus></label>
+            <label>Nommer l’équipe par<select id="new-team-kind" onchange="document.getElementById('new-team-label').textContent = teamNameLabels[this.value]"><option value="team">Nom d’équipe</option><option value="driver">Chauffeur</option><option value="caporal">Caporal</option></select></label>
+            <label><span id="new-team-label">Nom de l’équipe</span><input type="text" id="new-team-name" maxlength="120" required autofocus></label>
+            <label>Transport par défaut<select id="new-team-transport"></select></label>
             <label>Groupe<select id="new-team-type"><option value="maroc">Équipe marocaine</option><option value="africain">Équipe africaine</option></select></label>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Annuler</button><button type="submit" class="btn btn-primary">Ajouter</button></div>
         </form>
@@ -318,14 +353,38 @@
     <dialog id="movementModal" class="modal" aria-labelledby="mov-modal-title">
         <div class="modal-heading"><h2 id="mov-modal-title">Mouvement</h2><button type="button" class="icon-button" onclick="closeMovModal()" aria-label="Fermer">×</button></div>
         <form class="stack" onsubmit="event.preventDefault(); confirmMovement()">
-            <label>Type<select id="mov-type"><option value="OUVRIER">Ouvrier(s)</option><option value="ÉQUIPE">Équipe(s)</option><option value="CAPORAL">Caporal(s)</option><option value="TRACTORISTE">Tractoriste</option><option value="Autre">Autre…</option></select></label>
+            <label>Type<select id="mov-type" onchange="updateMovementFields()"><option value="OUVRIER">Ouvrier(s)</option><option value="ÉQUIPE">Équipe(s)</option><option value="CAPORAL">Caporal(s)</option><option value="TRACTORISTE">Tractoriste</option><option value="Autre">Autre…</option></select></label>
             <input type="text" id="mov-type-custom" placeholder="Préciser le type" aria-label="Type personnalisé" hidden>
-            <label>Nombre<input type="number" id="input-mov-qty" inputmode="numeric" placeholder="0" required autofocus></label>
-            <label><span id="mov-label-loc">Destination / source</span><select id="mov-loc"></select></label>
+            <label><span id="mov-qty-label">Nombre</span><input type="number" id="input-mov-qty" min="1" step="1" inputmode="numeric" placeholder="0" required autofocus></label>
+            <label id="mov-team-field"><span id="mov-team-label">Nom de l’équipe</span><input type="text" id="mov-team-name" maxlength="120"></label>
+            <label id="mov-loc-field"><span id="mov-label-loc">Destination / source</span><select id="mov-loc"></select></label>
             <input type="text" id="mov-loc-custom" placeholder="Préciser le lieu" aria-label="Lieu personnalisé" hidden>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="closeMovModal()">Annuler</button><button type="submit" class="btn btn-primary">Confirmer</button></div>
         </form>
     </dialog>
+
+    <dialog id="transportEditor" class="modal" aria-labelledby="transport-editor-title">
+        <div class="modal-heading"><h2 id="transport-editor-title">Transport</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer">×</button></div>
+        <form class="stack" onsubmit="event.preventDefault(); saveCatalogEntry('transport', this)">
+            <label>Nom du chauffeur ou du transport<input name="name" maxlength="120" autofocus></label>
+            <label>Véhicule<input name="vehicleType" list="vehicle-list" maxlength="60"></label>
+            <label>Matricule<input name="matricule" dir="ltr" placeholder="XXXXX | X | XX" maxlength="24" onblur="this.value = formatTransportMatricule(this.value)"></label>
+            <label>Départ<input name="depart" maxlength="120"></label>
+            <div class="modal-actions"><button type="button" class="btn btn-danger" data-remove onclick="removeCatalogEntry('transport', this.form)">Supprimer</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
+        </form>
+    </dialog>
+
+    <dialog id="personEditor" class="modal" aria-labelledby="person-editor-title">
+        <div class="modal-heading"><h2 id="person-editor-title">Personnel sans transport</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer">×</button></div>
+        <form class="stack" onsubmit="event.preventDefault(); saveCatalogEntry('person', this)">
+            <label>Nom complet<input name="name" required maxlength="120" autofocus></label>
+            <label>Fonction<input name="role" list="local-roles" maxlength="80"></label>
+            <label>Résidence<select name="group"><option value="secteur">Secteur · dans la ferme</option><option value="douar">Douar</option></select></label>
+            <label>Venu de<input name="origin" placeholder="Ex. Q07" maxlength="30"></label>
+            <div class="modal-actions"><button type="button" class="btn btn-danger" data-remove onclick="removeCatalogEntry('person', this.form)">Supprimer</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
+        </form>
+    </dialog>
+    <datalist id="local-roles"><option value="Chef caporal"></option><option value="Ouvrier"></option><option value="Ouvrière"></option><option value="Gardien de jour"></option><option value="Gardien de nuit"></option><option value="Irrigueur"></option><option value="Magasinier"></option></datalist>
 
     <datalist id="vehicle-list">
         <option value="Grand Taxi"></option><option value="Minibus (Sprinter)"></option><option value="Autocar"></option><option value="Pick-up (Toyota)"></option><option value="Pick-up (Isuzu)"></option><option value="Pick-up (Mitsubishi)"></option><option value="Transit (Ford)"></option><option value="C15"></option><option value="Berlingo"></option><option value="Partner"></option><option value="Honda"></option><option value="Triporteur"></option><option value="Camion"></option><option value="Voiture Personnel"></option><option value="Autre"></option>

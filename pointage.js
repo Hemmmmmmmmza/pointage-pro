@@ -1,4 +1,33 @@
-const ALL_OPS = [ "Arcage", "Arrosage", "Bobinage", "Brumisation", "Cecidomyie", "Charge + Décharge", "Contrôle", "Couture", "Débobinage", "Découpage bloc coco", "Découpe de ficelle", "Dégagement (Myrtille)", "Désehrbage", "Désinstallation isonet et adhésif", "Divers", "Eclaircissage (Taille)", "Emballage (Myrtille)", "Encadrement", "Entretien Filet", "Evacuation coco", "Finition de l'évacuation des résidus", "Finition général", "Fixation rampe sur pot", "Gardiennage", "Hygienne", "Installation - Ajustement briques", "Installation adhésif", "Installation cornères", "Installation ficelle (Myrtille)", "Installation gouttières", "Installation piquet", "Irrigation + Fertilisation", "Lavage + Chaulage", "Lessivage", "Nettoyage + Evacuation", "Nettoyage gouttières", "Nivellement substrat", "Ouverture des apexes", "Palissage (Myrtille)", "Pépinière", "Pincement", "Plantation", "Pointage ou Magasin", "Pose coco", "Pots (Myrtille)", "Ramassage des supports des tiges", "Récolte", "Repmlissage pot avec substrat", "Séparation palissage", "Surveillance", "Surveillance cultures", "Taille", "Traitement", "Travaux du sol (MR)", "Triporteur (Myrtille)", "Tubing (Myrtille)", "z_Chômé" ];
+const ALL_OPS = [ "Arcage", "Arrosage", "Bobinage", "Brumisation", "Cecidomyie", "Charge + Décharge", "Contrôle", "Couture", "Débobinage", "Découpage bloc coco", "Découpe de ficelle", "Dégagement (Myrtille)", "Désherbage", "Désinstallation isonet et adhésif", "Divers", "Eclaircissage (Taille)", "Emballage (Myrtille)", "Encadrement", "Entretien Filet", "Evacuation coco", "Finition de l'évacuation des résidus", "Finition général", "Fixation rampe sur pot", "Gardiennage", "Hygiène", "Installation - Ajustement briques", "Installation adhésif", "Installation cornières", "Installation ficelle (Myrtille)", "Installation gouttières", "Installation piquet", "Irrigation + Fertilisation", "Lavage + Chaulage", "Lessivage", "Nettoyage + Evacuation", "Nettoyage gouttières", "Nivellement substrat", "Ouverture des apexes", "Palissage (Myrtille)", "Pépinière", "Pincement", "Plantation", "Pointage ou Magasin", "Pose coco", "Pots (Myrtille)", "Ramassage des supports des tiges", "Récolte", "Remplissage pot avec substrat", "Séparation palissage", "Surveillance", "Surveillance cultures", "Taille", "Traitement", "Travaux du sol (MR)", "Triporteur (Myrtille)", "Tubing (Myrtille)", "z_Chômé",
+    'Activité tractoriste',
+    'Arcage des plantes',
+    'Charge et décharge de produits (colis, barquettes…) – Récolte',
+    'Charge et décharge des livraisons – Hors récolte',
+    'Conditionnement ferme',
+    'Contrôle et surveillance des cultures',
+    'Contrôle fixe du domaine',
+    'Éclaircissage des fruits',
+    'Emballage',
+    'Encadrement administratif',
+    'Encadrement support',
+    'Encadrement technique',
+    'Entretien des serres (filets, plastique, fils de fer…)',
+    'Entretien du réseau d’irrigation',
+    'Fixation des rampes (tubing)',
+    'Installation des adhésifs',
+    'Installation des gouttières',
+    'Installation de ficelle',
+    'Installation du filet couvre-sol noir',
+    'Installation des cultures (pots, substrat, tuteurs…)',
+    'Nettoyage des gouttières',
+    'Pose des pots et/ou gouttières',
+    'Préparation des ficelles',
+    'Préparation et pose de substrat',
+    'Préparation du montage (arceaux…)',
+    'Surveillance des cultures',
+    'Travaux du sol',
+    'Tubing'
+ ];
 
 const reportStorageKey = 'agri_history_v12';
 // Keep the installed Android app's keys and origin so existing records remain readable.
@@ -16,9 +45,9 @@ const DEFAULT_LOCATIONS = [
 
 function newDraft() {
     return {
-        headerInfo: {}, inputs: {}, teams: [], halfTeams: [],
-        extraInfo: { transfers: [], strangers: [], hires: { ancien: 0, nouveau: 0, af: 0 } },
-        customOps: [], copyrightText: '@hm.chb', globalProduction: 0, productionData: {},
+        headerInfo: {}, inputs: {}, teams: [], halfTeams: [], transports: [], localPeople: [],
+        extraInfo: { transfers: [], strangers: [], hireEntries: [], hires: { ancien: 0, nouveau: 0, af: 0 } },
+        customOps: [], copyrightText: '', globalProduction: 0, productionData: {},
         customLocations: [], includeHalfDayInRecap: true
     };
 }
@@ -33,6 +62,17 @@ function escapeHTML(value) {
     return String(value ?? '').replace(/[&<>"']/g, character => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[character]);
+}
+
+function formatTransportMatricule(value) {
+    const original = String(value ?? '').trim();
+    const normalized = original.replace(/[٠-٩۰-۹]/g, digit =>
+        String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(digit) % 10)
+    );
+    const parts = normalized.match(/^(\d{1,5})[\s|–—-]*(\p{L})[\s|–—-]*(\d{1,2})$/u);
+    if (!parts) return original;
+    const [, number, letter, zone] = parts;
+    return `${number} | ${letter.toUpperCase()} | ${zone.padStart(2, '0')}`;
 }
 
 function storageStatus(message, error = false) {
@@ -118,6 +158,22 @@ function normaliseDraft(value) {
     stringList(draft.extraInfo.transfers);
     stringList(draft.extraInfo.strangers);
     numberMap(draft.extraInfo.hires);
+    if (!Array.isArray(draft.transports) || draft.transports.some(vehicle => !isRecord(vehicle)
+        || typeof vehicle.id !== 'string' || typeof vehicle.name !== 'string' || typeof vehicle.matricule !== 'string'
+        || typeof vehicle.vehicleType !== 'string' || typeof vehicle.depart !== 'string'
+        || (vehicle.count != null && (!Number.isSafeInteger(vehicle.count) || vehicle.count < 0)))) {
+        throw new Error('Liste de transports invalide.');
+    }
+    if (!Array.isArray(draft.localPeople) || draft.localPeople.some(person => !isRecord(person)
+        || typeof person.id !== 'string' || typeof person.name !== 'string' || typeof person.role !== 'string'
+        || !Object.hasOwn(residenceLabels, person.group) || typeof person.origin !== 'string'
+        || (person.present != null && typeof person.present !== 'boolean'))) {
+        throw new Error('Liste de personnel invalide.');
+    }
+    if (!Array.isArray(draft.extraInfo.hireEntries) || draft.extraInfo.hireEntries.some(entry =>
+        !isRecord(entry) || !['OUVRIER', 'ÉQUIPE'].includes(entry.type) || typeof entry.team !== 'string' || !countPeople(entry.count))) {
+        throw new Error('Liste d’embauches invalide.');
+    }
     for (const teams of [draft.teams, draft.halfTeams]) {
         if (!Array.isArray(teams)) throw new Error('Liste d’équipes invalide.');
         for (const team of teams) {
@@ -126,7 +182,7 @@ function normaliseDraft(value) {
             }
             team.ops ??= [];
             if (!Array.isArray(team.ops)) throw new Error('Opérations invalides.');
-            for (const key of ['startT', 'endT', 'matricule', 'depart', 'vehicleType', 'transportMode', 'serre']) {
+            for (const key of ['startT', 'endT', 'matricule', 'depart', 'vehicleType', 'transportMode', 'serre', 'id', 'nameKind', 'transportId']) {
                 if (team[key] !== undefined && typeof team[key] !== 'string') throw new Error('Information d’équipe invalide.');
             }
             if (team.showInTransport !== undefined && typeof team.showInTransport !== 'boolean') throw new Error('Transport invalide.');
@@ -261,7 +317,8 @@ function hasDraftInformation(draft) {
     const defaults = newDraft();
     return hasDailyEntries(draft) || draft.teams.length > 0 || draft.halfTeams.length > 0
         || Object.values(draft.headerInfo).some(text => text.trim()) || draft.customOps.length > 0
-        || draft.customLocations.length > 0 || draft.copyrightText !== defaults.copyrightText
+        || draft.customLocations.length > 0 || draft.transports.length > 0 || draft.localPeople.length > 0
+        || draft.copyrightText !== defaults.copyrightText
         || draft.includeHalfDayInRecap !== defaults.includeHalfDayInRecap
         || Object.keys(draft).some(key => !Object.hasOwn(defaults, key));
 }
@@ -277,6 +334,8 @@ function currentReport(draft = appData) {
 function clearedDraft(draft) {
     const next = cloneData(draft);
     next.inputs = {};
+    for (const vehicle of next.transports) vehicle.count = null;
+    for (const person of next.localPeople) person.present = false;
     for (const team of [...next.teams, ...next.halfTeams]) for (const operation of team.ops) operation.count = 0;
     for (const team of next.halfTeams) { team.startT = ''; team.endT = ''; }
     next.extraInfo = newDraft().extraInfo;
@@ -330,7 +389,7 @@ function init() {
     }
 
     const locations = document.getElementById('mov-loc');
-    for (let number = 1; number <= 36; number++) locations.add(new Option('Q' + number));
+    for (let number = 1; number <= 36; number++) locations.add(new Option('Q' + String(number).padStart(2, '0')));
     locations.add(new Option('Autre…', 'Autre'));
     for (const [selectId, inputId] of [['mov-loc', 'mov-loc-custom'], ['mov-type', 'mov-type-custom']]) {
         document.getElementById(selectId).addEventListener('change', event => {
@@ -355,12 +414,13 @@ function refreshDraftView() {
     renderHeaderInfo();
     renderIndividualInputs();
     renderExtraInfoInputs();
+    refreshCatalog();
     renderTeams('full');
     renderTeams('half');
 }
 
 function updateCopyright(val) { appData.copyrightText = val; saveAndCalc(); updateCopyrightDisplay(); }
-function updateCopyrightDisplay() { document.getElementById('copyright-footer').innerText = appData.copyrightText ? `VBF 01 | Dev by ${appData.copyrightText}` : ''; }
+function updateCopyrightDisplay() { document.getElementById('copyright-footer').innerText = appData.copyrightText || ''; }
 function updateGlobalProduction(val) { appData.globalProduction = parseFloat(val) || 0; saveAndCalc(); }
 function toggleHalfDayRecap(isChecked) {
     appData.includeHalfDayInRecap = isChecked;
@@ -375,8 +435,8 @@ function renderHeaderInfo() {
     document.getElementById('head-company').value = appData.headerInfo.company || "";
     document.getElementById('head-domaine').value = appData.headerInfo.domaine || "";
     document.getElementById('disp-societe').innerText = appData.headerInfo.societe || "SOCIÉTÉ";
-    document.getElementById('disp-company').innerText = appData.headerInfo.company || "Company";
-    document.getElementById('disp-domaine').innerText = appData.headerInfo.domaine || "Domaine";
+    document.getElementById('disp-company').innerText = appData.headerInfo.company || "Service / unité";
+    document.getElementById('disp-domaine').innerText = appData.headerInfo.domaine || "Code de la ferme";
 }
 function toggleHeaderEdit() {
     const summary = document.getElementById('header-display');
@@ -393,7 +453,7 @@ function toggleHeaderEdit() {
 function saveHeaderInfo() {
     appData.headerInfo.societe = document.getElementById('head-societe').value;
     appData.headerInfo.company = document.getElementById('head-company').value;
-    appData.headerInfo.domaine = document.getElementById('head-domaine').value;
+    appData.headerInfo.domaine = reportDomain({ domaine: document.getElementById('head-domaine').value.trim() });
     saveAndCalc(); renderHeaderInfo(); toggleHeaderEdit();
 }
 
@@ -412,8 +472,11 @@ function renderExtraInfoInputs() {
         `<div class="mov-item"><span>${label} : ${escapeHTML(text.replace(/^.*? : /, ''))}</span>
         <button type="button" class="icon-button mov-remove" aria-label="Supprimer le mouvement" onclick="removeMovement('${type}', ${index})">×</button></div>`
     ).join('');
+    const hires = appData.extraInfo.hireEntries.map(entry =>
+        `Embauche : ${entry.count} personne(s) · ${entry.type === 'ÉQUIPE' ? 'Équipe complète' : 'Renfort'}${entry.team ? ' · ' + entry.team : ''}`);
     container.innerHTML = rows(appData.extraInfo.transfers, 'transfert', 'Transfert')
-        + rows(appData.extraInfo.strangers, 'etranger', 'Étranger');
+        + rows(appData.extraInfo.strangers, 'etranger', 'Étrangers')
+        + rows(hires, 'hire', 'Embauche');
 }
 function renderExtraInfoSummary() {
     for (const [id, entries, fallback] of [
@@ -427,6 +490,8 @@ function renderExtraInfoSummary() {
     document.getElementById('sum-emb-ancien').innerText = appData.extraInfo.hires.ancien || 0;
     document.getElementById('sum-emb-nouveau').innerText = appData.extraInfo.hires.nouveau || 0;
     document.getElementById('sum-emb-af').innerText = appData.extraInfo.hires.af || 0;
+    document.getElementById('summary-hires').innerHTML = appData.extraInfo.hireEntries.map(entry =>
+        `<div>${escapeHTML(entry.team || (entry.type === 'ÉQUIPE' ? 'Équipe complète' : 'Nouvelles recrues'))} · ${entry.count} personne(s)</div>`).join('');
 }
 
 function renderTeams(mode) {
@@ -449,10 +514,13 @@ function renderTeam(team, mode, index) {
     const total = team.ops.reduce((sum, op) => sum + (parseInt(op.count) || 0), 0);
     const duration = mode === 'half' ? calcDuration(team.startT, team.endT) : '';
     const transport = team.transportMode || 'transport';
-    const transportLabels = { transport: 'Transport', secteur: 'Secteur', douar: 'Douar' };
+    const transportLabels = { transport: 'Transport', ...residenceLabels };
+    const linked = appData.transports.find(vehicle => vehicle.id === team.transportId);
     const formId = `team-edit-${mode}-${index}`;
     const call = `'${mode}', ${index}`;
-    const transportInfo = [transportLabels[transport], team.vehicleType, team.matricule, team.depart, team.serre]
+    const matricule = formatTransportMatricule(team.matricule);
+    const transportInfo = [transportLabels[transport], linked?.name, linked?.vehicleType || team.vehicleType,
+        linked?.matricule || matricule, linked?.depart || team.depart, team.serre]
         .filter(Boolean).map(escapeHTML).join(' · ');
     const times = mode === 'half' ? `<div class="time-inputs">
         <label>Début<input type="time" name="startT" value="${escapeHTML(team.startT)}" onchange="updateTeamTime(${index}, 'startT', this.value)"></label>
@@ -460,8 +528,8 @@ function renderTeam(team, mode, index) {
     </div>` : '';
     const operations = team.ops.map((op, opIndex) => `
         <div class="op-row">
-            <span>${escapeHTML(op.name)}</span>
-            <div><input type="number" inputmode="numeric" class="op-input" aria-label="Effectif · ${escapeHTML(op.name)}" value="${escapeHTML(op.count)}" onchange="updateOpCount(${call}, ${opIndex}, this.value)">
+            <span>${escapeHTML(op.name)}${operationOrigin(op) ? `<small class="muted op-origin">${escapeHTML(operationOrigin(op))}</small>` : ''}</span>
+            <div><input type="number" min="0" step="1" inputmode="numeric" class="op-input" aria-label="Effectif · ${escapeHTML(op.name)}" value="${escapeHTML(op.count)}" onchange="updateOpCount(${call}, ${opIndex}, this.value)">
                 <button type="button" class="icon-button op-delete" aria-label="Supprimer l’opération" onclick="removeOp(${call}, ${opIndex})">×</button></div>
         </div>`).join('');
 
@@ -476,25 +544,47 @@ function renderTeam(team, mode, index) {
         </div>
         <p class="team-info-display">${transportInfo}${team.showInTransport === false ? ' · Masquée dans le récapitulatif' : ''}</p>
         <form id="${formId}" class="team-edit-form stack" hidden onsubmit="event.preventDefault(); saveTeamDetails(${call}, this)">
-            <label>Nom de l’équipe<input name="name" type="text" value="${name}" required></label>
-            <label>Mode de transport<select name="transportMode" onchange="this.form.querySelector('.edit-row').hidden = this.value !== 'transport'">
+            <label>Nommer l’équipe par<select name="nameKind" onchange="this.form.querySelector('[data-name-label]').textContent = teamNameLabels[this.value]">
+                ${Object.entries(teamNameLabels).map(([value, label]) => `<option value="${value}" ${team.nameKind === value ? 'selected' : ''}>${escapeHTML(label)}</option>`).join('')}
+            </select></label>
+            <label><span data-name-label>${teamNameLabels[team.nameKind] || teamNameLabels.team}</span><input name="name" type="text" value="${name}" required></label>
+            <label>Origine / transport<select name="transportMode" onchange="updateTeamTransportFields(this.form)">
                 ${Object.entries(transportLabels).map(([value, label]) => `<option value="${value}" ${transport === value ? 'selected' : ''}>${label}</option>`).join('')}
             </select></label>
-            <div class="edit-row" ${transport !== 'transport' ? 'hidden' : ''}>
+            <label data-transport-select ${transport !== 'transport' ? 'hidden' : ''}>Transport par défaut<select name="transportId" onchange="updateTeamTransportFields(this.form)">${vehicleOptions(team.transportId)}</select></label>
+            <div class="edit-row" ${transport !== 'transport' || linked ? 'hidden' : ''}>
                 <label>Véhicule<input type="text" name="vehicleType" list="vehicle-list" value="${escapeHTML(team.vehicleType)}"></label>
-                <label>Matricule<input type="text" name="matricule" value="${escapeHTML(team.matricule)}"></label>
+                <label>Matricule<input type="text" name="matricule" dir="ltr" placeholder="XXXXX | X | XX" value="${escapeHTML(matricule)}" onblur="this.value = formatTransportMatricule(this.value)"></label>
                 <label>Départ<input type="text" name="depart" value="${escapeHTML(team.depart)}"></label>
             </div>
             <label>Lieu / serre<input type="text" name="serre" list="location-list" value="${escapeHTML(team.serre)}"></label>
             <label class="check-row"><input type="checkbox" name="showInTransport" ${team.showInTransport !== false ? 'checked' : ''}> Afficher dans le récapitulatif des transports</label>
             <div class="inline-actions">
-                <button type="button" class="btn btn-secondary" onclick="this.form.reset(); this.form.querySelector('.edit-row').hidden = this.form.elements.transportMode.value !== 'transport'; toggleTeamEdit(this.closest('.team-card').querySelector('.edit-icon'))">Annuler</button>
+                <button type="button" class="btn btn-secondary" onclick="this.form.reset(); updateTeamTransportFields(this.form); this.form.querySelector('[data-name-label]').textContent = teamNameLabels[this.form.elements.nameKind.value]; toggleTeamEdit(this.closest('.team-card').querySelector('.edit-icon'))">Annuler</button>
                 <button type="submit" class="btn btn-primary">Enregistrer</button>
             </div>
         </form>
         ${times}<div class="team-body">${operations}</div>
         <button type="button" class="btn btn-add" onclick="openOpModal(${call})">+ Opération</button>
     </article>`;
+}
+
+function operationOrigin(op) {
+    const source = op.source || '';
+    if (source.startsWith('vehicle:')) {
+        const vehicle = appData.transports.find(entry => entry.id === source.slice(8));
+        return vehicle ? vehicleLabel(vehicle) : '';
+    }
+    if (source.startsWith('team:')) {
+        return [...appData.teams, ...appData.halfTeams].find(team => team.id === source.slice(5))?.name || '';
+    }
+    return source;
+}
+
+function updateTeamTransportFields(form) {
+    const transport = form.elements.transportMode.value === 'transport';
+    form.querySelector('[data-transport-select]').hidden = !transport;
+    form.querySelector('.edit-row').hidden = !transport || Boolean(form.elements.transportId.value);
 }
 
 function toggleTeamEdit(button) {
@@ -513,8 +603,23 @@ function saveTeamDetails(mode, index, form) {
         form.elements.name.focus();
         return;
     }
-    for (const key of ['transportMode', 'vehicleType', 'matricule', 'depart', 'serre']) team[key] = values.get(key);
+    for (const key of ['transportMode', 'vehicleType', 'depart', 'serre']) team[key] = values.get(key);
+    team.matricule = formatTransportMatricule(values.get('matricule'));
+    const previousName = team.name;
     team.name = name;
+    team.id ||= crypto.randomUUID();
+    team.nameKind = values.get('nameKind');
+    if (team.transportMode === 'transport') {
+        const chosen = values.get('transportId');
+        team.transportId = chosen || (team.matricule || team.depart || team.vehicleType
+            ? '' : getTeamDefaultTransport(team.nameKind, name, ''));
+    } else team.transportId = '';
+    if (name !== previousName && ![...appData.teams, ...appData.halfTeams].some(other => other !== team && other.name === previousName)) {
+        for (const other of [...appData.teams, ...appData.halfTeams]) {
+            for (const op of other.ops) if (op.source === previousName) op.source = 'team:' + team.id;
+        }
+    }
+    refreshCatalog();
     team.showInTransport = values.has('showInTransport');
     if (team.serre && !DEFAULT_LOCATIONS.includes(team.serre) && !appData.customLocations.includes(team.serre)) {
         appData.customLocations.push(team.serre);
@@ -526,13 +631,18 @@ function saveTeamDetails(mode, index, form) {
     document.querySelector(`[aria-controls="${formId}"]`).focus();
 }
 
+function isHarvestOperation(name) {
+    const normalized = name.toLocaleLowerCase('fr');
+    return normalized.includes('récolte') && !normalized.startsWith('charge et décharge');
+}
+
 function renderProductionInputs() {
     const container = document.getElementById('rendement-inputs-list');
     if(!container) return;
     container.innerHTML = '';
     const activeSerres = new Set();
     [...appData.teams, ...appData.halfTeams].forEach(t => {
-        if(t.serre && t.ops && t.ops.some(op => op.name.toLowerCase().includes("récolte"))) {
+        if(t.serre && t.ops && t.ops.some(op => isHarvestOperation(op.name))) {
             activeSerres.add(t.serre);
         }
     });
@@ -564,33 +674,69 @@ function updateProductionData(serre, val) { appData.productionData[serre] = pars
 function updateIndividualInput(label, val) { appData.inputs[label] = parseInt(val) || 0; saveAndCalc(); }
 function updateEmbauche(type, val) { appData.extraInfo.hires[type] = parseInt(val) || 0; saveAndCalc(); }
 
+function updateMovementFields() {
+    const hiring = movMode === 'hire';
+    const type = document.getElementById('mov-type').value;
+    document.getElementById('mov-team-field').hidden = !hiring && type !== 'ÉQUIPE';
+    document.getElementById('mov-team-label').textContent = hiring && type !== 'ÉQUIPE' ? 'Équipe existante' : 'Nom de l’équipe';
+    document.getElementById('mov-qty-label').textContent = !hiring && type === 'ÉQUIPE' ? 'Nombre d’équipes' : 'Nombre de personnes';
+    document.getElementById('mov-loc-field').hidden = hiring;
+}
+
 function openMovementModal(mode) {
     movMode = mode;
     const dialog = document.getElementById('movementModal');
     dialog.querySelector('form').reset();
-    document.getElementById('mov-modal-title').textContent = mode === 'transfert' ? 'Transfert' : 'Arrivée externe';
+    document.getElementById('mov-modal-title').textContent = { transfert: 'Transféré', etranger: 'Étrangers', hire: 'Embauche' }[mode];
     document.getElementById('mov-label-loc').textContent = mode === 'transfert' ? 'Destination' : 'Provenance';
     document.getElementById('mov-type-custom').hidden = true;
     document.getElementById('mov-loc-custom').hidden = true;
+    const type = document.getElementById('mov-type');
+    for (const option of type.options) option.hidden = mode === 'hire' && !['OUVRIER', 'ÉQUIPE'].includes(option.value);
+    type.options[0].textContent = mode === 'hire' ? 'Personnes dans une équipe existante' : 'Personne(s)';
+    type.options[1].textContent = mode === 'hire' ? 'Équipe complète' : 'Équipe(s)';
+    updateMovementFields();
     dialog.showModal();
 }
+
 function closeMovModal() { document.getElementById('movementModal').close(); }
 
 function confirmMovement() {
-    let type = document.getElementById('mov-type').value; if(type === 'Autre') type = document.getElementById('mov-type-custom').value.trim();
-    const count = document.getElementById('input-mov-qty').value;
-    let loc = document.getElementById('mov-loc').value; if(loc === 'Autre') loc = document.getElementById('mov-loc-custom').value.trim();
-    if(!type || !count || !loc) { alert("Remplir tous les champs"); return; }
-    let typeStr = type; if(parseInt(count) > 1 && !type.endsWith('S') && type !== "Autre") typeStr += "S";
-    let resultStr = movMode === 'transfert' ? `Transfert : ${count} ${typeStr} Vers ${loc}` : `Étranger : ${count} ${typeStr} Du ${loc}`;
-    if(movMode === 'transfert') appData.extraInfo.transfers.push(resultStr); else appData.extraInfo.strangers.push(resultStr);
-    closeMovModal(); renderExtraInfoInputs(); renderExtraInfoSummary(); saveAndCalc();
+    const selectedType = document.getElementById('mov-type').value;
+    const type = selectedType === 'Autre' ? document.getElementById('mov-type-custom').value.trim() : selectedType;
+    const count = countPeople(document.getElementById('input-mov-qty').value);
+    const team = document.getElementById('mov-team-name').value.trim();
+    if (!type || !count) return;
+    if (movMode === 'hire') {
+        appData.extraInfo.hireEntries.push({ type, count, team });
+    } else {
+        const selectedLoc = document.getElementById('mov-loc').value;
+        const loc = selectedLoc === 'Autre' ? document.getElementById('mov-loc-custom').value.trim() : selectedLoc;
+        if (!loc) {
+            document.getElementById('mov-loc-custom').focus();
+            return;
+        }
+        const unit = count > 1 && !type.endsWith('S') ? type + 'S' : type;
+        const note = selectedType === 'ÉQUIPE' && team ? ' · ' + team : '';
+        if (movMode === 'transfert') appData.extraInfo.transfers.push(`Transféré : ${count} ${unit} Vers ${loc}${note}`);
+        else appData.extraInfo.strangers.push(`Étrangers : ${count} ${unit} De ${loc}${note}`);
+    }
+    closeMovModal();
+    renderExtraInfoInputs();
+    saveAndCalc();
 }
-function removeMovement(type, idx) { if(!confirm("Supprimer ?")) return; if(type === 'transfert') appData.extraInfo.transfers.splice(idx, 1); else appData.extraInfo.strangers.splice(idx, 1); renderExtraInfoInputs(); renderExtraInfoSummary(); saveAndCalc(); }
+
+function removeMovement(type, index) {
+    if (!confirm('Supprimer ce mouvement ?')) return;
+    const key = { transfert: 'transfers', etranger: 'strangers', hire: 'hireEntries' }[type];
+    appData.extraInfo[key].splice(index, 1);
+    renderExtraInfoInputs();
+    saveAndCalc();
+}
 
 function updateOpCount(mode, teamIdx, opIdx, value) {
     const team = (mode === 'full' ? appData.teams : appData.halfTeams)[teamIdx];
-    team.ops[opIdx].count = parseInt(value) || 0;
+    team.ops[opIdx].count = countPeople(value);
     const container = document.getElementById(mode === 'full' ? 'teams-container' : 'half-teams-container');
     const card = container.querySelector(`[aria-controls="team-edit-${mode}-${teamIdx}"]`).closest('.team-card');
     card.querySelector('.count-badge').textContent = team.ops.reduce((sum, op) => sum + op.count, 0) + ' pers.';
@@ -601,6 +747,8 @@ function promptAddTeam(mode) {
     teamMode = mode;
     const dialog = document.getElementById('teamModal');
     dialog.querySelector('form').reset();
+    document.getElementById('new-team-label').textContent = teamNameLabels.team;
+    document.getElementById('new-team-transport').innerHTML = vehicleOptions('');
     dialog.showModal();
 }
 
@@ -608,8 +756,11 @@ function confirmAddTeam() {
     const name = document.getElementById('new-team-name').value.trim();
     if (!name) return;
     const type = document.getElementById('new-team-type').value;
-    const team = { name, type, ops: [], startT: '', endT: '', matricule: '', depart: '',
-        vehicleType: '', transportMode: 'transport', serre: '', showInTransport: true };
+    const nameKind = document.getElementById('new-team-kind').value;
+    const transportId = getTeamDefaultTransport(nameKind, name, document.getElementById('new-team-transport').value);
+    const team = { id: crypto.randomUUID(), name, nameKind, transportId, type, ops: [], startT: '', endT: '',
+        matricule: '', depart: '', vehicleType: '', transportMode: 'transport', serre: '', showInTransport: true };
+    refreshCatalog();
     (teamMode === 'full' ? appData.teams : appData.halfTeams).push(team);
     document.getElementById('teamModal').close();
     renderTeams(teamMode);
@@ -641,7 +792,16 @@ function openOpModal(mode, teamIdx) {
     const sourceSelect = document.getElementById('op-source-select');
     sourceSelect.innerHTML = '<option value="">Cette équipe (Par défaut)</option>';
     const allTeams = [...appData.teams, ...appData.halfTeams];
-    allTeams.forEach(t => { const opt = document.createElement('option'); opt.value = t.name; opt.innerText = t.name; sourceSelect.appendChild(opt); });
+    const transportGroup = document.createElement('optgroup');
+    transportGroup.label = 'Véhicules';
+    for (const vehicle of appData.transports) {
+        transportGroup.append(new Option(vehicleLabel(vehicle), 'vehicle:' + vehicle.id));
+    }
+    sourceSelect.append(transportGroup);
+    const teamGroup = document.createElement('optgroup');
+    teamGroup.label = 'Transport ou résidence d’une équipe';
+    for (const team of allTeams) teamGroup.append(new Option(team.name, team.id ? 'team:' + team.id : team.name));
+    sourceSelect.append(teamGroup);
 
     document.getElementById('opModal').showModal();
     document.getElementById('search-box').focus();
@@ -693,7 +853,7 @@ function useCustomOp() {
 }
 
 function confirmAddOp() {
-    const count = parseInt(document.getElementById('input-op-qty').value);
+    const count = countPeople(document.getElementById('input-op-qty').value);
     if(isNaN(count) || count <= 0) { alert("Veuillez entrer un nombre valide."); return; }
     const customCat = document.getElementById('op-cat-select').value;
     const sourceVal = document.getElementById('op-source-select').value;
@@ -720,7 +880,6 @@ function calculateStats(render = true) {
     let recStats = { mar: { rec: 0, deg: 0, enc: 0 }, afr: { rec: 0, deg: 0, enc: 0 } };
     let recTeamsMaroc = []; let recTeamsAfricain = [];
     let africainTeamsList = []; let africainSum = 0;
-    let transportList = [], sansTransList = [], transTotal = {count:0, ppl:0};
     let rendementData = Object.create(null); let globalRecolteWorkers = 0; let activeSerresCount = 0;
 
     function processTeam(team, isHalfDay) {
@@ -752,7 +911,7 @@ function calculateStats(render = true) {
                 }
             }
 
-            if (opName.includes("récolte")) {
+            if (isHarvestOperation(opName)) {
                 hasRecolteOp = true;
                 teamRec += op.count;
                 if (!skipMainStats) {
@@ -778,32 +937,12 @@ function calculateStats(render = true) {
         }
     }
 
-    let transportCounts = Object.create(null);
-    [...appData.teams, ...appData.halfTeams].forEach(t => transportCounts[t.name] = 0);
-    let teamsForTransport = appData.teams.slice();
-    if (appData.includeHalfDayInRecap) teamsForTransport = teamsForTransport.concat(appData.halfTeams);
-
-    teamsForTransport.forEach(t => {
-        if(t.ops) {
-            t.ops.forEach(op => {
-                let target = op.source && op.source !== "" ? op.source : t.name;
-                if (transportCounts[target] !== undefined) transportCounts[target] += op.count;
-            });
-        }
-    });
-
-    teamsForTransport.forEach(t => {
-        let count = transportCounts[t.name] || 0;
-        if (count > 0 && t.showInTransport !== false) {
-             const tm = t.transportMode || 'transport';
-             if (tm === 'transport') {
-                transportList.push({ name: t.name, mat: t.matricule || 'N/A', dep: t.depart || 'N/A', type: t.vehicleType || 'N/A', count: count });
-                transTotal.count++; transTotal.ppl += count;
-             } else {
-                sansTransList.push({ name: t.name, mode: tm, count: count });
-             }
-        }
-    });
+    const transportTeams = appData.includeHalfDayInRecap ? [...appData.teams, ...appData.halfTeams] : appData.teams;
+    const transport = collectTransports(appData, transportTeams);
+    const transportList = transport.vehicles;
+    const sansTransList = transport.residences;
+    const transportCounts = transport.teamCounts;
+    const transTotal = { count: transportList.length, ppl: transportList.reduce((sum, row) => sum + row.count, 0) };
 
     if(appData.teams) appData.teams.forEach(t => processTeam(t, false));
     if(appData.halfTeams) appData.halfTeams.forEach(t => processTeam(t, true));
@@ -832,18 +971,21 @@ function calculateStats(render = true) {
     });
     safeText('africain-sum-total', africainSum);
 
-    if (render) document.querySelectorAll('#transport-summary-card').forEach(transCard => {
-        const transListDOM = transCard.querySelector('#transport-summary-list');
-        const sansTransListDOM = transCard.querySelector('#sans-transport-list');
-        if(transListDOM && sansTransListDOM) {
-            transListDOM.innerHTML = ''; sansTransListDOM.innerHTML = '';
-            if(sansTransList.length > 0) { sansTransListDOM.innerHTML = '<div class="hd-sum-group-title">SANS TRANSPORT</div>'; sansTransList.forEach(t => { let icon = t.mode === 'secteur' ? '🏠' : '🚶'; sansTransListDOM.innerHTML += `<div class="hd-sum-item"><span>${icon} ${escapeHTML(t.name)}</span> <span class="hd-sum-data">${t.count}</span></div>`; }); }
-            if(transportList.length > 0) { transportList.forEach(t => { transListDOM.innerHTML += `<li class="hd-sum-item" style="flex-direction:column; align-items:flex-start;"><div style="width:100%; display:flex; justify-content:space-between;"><span style="font-weight:bold;">${escapeHTML(t.name)}</span> <span class="hd-sum-data">${t.count}</span></div><div style="font-size:0.8em; color:var(--text-muted); width:100%;">${escapeHTML(t.type)} | ${escapeHTML(t.mat)} | ${escapeHTML(t.dep)}</div></li>`; }); }
-            else { transListDOM.innerHTML = '<li style="text-align:center; color:var(--text-muted);">Aucun transport</li>'; }
-        }
-    });
+    const presentPeople = appData.localPeople.filter(person => person.present);
+    const residenceRows = presentPeople.map(person => ({ ...person, mode: person.group }));
+    const residents = residenceRows.filter(person => person.mode === 'secteur');
+    const personLine = person => `<li class="hd-sum-item"><span>${escapeHTML(person.name)}${person.origin ? `<small class="muted op-origin">Venu de ${escapeHTML(person.origin)}</small>` : ''}</span><span>${escapeHTML(person.role || person.count || '')}</span></li>`;
+    safeHTML('residents-summary-list', residents.map(personLine).join('') || '<li class="muted">Aucune présence cochée</li>');
+    safeHTML('sans-transport-list', Object.entries(residenceLabels).map(([mode, label]) => {
+        const rows = [...residenceRows, ...sansTransList].filter(person => person.mode === mode);
+        return `<h3 class="hd-sum-group-title">${label}</h3><ul class="hd-sum-list">${rows.map(personLine).join('') || '<li class="muted">—</li>'}</ul>`;
+    }).join(''));
+    safeHTML('day-workforce', atlasWorkforce(s).map(([label, count]) => `<dt>${label}</dt><dd>${count}</dd>`).join(''));
+    safeHTML('transport-summary-list', transportList.map(row => `<li class="hd-sum-item">
+        <span>${escapeHTML(row.name || row.type || 'Transport')}<small class="muted op-origin">${[row.mat, row.dep].filter(Boolean).map(escapeHTML).join(' · ')}</small></span>
+        <span class="hd-sum-data">${row.count}</span></li>`).join('') || '<li class="muted">Aucun transport</li>');
     safeText('trans-sum-count', transTotal.count); safeText('trans-sum-people', transTotal.ppl);
-    safeText('transport-card-total', `${transTotal.count} équipe(s) · ${transTotal.ppl} personne(s)`);
+    safeText('transport-card-total', `${transTotal.count} transport(s) · ${transTotal.ppl} personne(s)`);
 
     if (render) document.querySelectorAll('#rec-summary-list').forEach(recList => {
         recList.innerHTML = '';
@@ -881,7 +1023,7 @@ function calculateStats(render = true) {
             const opName = (op.name || "").toLowerCase();
             if (opName.includes("encadrement")) h_enc += op.count; else h_mo += op.count;
             if (!h_ops_totals[op.name]) h_ops_totals[op.name] = 0; h_ops_totals[op.name] += op.count;
-            if (opName.includes("récolte")) hd_stats.rec += op.count; if (opName.includes("dégagement")) hd_stats.deg += op.count; if (opName.includes("encadrement")) hd_stats.enc += op.count;
+            if (isHarvestOperation(opName)) hd_stats.rec += op.count; if (opName.includes("dégagement")) hd_stats.deg += op.count; if (opName.includes("encadrement")) hd_stats.enc += op.count;
         });
         let timeForSort = team.startT ? team.startT : "99:99";
         let timeDisplay = team.startT ? team.startT : "--:--";
@@ -922,7 +1064,14 @@ function calculateStats(render = true) {
         yieldPerPerson: globalAvg,
         includeHalfDay: appData.includeHalfDayInRecap
     });
-    return { full: s, half: { mo: h_mo, enc: h_enc, count: activeHdTeamsCount, ops: h_ops_totals }, header: appData.headerInfo, extra: appData.extraInfo, globalOps: globalOps, transportCounts: transportCounts, rendement: rendementData };
+    return {
+        full: s, half: { mo: h_mo, enc: h_enc, count: activeHdTeamsCount, ops: h_ops_totals },
+        header: appData.headerInfo, extra: appData.extraInfo, globalOps, transportCounts,
+        transportList, sansTransList, rendement: rendementData, globalRecolteWorkers,
+        halfRows: hdTeamsList, halfDetails: hd_stats,
+        harvest: { maroc: recTeamsMaroc, africain: recTeamsAfricain },
+        africanTeams: africainTeamsList
+    };
 }
 
 function saveAndCalc() {
@@ -954,7 +1103,8 @@ function hasDailyEntries(draft = appData) {
         || [...draft.teams, ...draft.halfTeams].some(team => team.ops.some(operation => Number(operation.count)))
         || draft.halfTeams.some(team => team.startT || team.endT)
         || draft.extraInfo.transfers.length > 0 || draft.extraInfo.strangers.length > 0
-        || Object.values(draft.extraInfo.hires).some(Number);
+        || draft.extraInfo.hireEntries.length > 0 || Object.values(draft.extraInfo.hires).some(Number)
+        || draft.transports.some(vehicle => countPeople(vehicle.count)) || draft.localPeople.some(person => person.present);
 }
 
 function archiveDay(date, rollingOver = false) {
@@ -1027,7 +1177,6 @@ function generateReportHTML(date, data) {
     const hi = raw.headerInfo || {};
     const ex = raw.extraInfo || { transfers:[], strangers:[], hires:{ancien:0,nouveau:0,af:0} };
     const gOps = (data.stats && data.stats.globalOps) ? data.stats.globalOps : {};
-    const tCounts = (data.stats && data.stats.transportCounts) ? data.stats.transportCounts : {};
     const total = (s.m_mo||0)+(s.m_ff||0)+(s.m_pf||0)+(s.m_gard||0)+(s.a_mo||0)+(s.a_enc||0);
 
     let transList = ex.transfers && ex.transfers.length ? ex.transfers.map(t=>`<li>${escapeHTML(t)}</li>`).join('') : '<li>-</li>';
@@ -1035,20 +1184,15 @@ function generateReportHTML(date, data) {
 
     let opsGrid = ""; let opsTotal = 0; for (const [key, val] of Object.entries(gOps)) { opsTotal += val; opsGrid += `<div class="rep-ops-item"><span>${escapeHTML(key)}</span><span>${val}</span></div>`; }
 
-    let transportGrid = ""; const allTeams = [...(raw.teams || []), ...(raw.halfTeams || [])];
-    if(allTeams.length > 0) { allTeams.forEach(t => {
-        const count = Object.hasOwn(tCounts, t.name) ? tCounts[t.name] : 0;
-        const show = t.showInTransport !== undefined ? t.showInTransport : true;
-        if(count > 0 && show !== false) {
-            const loc = t.depart ? t.depart : (t.startT ? t.startT : '-'); const tm = t.transportMode || 'transport'; let typeDisplay = ''; if(tm !== 'transport') typeDisplay = tm === 'secteur' ? '(SECTEUR)' : '(DOUAR)'; else typeDisplay = t.vehicleType || '';
-            transportGrid += `<div class="rep-team-card"><div class="rep-team-name"><span>${escapeHTML(t.name)}</span><span>${count}</span></div><div class="rep-team-detail">${escapeHTML(typeDisplay)} | ${escapeHTML(t.matricule || '-')} | ${escapeHTML(loc)}</div></div>`;
-        }
-    }); }
+    let transportGrid = atlasTransportRows(raw, data.stats || {}).map(row =>
+        `<div class="rep-team-card"><div class="rep-team-name"><span>${escapeHTML(row.name || row.type)}</span><span>${countPeople(row.count)}</span></div>
+        <div class="rep-team-detail">${escapeHTML(row.type)} · <bdi dir="ltr">${escapeHTML(formatTransportMatricule(row.mat))}</bdi> · ${escapeHTML(row.dep)}</div></div>`
+    ).join('');
     if (transportGrid === "") transportGrid = '<div style="grid-column:1/-1;text-align:center;color:#ccc;">Aucune équipe</div>';
 
-    const copyText = raw.copyrightText || "@hm.chb";
+    const copyText = raw.copyrightText || "";
 
-    return `<div class="report-wrapper"><div class="rep-header"><h2>${escapeHTML(hi.societe || 'SOCIÉTÉ')}</h2><p>${escapeHTML(hi.company)} - ${escapeHTML(hi.domaine)}</p><div class="rep-date">RAPPORT DU : ${escapeHTML(date)}</div></div><div class="rep-total-box">EFFECTIF TOTAL : ${total}</div><div class="rep-top-grid"><div class="rep-box"><div class="rep-box-title">RÉCAPITULATIF</div><div class="rep-box-content"><table class="rep-table"><tr><td>MAROC (MO)</td><td class="rep-val">${s.m_mo||0}</td></tr><tr><td>MAROC (FF)</td><td class="rep-val">${s.m_ff||0}</td></tr><tr><td>MAROC (PF)</td><td class="rep-val">${s.m_pf||0}</td></tr><tr><td>MAROC (Gardiens)</td><td class="rep-val">${s.m_gard||0}</td></tr><tr><td>AFRIQUE (MO)</td><td class="rep-val">${s.a_mo||0}</td></tr><tr><td>AFRIQUE (ENC)</td><td class="rep-val">${s.a_enc||0}</td></tr></table></div></div><div class="rep-box"><div class="rep-box-title">RH & MOUVEMENTS</div><div class="rep-box-content"><div class="rep-hr-group"><div class="rep-hr-label">EMBAUCHE</div><ul class="rep-hr-list"><li>Anc: ${ex.hires?.ancien||0}, Nouv: ${ex.hires?.nouveau||0}, AF: ${ex.hires?.af||0}</li></ul></div><div class="rep-hr-group"><div class="rep-hr-label">TRANSFERTS</div><ul class="rep-hr-list">${transList}</ul></div><div class="rep-hr-group"><div class="rep-hr-label">ETRANGERS</div><ul class="rep-hr-list">${stranList}</ul></div></div></div><div class="rep-box"><div class="rep-box-title">DEMI-JOURNÉE</div><div class="rep-box-content"><table class="rep-table"><tr><td>Nbr Équipes</td><td class="rep-val">${h.count||0}</td></tr><tr><td>Main d'Oeuvre</td><td class="rep-val">${h.mo||0}</td></tr><tr><td>Encadrement</td><td class="rep-val">${h.enc||0}</td></tr><tr><td>Total Pers.</td><td class="rep-val">${(h.enc||0)+(h.mo||0)}</td></tr></table></div></div></div><div class="rep-trans-title">DÉTAILS DES OPÉRATIONS (GLOBAL)</div><div class="rep-ops-grid">${opsGrid || '<div style="grid-column:1/-1;text-align:center;">Aucune opération</div>'}</div><div style="text-align:right; font-weight:bold; font-size:12px; margin-bottom:15px; padding-right:10px;">TOTAL OPÉRATIONS : ${opsTotal}</div><div class="rep-trans-title">DÉTAILS TRANSPORT & ÉQUIPES</div><div class="rep-trans-grid">${transportGrid}</div><div class="rep-footer">VBF 01 | Dev by ${escapeHTML(copyText)}</div></div>`;
+    return `<div class="report-wrapper"><div class="rep-header"><h2>${escapeHTML(hi.societe || 'SOCIÉTÉ')}</h2><p>${escapeHTML(hi.company)} - ${escapeHTML(hi.domaine)}</p><div class="rep-date">RAPPORT DU : ${escapeHTML(date)}</div></div><div class="rep-total-box">EFFECTIF TOTAL : ${total}</div><div class="rep-top-grid"><div class="rep-box"><div class="rep-box-title">RÉCAPITULATIF</div><div class="rep-box-content"><table class="rep-table"><tr><td>MAROC (MO)</td><td class="rep-val">${s.m_mo||0}</td></tr><tr><td>MAROC (FF)</td><td class="rep-val">${s.m_ff||0}</td></tr><tr><td>MAROC (PF)</td><td class="rep-val">${s.m_pf||0}</td></tr><tr><td>MAROC (Gardiens)</td><td class="rep-val">${s.m_gard||0}</td></tr><tr><td>AFRIQUE (MO)</td><td class="rep-val">${s.a_mo||0}</td></tr><tr><td>AFRIQUE (ENC)</td><td class="rep-val">${s.a_enc||0}</td></tr></table></div></div><div class="rep-box"><div class="rep-box-title">RH & MOUVEMENTS</div><div class="rep-box-content"><div class="rep-hr-group"><div class="rep-hr-label">EMBAUCHE</div><ul class="rep-hr-list"><li>Anc: ${ex.hires?.ancien||0}, Nouv: ${ex.hires?.nouveau||0}, AF: ${ex.hires?.af||0}</li></ul></div><div class="rep-hr-group"><div class="rep-hr-label">TRANSFERTS</div><ul class="rep-hr-list">${transList}</ul></div><div class="rep-hr-group"><div class="rep-hr-label">ETRANGERS</div><ul class="rep-hr-list">${stranList}</ul></div></div></div><div class="rep-box"><div class="rep-box-title">DEMI-JOURNÉE</div><div class="rep-box-content"><table class="rep-table"><tr><td>Nbr Équipes</td><td class="rep-val">${h.count||0}</td></tr><tr><td>Main d'Oeuvre</td><td class="rep-val">${h.mo||0}</td></tr><tr><td>Encadrement</td><td class="rep-val">${h.enc||0}</td></tr><tr><td>Total Pers.</td><td class="rep-val">${(h.enc||0)+(h.mo||0)}</td></tr></table></div></div></div><div class="rep-trans-title">DÉTAILS DES OPÉRATIONS (GLOBAL)</div><div class="rep-ops-grid">${opsGrid || '<div style="grid-column:1/-1;text-align:center;">Aucune opération</div>'}</div><div style="text-align:right; font-weight:bold; font-size:12px; margin-bottom:15px; padding-right:10px;">TOTAL OPÉRATIONS : ${opsTotal}</div><div class="rep-trans-title">DÉTAILS TRANSPORT & ÉQUIPES</div><div class="rep-trans-grid">${transportGrid}</div><div class="rep-footer">${copyText ? `Établi par ${escapeHTML(copyText)}` : ""}</div></div>`;
 }
 
 function showReport(date, data) {
@@ -1111,24 +1255,29 @@ async function saveCanvas(canvas, filename) {
 }
 
 async function downloadReport(format) {
-    const report = document.querySelector('#modal-body-container .report-wrapper').cloneNode(true);
+    if (!archivedView) return;
+    const index = Number(document.getElementById('archive-version')?.value || 0);
+    const template = document.createElement('template');
+    template.innerHTML = buildAtlasCard('rapport-journalier', archivedView.date, archivedView.versions[index]);
+    const report = template.content.firstElementChild;
     const host = document.getElementById('export-container');
     const buttons = document.querySelectorAll('#archiveModal .modal-actions button');
     buttons.forEach(button => button.disabled = true);
     host.append(report);
 
     try {
+        await document.fonts.ready;
         if (format === 'pdf') {
             const pdf = await html2pdf().set({
                 margin: 0.2,
                 filename: 'Rapport.pdf',
                 image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: { scale: 2 },
+                html2canvas: { scale: 2, backgroundColor: null, windowWidth: 500 },
                 jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
             }).from(report).outputPdf('blob');
             await downloadFile(pdf, 'Rapport.pdf');
         } else {
-            await saveCanvas(await html2canvas(report, { scale: 2 }), 'Rapport.png');
+            await saveCanvas(await html2canvas(report, { scale: 2, backgroundColor: null, windowWidth: 500 }), 'Rapport.png');
         }
     } catch (error) {
         console.error('Export du rapport impossible.', error);
@@ -1185,16 +1334,31 @@ function chooseArchiveBackup() {
     else document.getElementById('archive-backup').click();
 }
 
-async function restoreArchiveFile(input) {
+function chooseDomainFile() {
+    if (window.PointageAndroid?.openCatalog) window.PointageAndroid.openCatalog();
+    else document.getElementById('domain-file').click();
+}
+
+function importPointageFile(encoded, catalog) {
+    const bytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
+    if (catalog) importDomainFile(bytes);
+    else restoreArchiveBackup(new TextDecoder().decode(bytes));
+}
+
+async function readPointageInput(input, catalog) {
     const file = input.files[0];
     input.value = '';
     if (!file) return;
     if (file.size > backupSizeLimit) {
-        alert('La sauvegarde dépasse 8 Mo.');
+        alert('Le fichier dépasse 8 Mo.');
         return;
     }
-    try { restoreArchiveBackup(await file.text()); }
-    catch { alert('Impossible de lire ce fichier.'); }
+    try {
+        if (catalog) importDomainFile(new Uint8Array(await file.arrayBuffer()));
+        else restoreArchiveBackup(await file.text());
+    } catch {
+        alert('Impossible de lire ce fichier.');
+    }
 }
 
 function parseBackup(text) {
@@ -1275,48 +1439,23 @@ function restoreArchiveBackup(text) {
     }
 }
 
-async function downloadCard(element) {
-    const container = document.createElement('div');
-    container.className = 'card-export';
-    const details = appData.headerInfo || {};
-    const title = document.createElement('header');
-    title.innerHTML = `<h2>${escapeHTML(details.societe || 'Société')}</h2>
-        <p>${[details.company, details.domaine].filter(Boolean).map(escapeHTML).join(' · ')}</p>
-        <p>${localDate()}</p>`;
-    const card = element.cloneNode(true);
-    card.querySelectorAll('.icon-button').forEach(button => button.remove());
-    card.querySelectorAll('details').forEach(section => section.open = true);
-    const donut = card.querySelector('.donut.has-data');
-    if (donut) {
-        const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = 272;
-        const context = canvas.getContext('2d');
-        const theme = getComputedStyle(element);
-        const start = -Math.PI / 2;
-        const split = start + parseFloat(donut.style.getPropertyValue('--split')) / 100 * Math.PI * 2;
-        for (const [color, from, to] of [['--accent', start, split], ['--mint', split, start + Math.PI * 2]]) {
-            context.beginPath();
-            context.moveTo(136, 136);
-            context.arc(136, 136, 136, from, to);
-            context.closePath();
-            context.fillStyle = theme.getPropertyValue(color);
-            context.fill();
-        }
-        donut.style.backgroundImage = `url("${canvas.toDataURL()}")`;
-        donut.style.backgroundSize = 'cover';
-    }
-    const footer = document.createElement('footer');
-    footer.textContent = `VBF 01 | Dev by ${appData.copyrightText || '@hm.chb'}`;
-    container.append(title, card, footer);
-    document.getElementById('temp-download-container').append(container);
-
+async function downloadCard(key, button) {
+    const date = workingDate || localDate();
+    const card = document.createElement('div');
+    card.innerHTML = buildAtlasCard(key, date, { raw: appData, stats: calculateStats(false) });
+    const report = card.firstElementChild;
+    document.getElementById('temp-download-container').append(report);
+    button.disabled = true;
     try {
-        await saveCanvas(await html2canvas(container, { scale: 2 }), 'carte-pointage.png');
+        await document.fonts.ready;
+        await saveCanvas(await html2canvas(report, { scale: 2, backgroundColor: null, windowWidth: 500 }),
+            `${key}-${date.replaceAll('/', '-')}.png`);
     } catch (error) {
         console.error('Export de la carte impossible.', error);
         alert('Impossible de télécharger cette carte.');
     } finally {
-        container.remove();
+        report.remove();
+        button.disabled = false;
     }
 }
 
@@ -1325,7 +1464,8 @@ async function downloadCard(element) {
 for (const name of ['updateCopyright', 'updateGlobalProduction', 'toggleHalfDayRecap', 'saveHeaderInfo',
     'saveTeamDetails', 'updateProductionData', 'updateIndividualInput', 'updateEmbauche', 'confirmMovement',
     'removeMovement', 'updateOpCount', 'confirmAddTeam', 'removeTeam', 'removeOp', 'updateTeamTime',
-    'confirmAddOp', 'resetDailyEntries', 'clearData']) {
+    'confirmAddOp', 'resetDailyEntries', 'clearData', 'setVehicleCount', 'setPersonPresent',
+    'saveCatalogEntry', 'removeCatalogEntry']) {
     const original = window[name];
     window[name] = function (...args) {
         const previousDate = workingDate;

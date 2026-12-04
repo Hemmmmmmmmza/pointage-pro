@@ -1,0 +1,258 @@
+const atlasTitles = {
+    effectif: 'Effectif du jour',
+    repartition: 'Répartition des équipes',
+    'ouvriers-secteurs': 'Ouvriers des secteurs',
+    'sans-transport': 'Sans transport',
+    transport: 'Transport',
+    'embauche-transfert': 'Embauche et transfert',
+    recolte: 'Récolte',
+    'equipes-africaines': 'Équipes africaines',
+    'demi-journee': 'Demi-journée',
+    operations: 'Détail par opération',
+    rendement: 'Rendement par serre',
+    'rapport-journalier': 'Rapport journalier'
+};
+
+const atlasCalendar = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2m4 0h2"/></svg>';
+const atlasPeople = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m2-15a3 3 0 0 1 0 6m0 3a4 4 0 0 1 4 4v2"/></svg>';
+
+function reportDomain(header = {}) {
+    const value = String(header.domaine || '');
+    const code = value.match(/\bQP?\s*(\d{1,3}[A-Z]?)\b/i)?.[1];
+    return code ? 'Q' + code.toUpperCase().padStart(2, '0') : value;
+}
+
+function atlasDate(value) {
+    const match = String(value).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (!match) return value;
+    const [, day, month, year] = match;
+    return new Date(Number(year), Number(month) - 1, Number(day)).toLocaleDateString('fr-FR', {
+        day: 'numeric', month: 'long', year: 'numeric'
+    });
+}
+
+function atlasWorkforce(stats) {
+    return [
+        ['Main-d’œuvre', countPeople(stats.m_mo) + countPeople(stats.a_mo) + countPeople(stats.a_enc)],
+        ['Postes fixes', countPeople(stats.m_pf)],
+        ['Faux fixes', countPeople(stats.m_ff)],
+        ['Gardiens', countPeople(stats.m_gard)]
+    ];
+}
+
+function atlasTotal(rows, column = 1) {
+    return rows.reduce((sum, row) => sum + countPeople(row[column]), 0);
+}
+
+function atlasHero(total) {
+    return `<div class="hero"><strong>${total}</strong><span class="with-icon">${atlasPeople} ${total === 1 ? 'personne présente' : 'personnes présentes'}</span></div>`;
+}
+
+function atlasRibbon(values, classes) {
+    if (!values.some(Boolean)) return '';
+    return `<div class="ribbon" aria-hidden="true">${values.map((value, index) =>
+        value > 0 ? `<i class="${classes[index]}" style="flex:${value}"></i>` : '').join('')}</div>`;
+}
+
+function atlasPairs(rows, classes = 'pair-list') {
+    return `<dl class="${classes}">${rows.map(([name, value, tone]) =>
+        `<div${tone ? ` class="${tone}"` : ''}><dt>${escapeHTML(name)}</dt><dd>${escapeHTML(value)}</dd></div>`
+    ).join('')}</dl>`;
+}
+
+function atlasTable(headers, rows, options = {}) {
+    const { classes = 'atlas-data', total, empty = 'Aucune donnée', groups } = options;
+    const renderRows = items => items.map(row => `<tr>${row.map((cell, index) => {
+        const value = Array.isArray(cell) ? `${escapeHTML(cell[0])}<small>${escapeHTML(cell[1])}</small>` : escapeHTML(cell || (cell === 0 ? 0 : '—'));
+        return `<td${classes === 'transports' && index === 1 ? ' dir="ltr"' : ''}>${value}</td>`;
+    }).join('')}</tr>`).join('');
+    const body = groups ? groups.map(group => `<tbody><tr class="group-label"><th colspan="${headers.length}" scope="rowgroup">${escapeHTML(group.title)}</th></tr>${renderRows(group.rows)}</tbody>`).join('')
+        : `<tbody>${rows.length ? renderRows(rows) : `<tr><td colspan="${headers.length}" class="empty">${escapeHTML(empty)}</td></tr>`}</tbody>`;
+    const foot = total ? `<tfoot><tr class="subtotal"><th scope="row">${escapeHTML(total[0])}</th>${total.slice(1).map(value => `<td>${escapeHTML(value)}</td>`).join('')}</tr></tfoot>` : '';
+    return `<table class="${classes}"><thead><tr>${headers.map(text => `<th scope="col">${escapeHTML(text)}</th>`).join('')}</tr></thead>${body}${foot}</table>`;
+}
+
+function atlasOrigin(person) {
+    return person.origin ? `Venu de ${reportDomain({ domaine: person.origin })}` : '';
+}
+
+function atlasRoster(raw) {
+    const people = Array.isArray(raw.localPeople) ? raw.localPeople.filter(person => person?.present) : [];
+    return people.filter(person => Object.hasOwn(residenceLabels, person.group));
+}
+
+function atlasResidence(people, oldRows) {
+    return `<div class="people-groups">${Object.entries(residenceLabels).map(([group, label]) => {
+        const rows = people.filter(person => person.group === group).map(person =>
+            `<li><strong>${escapeHTML(person.name)}</strong>${person.role ? `<small>${escapeHTML(person.role)}</small>` : ''}${person.origin ? `<small>${escapeHTML(atlasOrigin(person))}</small>` : ''}</li>`);
+        const names = new Set(people.filter(person => person.group === group).map(person => nameKey(person.name)));
+        for (const row of oldRows.filter(row => row.mode === group && !names.has(nameKey(row.name)))) {
+            rows.push(`<li><strong>${escapeHTML(row.name)}</strong><small>${countPeople(row.count)} personne(s)</small></li>`);
+        }
+        return `<section class="people-group"><h3>${label}</h3><ul>${rows.join('') || '<li class="empty">—</li>'}</ul></section>`;
+    }).join('')}</div>`;
+}
+
+function atlasTransportRows(raw, stats) {
+    if (Array.isArray(stats.transportList)) return stats.transportList;
+    const previous = new Map();
+    const counts = stats.transportCounts || {};
+    for (const team of [...(raw.teams || []), ...(raw.includeHalfDayInRecap === false ? [] : raw.halfTeams || [])]) {
+        if (!team || team.showInTransport === false || Object.hasOwn(residenceLabels, team.transportMode)) continue;
+        const count = Object.hasOwn(counts, team.name) ? countPeople(counts[team.name]) : 0;
+        if (!count || previous.has(team.name)) continue;
+        previous.set(team.name, { ...team, ops: [{ count }] });
+    }
+    return collectTransports({ transports: [] }, [...previous.values()]).vehicles;
+}
+
+function atlasTransports(raw, stats) {
+    const rows = atlasTransportRows(raw, stats).map(row => [row.name, formatTransportMatricule(row.mat), row.dep, countPeople(row.count)]);
+    return atlasTable(['Chauffeur', 'Matricule', 'Départ', 'Effectif'], rows,
+        { classes: 'transports', empty: 'Aucun transport', total: ['Total', '', '', atlasTotal(rows, 3)] });
+}
+
+function atlasMovementRows(values, direction) {
+    return (Array.isArray(values) ? values : []).map(value => {
+        if (typeof value !== 'string') return null;
+        const label = value.replace(/^.*? : /, '');
+        const parsed = label.match(/^(\d+)\s+(.+?)\s+(?:Du|De|Vers)\s+(.+?)(?: · (.*))?$/i);
+        if (!parsed) return [label, '', ''];
+        const [, qty, type, place, team] = parsed;
+        const number = countPeople(qty);
+        const unit = /^équipes?$/i.test(type) ? 'équipe' : /^ouvriers?$/i.test(type) ? 'personne' : type.toLocaleLowerCase('fr').replace(/s$/, '');
+        const destination = `${direction} ${place}`;
+        return [team || destination, team ? destination : '', `${number} ${unit}${number > 1 ? 's' : ''}`];
+    }).filter(Boolean);
+}
+
+function atlasMovementGroups(extra) {
+    const summary = [['Anciennes équipes', extra.hires?.ancien], ['Nouvelles équipes', extra.hires?.nouveau],
+        ['Équipes africaines', extra.hires?.af]];
+    const hires = summary.filter(([, value]) => value > 0).map(([label, count]) => [label, '', `${count} personne(s)`]);
+    for (const entry of Array.isArray(extra.hireEntries) ? extra.hireEntries : []) {
+        const wholeTeam = entry.type === 'ÉQUIPE';
+        hires.push([wholeTeam ? entry.team || 'Nouvelle équipe' : 'Nouvelles recrues',
+            wholeTeam ? 'Équipe complète' : entry.team ? `Dans l’équipe ${entry.team}` : '',
+            `${countPeople(entry.count)} ${entry.count === 1 ? 'personne' : 'personnes'}`]);
+    }
+    return [
+        ['Embauche', 'hire', hires],
+        ['Étrangers', '', atlasMovementRows(extra.strangers, 'De')],
+        ['Transféré', 'out', atlasMovementRows(extra.transfers, 'Vers')]
+    ];
+}
+
+function atlasMovements(extra) {
+    return `<div class="movements">${atlasMovementGroups(extra).map(([title, style, rows]) =>
+        `<section class="movement ${style}"><h3>${title}</h3><ul>${rows.map(([name, note, value]) =>
+            `<li><div><strong>${escapeHTML(name)}</strong>${note ? `<small>${escapeHTML(note)}</small>` : ''}</div><span class="amount">${escapeHTML(value)}</span></li>`
+        ).join('') || '<li class="empty">—</li>'}</ul></section>`).join('')}</div>`;
+}
+
+function atlasHalfDay(stats, archive = false) {
+    const half = stats.half || {};
+    const details = stats.halfDetails || {};
+    const totals = [['Équipes', countPeople(half.count)]];
+    if (archive) {
+        totals.push(['Main-d’œuvre', countPeople(half.mo)], ['Encadrement', countPeople(half.enc)],
+            ['Total effectif', countPeople(half.mo) + countPeople(half.enc)]);
+        return atlasPairs(totals);
+    }
+    totals.push(['Récolte', countPeople(details.rec)], ['Dégagement', countPeople(details.deg)], ['Encadrement', countPeople(details.enc)]);
+    const rows = (stats.halfRows || []).map(team => [team.displayTime?.replace(':', ' h '), team.name, team.count]);
+    return atlasTable(['Heure', 'Équipe', 'Effectif'], rows, {
+        classes: 'atlas-data tri', empty: 'Aucune équipe', total: ['Total', '', atlasTotal(rows, 2)]
+    }) + atlasPairs(totals, 'stats-pairs');
+}
+
+function atlasHarvest(stats) {
+    const columns = ['Équipe', 'Encadr.', 'Récolte', 'Dégagem.'];
+    const harvest = stats.harvest || {};
+    const groups = [['Équipes marocaines', harvest.maroc], ['Équipes africaines', harvest.africain]].map(([title, teams]) => ({
+        title, rows: (teams || []).map(team => [team.name, team.cap, team.rec, team.deg])
+    })).filter(group => group.rows.length);
+    const all = groups.flatMap(group => group.rows);
+    for (const group of groups) group.rows.push(['Sous-total', ...[1, 2, 3].map(index => atlasTotal(group.rows, index))]);
+    return atlasTable(columns, [], {
+        groups: groups.length ? groups : null, empty: 'Aucune équipe de récolte',
+        total: ['Total', ...[1, 2, 3].map(index => atlasTotal(all, index))]
+    });
+}
+
+function atlasYield(raw, stats) {
+    const number = value => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number(value) || 0);
+    const totalWorkers = countPeople(stats.globalRecolteWorkers);
+    const production = Number(raw.globalProduction) || 0;
+    const greenhouses = Object.entries(stats.rendement || {}).sort(([a], [b]) => a.localeCompare(b, 'fr', { numeric: true }));
+    const rows = greenhouses.map(([greenhouse, info]) => {
+        const kilos = Number(raw.productionData?.[greenhouse]) || 0;
+        return [greenhouse, info.people, number(kilos) + ' kg', number(info.people ? kilos / info.people : 0)];
+    });
+    return atlasTable(['Serre', 'Effectif', 'Production', 'kg/pers.'], rows) + atlasPairs([
+        ['Production totale', number(production) + ' kg'], ['Moyenne globale', number(totalWorkers ? production / totalWorkers : 0) + ' kg/pers.'],
+        ['Moyenne par serre', number(greenhouses.length ? production / greenhouses.length : 0) + ' kg/serre']
+    ], 'stats-pairs yield-totals');
+}
+
+function atlasOperations(stats) {
+    const rows = Object.entries(stats.globalOps || {}).map(([label, count]) => [label, countPeople(count)]);
+    return atlasTable(['Opération', 'Effectif'], rows, { total: ['Total des opérations', atlasTotal(rows)] });
+}
+
+function buildAtlasCard(key, date, data) {
+    const raw = data.raw || {};
+    const stats = data.stats || {};
+    const full = stats.full || {};
+    const extra = raw.extraInfo || {};
+    const header = raw.headerInfo || {};
+    const farm = reportDomain(header);
+    const workforce = atlasWorkforce(full);
+    const total = atlasTotal(workforce);
+    const maroc = [
+        ['Main-d’œuvre', countPeople(full.m_mo)], ['Postes fixes', countPeople(full.m_pf)],
+        ['Faux fixes', countPeople(full.m_ff)], ['Gardiens', countPeople(full.m_gard)]
+    ];
+    const africain = [['Main-d’œuvre', countPeople(full.a_mo)], ['Encadrement', countPeople(full.a_enc)]];
+    const people = atlasRoster(raw);
+    const split = withTotals => `<div class="summary-columns">${[[maroc, 'Équipes marocaines'], [africain, 'Équipes africaines']]
+        .map(([rows, label]) => `<section><h3>${label}</h3>${atlasPairs(withTotals ? [...rows, ['Total', atlasTotal(rows), 'subtotal']] : rows)}</section>`).join('')}</div>`;
+    const reportSection = (label, body) => `<section><h3>${label}</h3>${body}</section>`;
+    const bodies = {
+        effectif: () => {
+            const badges = ['agri', 'fixed', 'temp', 'guard'];
+            const tones = ['count-tone-0', 'count-tone-1', 'count-tone-2', 'count-tone-3'];
+            return atlasHero(total) + atlasRibbon(workforce.map(row => row[1]), tones)
+                + atlasPairs(workforce.map(([label, count], index) => [label, count, badges[index]]), 'counts');
+        },
+        repartition: () => atlasHero(total) + atlasRibbon([atlasTotal(maroc), atlasTotal(africain)], ['count-tone-0', 'count-tone-africa']) + split(true),
+        'ouvriers-secteurs': () => atlasTable(['Nom', 'Fonction'], people.filter(person => person.group === 'secteur')
+            .map(person => [[person.name, atlasOrigin(person)], person.role]), { classes: 'roster', empty: 'Aucune présence cochée' }),
+        'sans-transport': () => atlasResidence(people, Array.isArray(stats.sansTransList) ? stats.sansTransList : []),
+        transport: () => atlasTransports(raw, stats),
+        'embauche-transfert': () => atlasMovements(extra),
+        recolte: () => atlasHarvest(stats),
+        'equipes-africaines': () => {
+            const rows = (stats.africanTeams || []).map(team => [team.name, team.count]);
+            return atlasTable(['Équipe', 'Effectif'], rows, { total: ['Total effectif', atlasTotal(rows)] });
+        },
+        'demi-journee': () => atlasHalfDay(stats),
+        operations: () => atlasOperations(stats),
+        rendement: () => atlasYield(raw, stats),
+        'rapport-journalier': () => atlasHero(total) + reportSection('Récapitulatif', split(false))
+            + reportSection('Embauche et transfert', atlasMovements(extra))
+            + reportSection('Demi-journée', atlasHalfDay(stats, true))
+            + reportSection('Détail par opération', atlasOperations(stats))
+            + reportSection('Transport', atlasTransports(raw, stats))
+            + reportSection('Sans transport', atlasResidence(people, Array.isArray(stats.sansTransList) ? stats.sansTransList : []))
+    };
+    const company = [header.societe, header.company].filter(Boolean).map(escapeHTML).join(' · ');
+    const signature = String(raw.copyrightText || '').trim();
+    return `<div class="atlas-export" lang="fr" dir="ltr"><article class="fiche" data-fiche="${key}">
+        <header class="mast${farm ? '' : ' no-domain'}"><div class="mast-copy">${company ? `<p class="company">${company}</p>` : ''}
+            <h2>${atlasTitles[key]}</h2><time class="with-icon">${atlasCalendar} ${escapeHTML(atlasDate(date))}</time></div>
+            ${farm ? `<div class="sector"><b>${escapeHTML(farm)}</b></div>` : ''}</header>
+        <div class="body${key === 'rapport-journalier' ? ' archive' : ''}">${bodies[key]()}</div>
+        ${signature ? `<footer class="foot">Établi par ${escapeHTML(signature)}</footer>` : ''}
+    </article></div>`;
+}

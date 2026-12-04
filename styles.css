@@ -361,3 +361,19 @@ input.op-input { width: 65px; text-align: end; }
 .card-export > header p, .card-export > footer { color: var(--text-muted); font-size: .8rem; }
 .card-export > footer { padding-top: 9px; }
 button:disabled { opacity: .65; cursor: wait; }
+
+.catalog-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 5rem auto;
+    align-items: center;
+    gap: .45rem;
+    padding: .5rem 0;
+    border-top: 1px solid var(--border);
+}
+.catalog-row small { display: block; color: var(--text-muted); overflow-wrap: anywhere; }
+.catalog-row strong { overflow-wrap: anywhere; }
+.catalog-row input[type="number"] { min-width: 0; }
+.catalog-row.person-row { grid-template-columns: minmax(0, 1fr) auto; }
+.person-row label { display: flex; align-items: center; gap: .55rem; }
+.person-row input[type="checkbox"] { appearance: auto; width: 1.25rem; height: 1.25rem; flex: 0 0 auto; }
+.op-origin { display: block; }

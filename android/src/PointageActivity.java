@@ -19,7 +19,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import org.json.JSONObject;
 
@@ -28,6 +27,7 @@ public final class PointageActivity extends Activity {
     private static final String ASSET_PREFIX = "/assets/";
     private static final int SAVE_DOCUMENT = 31;
     private static final int OPEN_BACKUP = 32;
+    private static final int OPEN_CATALOG = 33;
     private static final int BASE64_LIMIT = 32 * 1024 * 1024;
     private static final int BACKUP_LIMIT = 8 * 1024 * 1024;
     private WebView web;
@@ -136,10 +136,19 @@ public final class PointageActivity extends Activity {
 
         @JavascriptInterface
         public void openBackup() {
+            openFile(OPEN_BACKUP);
+        }
+
+        @JavascriptInterface
+        public void openCatalog() {
+            openFile(OPEN_CATALOG);
+        }
+
+        private void openFile(int request) {
             runOnUiThread(() -> {
                 Intent chooser = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
                     .addCategory(Intent.CATEGORY_OPENABLE);
-                try { startActivityForResult(chooser, OPEN_BACKUP); }
+                try { startActivityForResult(chooser, request); }
                 catch (ActivityNotFoundException error) { notifyUser("Le sélecteur de fichiers est indisponible."); }
             });
         }
@@ -164,8 +173,10 @@ public final class PointageActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request == OPEN_BACKUP) {
-            if (result == RESULT_OK && data != null && data.getData() != null) readBackup(data.getData());
+        if (request == OPEN_BACKUP || request == OPEN_CATALOG) {
+            if (result == RESULT_OK && data != null && data.getData() != null) {
+                readFile(data.getData(), request == OPEN_CATALOG);
+            }
             return;
         }
         if (request != SAVE_DOCUMENT) return;
@@ -184,7 +195,7 @@ public final class PointageActivity extends Activity {
         }).start();
     }
 
-    private void readBackup(Uri source) {
+    private void readFile(Uri source, boolean catalog) {
         new Thread(() -> {
             try (InputStream input = getContentResolver().openInputStream(source);
                  ByteArrayOutputStream output = new ByteArrayOutputStream()) {
@@ -197,8 +208,9 @@ public final class PointageActivity extends Activity {
                     }
                     output.write(buffer, 0, read);
                 }
-                String json = new String(output.toByteArray(), StandardCharsets.UTF_8);
-                runOnUiThread(() -> web.evaluateJavascript("restoreArchiveBackup(" + JSONObject.quote(json) + ")", null));
+                String encoded = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP);
+                runOnUiThread(() -> web.evaluateJavascript(
+                    "importPointageFile(" + JSONObject.quote(encoded) + "," + catalog + ")", null));
             } catch (IOException | SecurityException error) {
                 runOnUiThread(() -> notifyUser("Impossible de lire le fichier."));
             }

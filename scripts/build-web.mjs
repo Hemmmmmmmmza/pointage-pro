@@ -4,11 +4,15 @@ import { build } from 'esbuild';
 
 const root = new URL('../', import.meta.url);
 const dist = new URL('dist/web/', root);
-const files = ['index.html', 'pointage.js', 'dashboard.js', 'styles.css'];
+const files = ['index.html', 'pointage.js', 'dashboard.js', 'styles.css', 'pointage-catalog.js', 'atlas-cards.js', 'atlas-cards.css'];
 
 await rm(dist, { recursive: true, force: true });
 await mkdir(new URL('vendor/', dist), { recursive: true });
 await Promise.all([
+    copyFile(new URL('node_modules/fflate/umd/index.js', root), new URL('vendor/fflate.js', dist)),
+    copyFile(new URL('node_modules/fflate/LICENSE', root), new URL('vendor/fflate-LICENSE.txt', dist)),
+    copyFile(new URL('node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2', root), new URL('vendor/instrument-serif.woff2', dist)),
+    copyFile(new URL('node_modules/@fontsource/instrument-serif/LICENSE', root), new URL('vendor/instrument-serif-LICENSE.txt', dist)),
     ...files.map(path => copyFile(new URL(path, root), new URL(path, dist))),
     copyFile(new URL('node_modules/html2canvas/dist/html2canvas.min.js', root), new URL('vendor/html2canvas.min.js', dist)),
     copyFile(new URL('node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2', root), new URL('vendor/manrope.woff2', dist)),

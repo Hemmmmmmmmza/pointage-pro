@@ -4,7 +4,7 @@
 
 An offline Android application for agricultural team attendance, production and daily reports. It is maintained from real field use, with a French interface, a dark and lime color scheme, and all interface assets and report libraries bundled in the app. Records stay on the phone; there is no account, backend or automatic synchronization.
 
-**Source version 1.1.0 is prepared. A new signed Android release is pending.** You can explore the interface locally and verify the web and Android builds from this repository.
+**Android source version 1.2.0.** The application uses the same package and signing certificate as the original Android release.
 
 [User guide · Français / الدارجة](docs/user-guide.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Source repository](https://github.com/Hemmmmmmmmza/pointage-pro)
 
@@ -18,6 +18,8 @@ An offline Android application for agricultural team attendance, production and 
 Counts represent the values entered for each operation; people entered in several operations are not deduplicated. Including half-day teams adds their headcount to totals, without calculating half-day pay.
 
 **Sur téléphone :** le [guide utilisateur](docs/user-guide.md) explique le pointage, la clôture et les sauvegardes. **بالدارجة:** دليل الاستعمال فيه كيفاش تخدم فالميدان وتحافظ على نسخة من البيانات قبل التحديث أو تبديل الهاتف.
+
+To load a compatible farm snapshot, open **Paramètres → Données de la ferme → Importer un fichier de pointage** and choose the saved HTML or ZIP. The import reuses vehicle and named residency records, keeps the current draft and archives, and leaves daily counts and presence to record on site. Transport counts can be entered per vehicle or calculated from the operation assignments.
 
 ## Interface
 
