@@ -314,7 +314,7 @@ async function run() {
       await amount.fill('5');
       await confirm.click();
 
-      const group = s.page.locator('#teams-container .operation-group');
+      const group = s.page.locator('#teams-container .operation-group').filter({ hasText: 'Nettoyage + Evacuation' });
       const editor = s.page.locator('#countModal');
       assert.equal(await group.locator('input').count(), 0);
       await group.locator('.operation-count').click();
@@ -371,22 +371,26 @@ async function run() {
     try {
       await view(s.page, 'main');
       const card = s.page.locator('#teams-container .team-card');
-      const shortcut = card.getByRole('button', { name: '+ Encadrement', exact: true });
+      const supervision = card.locator('.operation-group').filter({ hasText: 'Encadrement' });
+      const count = supervision.locator('.operation-count');
       const dialog = s.page.locator('#opModal');
-      await shortcut.click();
+      assert.equal(await count.textContent(), '0');
+      assert.equal(await card.getByRole('button', { name: '+ Encadrement', exact: true }).count(), 0);
+      await count.click();
       assert.equal(await dialog.locator('#selected-op-name').textContent(), 'Encadrement');
       await dialog.getByRole('button', { name: 'Annuler' }).click();
       assert.equal(await card.locator('.count-badge').textContent(), '5 pers.');
-      await shortcut.click();
+      assert.equal((await stored(s.page)).draft.teams[0].ops.length, 1);
+      await count.click();
       await dialog.locator('#input-op-qty').fill('1');
       await dialog.getByRole('button', { name: 'Confirmer' }).click();
       assert.equal(await card.locator('.count-badge').textContent(), '6 pers.');
       assert.equal(await s.page.locator('#s-grand-total').textContent(), '6');
-      assert.equal(await shortcut.count(), 0);
+      assert.equal(await supervision.count(), 1);
       assert.equal(await s.page.evaluate(() => summarizeDraft(appData).globalOps.Encadrement), 1);
       await s.page.reload();
       await view(s.page, 'main');
-      assert.equal(await card.locator('.operation-group').filter({ hasText: 'Encadrement' }).locator('.operation-count').textContent(), '1');
+      assert.equal(await count.textContent(), '1');
     } finally { await s.close(); }
   });
 
@@ -405,7 +409,7 @@ async function run() {
         };
         importDomainFile(new TextEncoder().encode(JSON.stringify(file)));
       });
-      const group = s.page.locator('#teams-container .operation-group');
+      const group = s.page.locator('#teams-container .operation-group').filter({ hasText: 'Récolte' });
       assert.equal(await group.locator('.operation-count').textContent(), '3');
       assert.equal(await group.locator('.source-edit').count(), 1);
       assert.equal(await group.locator('.allocation-count').count(), 0);
@@ -446,6 +450,7 @@ async function run() {
       const cards = s.page.locator('#teams-container .team-card');
       assert.equal(await cards.count(), 1);
       assert.match(await cards.first().textContent(), /Contrôleur du relevé/);
+      assert.equal(await cards.locator('.operation-group').filter({ hasText: 'Encadrement' }).count(), 0);
       await load(snapshot);
       assert.equal(await cards.count(), 1);
     } finally { await s.close(); }

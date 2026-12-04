@@ -510,8 +510,7 @@ button:disabled { opacity: .65; cursor: wait; }
 .team-name-text { font: 700 1.12rem/1.25 var(--heading-font); letter-spacing: -.02em; }
 .team-body { padding-top: 3px; }
 .team-group-separator { color: var(--text-muted); font-size: .8rem; }
-.team-operation-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 6px; margin-top: 9px; }
-.team-operation-actions .btn { min-width: 0; padding-inline: 7px; }
+.team-card .btn-add { width: 100%; margin-top: 9px; }
 .operation-group { padding: 2px 0; border-bottom: 1px solid var(--border); }
 .operation-line { display: grid; grid-template-columns: minmax(0,1fr) auto 28px; align-items: center; column-gap: 5px; }
 .operation-line h4 { margin: 0; font: 420 .92rem/1.25 var(--body-font); overflow-wrap: anywhere; }
