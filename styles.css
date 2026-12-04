@@ -383,3 +383,12 @@ button:disabled { opacity: .65; cursor: wait; }
 .op-people summary { cursor: pointer; }
 .op-people ul { margin: 4px 0 0; padding-inline-start: 1.25rem; }
 .team-source { margin: 0 0 .4rem; overflow-wrap: anywhere; }
+
+.op-row .op-numbers { display: grid; gap: .25rem; justify-items: end; }
+.op-number-row { display: flex; gap: .3rem; align-items: center; }
+.guard-subcount { display: flex; align-items: center; gap: .35rem; color: var(--text-muted); font-size: .72rem; }
+.guard-subcount input { width: 3.2rem; min-width: 0; }
+.team-roster { color: var(--text-muted); font-size: .8rem; }
+.team-roster summary { cursor: pointer; }
+.team-roster p { margin: .35rem 0; }
+.source-fixes:empty { display: none; }

@@ -40,6 +40,23 @@ function atlasWorkforce(stats) {
     ];
 }
 
+function sourceFixedLabel(source) {
+    return source?.fixed > 0 ? `Fixe · relevé : ${source.fixed}` : '';
+}
+
+function displayWorkforce(stats, source, guardsPending = false) {
+    const rows = atlasWorkforce(stats);
+    if (guardsPending) {
+        rows[0][0] = 'Main-d’œuvre / à classer';
+        rows[3][1] = '—';
+    }
+    if (source?.fixed > 0 && !countPeople(stats.m_pf)) {
+        rows[0][0] = 'Main-d’œuvre / à classer';
+        rows[1][1] = '—';
+    }
+    return rows;
+}
+
 function atlasTotal(rows, column = 1) {
     return rows.reduce((sum, row) => sum + countPeople(row[column]), 0);
 }
@@ -215,15 +232,19 @@ function buildAtlasCard(key, date, data) {
     ];
     const africain = [['Main-d’œuvre', countPeople(full.a_mo)], ['Encadrement', countPeople(full.a_enc)]];
     const people = atlasRoster(raw);
-    const split = withTotals => `<div class="summary-columns">${[[maroc, stats.hasDomainTeams ? 'Équipes du domaine' : 'Équipes marocaines'], [africain, 'Équipes africaines']]
-        .map(([rows, label]) => `<section><h3>${label}</h3>${atlasPairs(withTotals ? [...rows, ['Total', atlasTotal(rows), 'subtotal']] : rows)}</section>`).join('')}</div>`;
+    const firstGroup = displayWorkforce({ ...full, a_mo: 0, a_enc: 0 }, raw.sourceWorkforce, stats.guardsPending);
+    const fixedNote = sourceFixedLabel(raw.sourceWorkforce) ? `<p class="source-fixes">${sourceFixedLabel(raw.sourceWorkforce)}</p>` : '';
+    const split = withTotals => `<div class="summary-columns">${[[firstGroup, stats.hasDomainTeams ? 'Équipes du domaine' : 'Équipes marocaines'], [africain, 'Équipes africaines']]
+        .map(([rows, label]) => `<section><h3>${label}</h3>${atlasPairs(withTotals ? [...rows, ['Total', atlasTotal(rows), 'subtotal']] : rows)}</section>`).join('')}</div>${fixedNote}`;
     const reportSection = (label, body) => `<section><h3>${label}</h3>${body}</section>`;
     const bodies = {
         effectif: () => {
             const badges = ['agri', 'fixed', 'temp', 'guard'];
             const tones = ['count-tone-0', 'count-tone-1', 'count-tone-2', 'count-tone-3'];
             return atlasHero(total) + atlasRibbon(workforce.map(row => row[1]), tones)
-                + atlasPairs(workforce.map(([label, count], index) => [label, count, badges[index]]), 'counts');
+                + atlasPairs(displayWorkforce(full, raw.sourceWorkforce, stats.guardsPending).map(([label, count], index) =>
+                    [label, count, badges[index]]), 'counts')
+                + fixedNote;
         },
         repartition: () => atlasHero(total) + atlasRibbon([atlasTotal(maroc), atlasTotal(africain)], ['count-tone-0', 'count-tone-africa']) + split(true),
         'ouvriers-secteurs': () => atlasTable(['Nom', 'Fonction'], people.filter(person => person.group === 'secteur')

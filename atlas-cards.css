@@ -167,3 +167,5 @@
 .atlas-export .count-tone-2 { background: #a85e3b; }
 .atlas-export .count-tone-3 { background: #708d7c; }
 .atlas-export .count-tone-africa { background: #a87958; }
+
+.atlas-export .source-fixes { margin-top: 6px; font-size: .76rem; color: var(--quiet); }

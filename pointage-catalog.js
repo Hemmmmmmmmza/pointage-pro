@@ -39,7 +39,7 @@ function refreshCatalog() {
     const transports = document.getElementById('registered-transports');
     transports.innerHTML = appData.transports.map((vehicle, index) => `
         <div class="catalog-row">
-            <div><strong>${escapeHTML(vehicleLabel(vehicle))}</strong><small>${[vehicle.vehicleType, vehicle.depart].filter(Boolean).map(escapeHTML).join(' · ')}</small></div>
+            <strong>${escapeHTML(vehicleLabel(vehicle))}</strong>
             <input type="number" inputmode="numeric" min="0" step="1" placeholder="Auto" aria-label="Effectif · ${escapeHTML(vehicleLabel(vehicle))}" value="${escapeHTML(vehicle.count ?? '')}" onchange="setVehicleCount(${index}, this)">
             <button type="button" class="icon-button" aria-label="Modifier le transport" onclick="openCatalogEditor('transport', ${index})">✎</button>
         </div>`).join('') || '<p class="muted">Aucun transport enregistré.</p>';
@@ -216,7 +216,8 @@ function validatedCatalog(data) {
         ops: Array.isArray(team?.ops) ? team.ops.map(op => ({
             name: string(op?.name), category: string(op?.category), origin: string(op?.origin),
             names: Array.isArray(op?.names) ? [...new Set(op.names.map(string).filter(Boolean))] : [],
-            count: countPeople(op?.count)
+            count: countPeople(op?.count), guardCount: countPeople(op?.guardCount),
+            guardMode: ['all', 'none', 'mixed'].includes(op?.guardMode) ? op.guardMode : ''
         })) : []
     })) : [];
     if (teams.some(team => !team.name || !team.key
@@ -224,8 +225,9 @@ function validatedCatalog(data) {
         || team.ops.some(op => !op.name || !Object.hasOwn(operationCategories, op.category)))) {
         throw new Error('Une équipe ou une opération du relevé est incomplète.');
     }
+    const sourceFixed = Number.isSafeInteger(data.sourceFixed) && data.sourceFixed >= 0 ? data.sourceFixed : null;
     return {
-        societe: string(data.societe), domaine: string(data.domaine),
+        societe: string(data.societe), domaine: string(data.domaine), sourceFixed,
         date: validDate(data.date) ? data.date : '',
         layout: data.layout === 'vehicle' ? 'vehicle' : 'chef',
         transports, localPeople, teams, missingOperation: countPeople(data.missingOperation),
@@ -274,7 +276,7 @@ function readDomainSnapshot(html, layout) {
             name: clean([...cell.childNodes].map(node => node.textContent).join(' ')),
             role: role.replace(/Stationaire/i, 'Stationnaire').replace(/\(\s*(FF|PF)\s*\)/i,
                 (_, code) => '· ' + operationCategories[code.toUpperCase()].split(' (')[0]),
-            category, tasks,
+            category, tasks, isGuard: /^gardien(?:ne)?\b/i.test(role),
             residence: Object.hasOwn(residenceLabels, residence) ? residence : '',
             plate: availablePlates.has(plate) ? plate : '',
             origin: /^Q\d/i.test(affiliation) && affiliation !== domaine ? affiliation : ''
@@ -353,15 +355,23 @@ function readDomainSnapshot(html, layout) {
                 const name = corrections[task] || task;
                 const key = JSON.stringify([name, person.category, operationOrigin]);
                 if (!rows.has(key)) rows.set(key, { name, category: person.category, origin: operationOrigin, people: new Map() });
-                rows.get(key).people.set(person.key, person.name);
+                rows.get(key).people.set(person.key, person);
             }
         }
-        const ops = [...rows.values()].map(({ people: assigned, ...op }) => ({
-            ...op, names: [...assigned.values()], count: assigned.size
-        }));
+        const ops = [...rows.values()].map(({ people: assigned, ...op }) => {
+            const members = [...assigned.values()];
+            const guardCount = members.filter(person => person.isGuard).length;
+            const guardMode = !guardCount ? 'none' : guardCount === members.length ? 'all' : 'mixed';
+            return { ...op, names: members.map(person => person.name), count: members.length, guardCount, guardMode };
+        });
         return { key: group.kind + ':' + nameKey(name), name, nameKind, caporals, chiefs, transportMode, plate, ops };
     });
-    return { format: catalogKey, societe, domaine, date, layout, transports, localPeople, operations, teams,
+    const statusTable = [...content.querySelectorAll('table')].find(table =>
+        label(table.rows[0]?.cells[0]) === 'Type de pointage' && label(table.rows[0]?.cells[1]) === 'Statut'
+        && label(table.rows[0]?.cells[2]) === 'Effectif');
+    const fixedRows = [...(statusTable?.rows || [])].filter(row => /^fixe$/i.test(label(row.cells[1])));
+    const sourceFixed = fixedRows.length ? fixedRows.reduce((sum, row) => sum + countPeople(label(row.cells[2])), 0) : null;
+    return { format: catalogKey, societe, domaine, date, layout, transports, localPeople, operations, teams, sourceFixed,
         missingOperation: missingOperation.size };
 }
 
@@ -417,28 +427,55 @@ function importDomainFile(bytes) {
             .map(team => team.importKey).filter(Boolean));
         const newTeams = unique(catalog.teams.filter(team => !existingImportKeys.has(team.key)),
             existingNames, team => nameKey(team.name));
+        const sourceId = source => {
+            if (!source.startsWith('plate:')) return source;
+            const id = vehicleByPlate.get(source.slice(6));
+            return id ? 'vehicle:' + id : 'unknown';
+        };
+        const templates = new Map(catalog.teams.map(team => [team.key, team]));
+        let updated = 0;
+        const keptTeams = appData.teams.map(team => {
+            const template = team.importDomain === catalog.domaine && team.importDate === catalog.date
+                && templates.get(team.importKey);
+            if (!template) return team;
+            const ops = team.ops.map(op => {
+                if (op.guardMode || !op.importedNames?.length) return op;
+                const match = template.ops.find(candidate => candidate.name === op.name
+                    && candidate.category === op.customCat && sourceId(candidate.origin) === (op.source || '')
+                    && candidate.names.length === op.importedNames.length
+                    && candidate.names.every(name => op.importedNames.includes(name)));
+                if (!match?.guardMode) return op;
+                updated++;
+                const guardCount = match.guardMode !== 'mixed' ? 0
+                    : op.count === match.count ? match.guardCount : op.count === 0 ? 0 : null;
+                return { ...op, guardMode: match.guardMode, guardCount };
+            });
+            return { ...team, ops };
+        });
         const teams = newTeams.map(team => ({
             id: crypto.randomUUID(), name: team.name, nameKind: team.nameKind, type: 'domaine',
             caporals: team.caporals, chiefs: team.chiefs, startT: '', endT: '', serre: '', showInTransport: true,
             transportMode: team.transportMode, transportId: vehicleByPlate.get(team.plate) || '',
             importDomain: catalog.domaine, importLayout: catalog.layout, importKey: team.key, importDate: catalog.date,
-            ops: team.ops.map(op => {
-                const assignedPlate = op.origin.startsWith('plate:') ? vehicleByPlate.get(op.origin.slice(6)) : '';
-                return {
-                    name: op.name, count: includeCounts ? op.count : 0, customCat: op.category,
-                    source: assignedPlate ? 'vehicle:' + assignedPlate : op.origin.startsWith('plate:') ? 'unknown' : op.origin,
-                    importedNames: op.names
-                };
-            })
+            ops: team.ops.map(op => ({
+                name: op.name, count: includeCounts ? op.count : 0, customCat: op.category,
+                source: sourceId(op.origin), importedNames: op.names,
+                ...(op.guardMode ? { guardMode: op.guardMode, guardCount: includeCounts ? op.guardCount : 0 } : {})
+            }))
         }));
         const operations = unique(catalog.operations, new Set([...ALL_OPS, ...appData.customOps].map(nameKey)), nameKey);
         const header = appData.headerInfo;
         const previousDomain = reportDomain(header);
         const conflictingDomain = previousDomain && catalog.domaine && previousDomain !== catalog.domaine;
+        const hasSourceCounts = includeCounts && teams.some(team => team.ops.some(op => op.count))
+            || updated > 0 && keptTeams.some(team =>
+                team.importDomain === catalog.domaine && team.importDate === catalog.date && team.ops.some(op => op.count));
         const next = {
             ...appData,
+            sourceWorkforce: catalog.sourceFixed !== null && hasSourceCounts
+                ? { date: catalog.date, fixed: catalog.sourceFixed } : appData.sourceWorkforce,
             headerInfo: { ...header, societe: header.societe || catalog.societe, domaine: header.domaine || catalog.domaine },
-            teams: [...appData.teams, ...teams],
+            teams: [...keptTeams, ...teams],
             transports: allTransports,
             localPeople: [...existingPeople, ...people],
             customOps: [...appData.customOps, ...operations]
@@ -453,11 +490,10 @@ function importDomainFile(bytes) {
         calculateStats();
         const operationRows = teams.flatMap(team => team.ops);
         const effectif = operationRows.reduce((sum, op) => sum + op.count, 0);
-        output.textContent = `${teams.length} équipe(s), ${operationRows.length} ligne(s) d’opération, ${transports.length} transport(s) et ${people.length} fiche(s) de résidence ajoutés.`
-            + (catalog.date ? ` Relevé du ${catalog.date}.` : '')
-            + (includeCounts && teams.length ? ` Effectif saisi : ${effectif}.` : '')
-            + (catalog.missingOperation ? ` ${catalog.missingOperation} ligne(s) sans opération dans le relevé.` : '')
-            + (conflictingDomain ? ` Vérifiez le code de la ferme dans Entreprise (actuellement ${previousDomain}).` : '');
+        output.textContent = (teams.length ? `${teams.length} équipes prêtes${effectif ? ' · ' + effectif + ' personnes' : ''}.`
+            : updated ? 'Fonctions actualisées.' : 'Équipes déjà présentes.')
+            + (conflictingDomain ? ` Ferme affichée : ${previousDomain}.` : '');
+
     } catch (error) {
         output.textContent = error instanceof SyntaxError ? 'Fichier de domaine illisible.' : error.message;
     }

@@ -45,7 +45,7 @@ const DEFAULT_LOCATIONS = [
 
 function newDraft() {
     return {
-        headerInfo: {}, inputs: {}, teams: [], halfTeams: [], transports: [], localPeople: [],
+        headerInfo: {}, inputs: {}, teams: [], halfTeams: [], transports: [], localPeople: [], sourceWorkforce: null,
         extraInfo: { transfers: [], strangers: [], hireEntries: [], hires: { ancien: 0, nouveau: 0, af: 0 } },
         customOps: [], copyrightText: '', globalProduction: 0, productionData: {},
         customLocations: [], includeHalfDayInRecap: true
@@ -144,6 +144,9 @@ function normaliseDraft(value) {
     if (!isRecord(draft.headerInfo) || Object.values(draft.headerInfo).some(text => typeof text !== 'string')) {
         throw new Error('En-tête invalide.');
     }
+    if (draft.sourceWorkforce !== null && (!isRecord(draft.sourceWorkforce)
+        || !Number.isSafeInteger(draft.sourceWorkforce.fixed) || draft.sourceWorkforce.fixed < 0
+        || typeof draft.sourceWorkforce.date !== 'string')) throw new Error('Statut du relevé invalide.');
     numberMap(draft.inputs);
     numberMap(draft.productionData);
     numberMap({ globalProduction: draft.globalProduction });
@@ -194,6 +197,11 @@ function normaliseDraft(value) {
                 }
                 numberMap({ count: operation.count });
                 if (operation.importedNames !== undefined) stringList(operation.importedNames);
+                const pendingGuards = operation.guardMode === 'mixed' && operation.guardCount === null;
+                if (operation.guardMode !== undefined && (!['all', 'none', 'mixed'].includes(operation.guardMode)
+                    || (!pendingGuards && (!Number.isSafeInteger(operation.guardCount) || operation.guardCount < 0)))) {
+                    throw new Error('Fonction de l’opération invalide.');
+                }
             }
         }
     }
@@ -335,9 +343,13 @@ function currentReport(draft = appData) {
 function clearedDraft(draft) {
     const next = cloneData(draft);
     next.inputs = {};
+    next.sourceWorkforce = null;
     for (const vehicle of next.transports) vehicle.count = null;
     for (const person of next.localPeople) person.present = false;
-    for (const team of [...next.teams, ...next.halfTeams]) for (const operation of team.ops) operation.count = 0;
+    for (const team of [...next.teams, ...next.halfTeams]) for (const operation of team.ops) {
+        operation.count = 0;
+        if (operation.guardMode) operation.guardCount = 0;
+    }
     for (const team of next.halfTeams) { team.startT = ''; team.endT = ''; }
     next.extraInfo = newDraft().extraInfo;
     next.productionData = {};
@@ -416,6 +428,9 @@ function refreshDraftView() {
     renderIndividualInputs();
     renderExtraInfoInputs();
     refreshCatalog();
+    const needsFunctions = appData.teams.some(team => team.ops.some(op =>
+        op.importedNames?.length && !op.guardMode && /gardien/i.test(op.name)));
+    document.getElementById('catalog-refresh-note').hidden = !needsFunctions;
     renderTeams('full');
     renderTeams('half');
 }
@@ -521,10 +536,10 @@ function renderTeam(team, mode, index) {
     const call = `'${mode}', ${index}`;
     const matricule = formatTransportMatricule(team.matricule);
     const sources = new Set(team.ops.map(op => op.source).filter(Boolean));
-    const originLabel = !linked && sources.size > 1 ? 'Origines multiples' : transportLabels[transport];
-    const transportInfo = [originLabel, linked?.name, linked?.vehicleType || team.vehicleType,
-        linked?.matricule || matricule, linked?.depart || team.depart, team.serre]
-        .filter(Boolean).map(escapeHTML).join(' · ');
+    const originLabel = sources.size > 1 ? 'Origines multiples' : transportLabels[transport];
+    const linkedDetails = [linked?.matricule || matricule, linked?.depart || team.depart].filter(Boolean).join(' · ');
+    const transportInfo = team.nameKind === 'vehicle' ? '' : linkedDetails
+        || (originLabel !== 'Transport' && originLabel !== team.name ? originLabel : '');
     const times = mode === 'half' ? `<div class="time-inputs">
         <label>Début<input type="time" name="startT" value="${escapeHTML(team.startT)}" onchange="updateTeamTime(${index}, 'startT', this.value)"></label>
         <label>Fin<input type="time" name="endT" value="${escapeHTML(team.endT)}" onchange="updateTeamTime(${index}, 'endT', this.value)"></label>
@@ -532,16 +547,21 @@ function renderTeam(team, mode, index) {
     const operations = team.ops.map((op, opIndex) => {
         const origin = operationOrigin(op);
         const category = operationCategories[op.customCat || 'MO'];
-        const namedPeople = op.importedNames?.length ? `<details class="op-people"><summary>Personnel du relevé (${op.importedNames.length})</summary>
-            <ul>${op.importedNames.map(person => `<li>${escapeHTML(person)}</li>`).join('')}</ul></details>` : '';
-        const metadata = [origin, category !== operationCategories.MO || namedPeople ? category : ''].filter(Boolean).map(escapeHTML).join(' · ');
+        const metadata = [origin, category !== operationCategories.MO ? category : ''].filter(Boolean).map(escapeHTML).join(' · ');
+        const inputName = [op.name, category, origin].filter(Boolean).join(' · ');
+        const mixedGuards = op.guardMode === 'mixed' && !['FF', 'PF'].includes(op.customCat);
         return `<div class="op-row">
-            <div class="op-copy"><span>${escapeHTML(op.name)}</span>
-                ${metadata ? `<small class="muted op-origin">${metadata}</small>` : ''}${namedPeople}</div>
-            <div><input type="number" min="0" step="1" inputmode="numeric" class="op-input" aria-label="Effectif · ${escapeHTML([op.name, category, origin].filter(Boolean).join(' · '))}" value="${escapeHTML(op.count || '')}" placeholder="0" onchange="updateOpCount(${call}, ${opIndex}, this.value)">
-                <button type="button" class="icon-button op-delete" aria-label="Supprimer l’opération" onclick="removeOp(${call}, ${opIndex})">×</button></div>
+            <div class="op-copy"><span>${escapeHTML(op.name)}</span>${metadata ? `<small class="muted op-origin">${metadata}</small>` : ''}</div>
+            <div class="op-numbers">
+                <div class="op-number-row"><input type="number" min="0" step="1" inputmode="numeric" class="op-input" aria-label="Effectif · ${escapeHTML(inputName)}" value="${escapeHTML(op.count || '')}" placeholder="0" onchange="updateOpCount(${call}, ${opIndex}, this.value)">
+                    <button type="button" class="icon-button op-delete" aria-label="Supprimer l’opération" onclick="removeOp(${call}, ${opIndex})">×</button></div>
+                ${mixedGuards ? `<label class="guard-subcount">Dont gardiens<input type="number" min="0" max="${countPeople(op.count)}" step="1" inputmode="numeric" class="guard-input" value="${escapeHTML(op.guardCount || '')}" placeholder="0" onchange="updateGuardCount(${call}, ${opIndex}, this)"></label>` : ''}
+            </div>
         </div>`;
     }).join('');
+    const roster = team.ops.filter(op => op.importedNames?.length).map(op =>
+        `<p><strong>${escapeHTML(op.name)}</strong> · ${op.importedNames.map(escapeHTML).join(', ')}</p>`
+    ).join('');
 
     return `<article class="team-card ${team.type}">
         <div class="team-header">
@@ -552,10 +572,7 @@ function renderTeam(team, mode, index) {
                 <button type="button" class="icon-button delete-icon" aria-label="Supprimer l’équipe" onclick="removeTeam(${call})">×</button>
             </div>
         </div>
-        <p class="team-info-display">${transportInfo}${team.showInTransport === false ? ' · Masquée dans le récapitulatif' : ''}</p>
-        ${team.importDate ? `<p class="team-source">Relevé du ${escapeHTML(team.importDate)}</p>` : ''}
-        ${team.chiefs ? `<p class="team-source">Chefs d’équipe · ${escapeHTML(team.chiefs)}</p>` : ''}
-        ${team.caporals ? `<p class="team-source">Caporal(s) · ${escapeHTML(team.caporals)}</p>` : ''}
+        ${transportInfo ? `<p class="team-info-display">${escapeHTML(transportInfo)}</p>` : ''}
         <form id="${formId}" class="team-edit-form stack" hidden onsubmit="event.preventDefault(); saveTeamDetails(${call}, this)">
             <label>Nommer l’équipe par<select name="nameKind" onchange="this.form.querySelector('[data-name-label]').textContent = teamNameLabels[this.value]">
                 ${Object.entries(teamNameLabels).map(([value, label]) => `<option value="${value}" ${team.nameKind === value ? 'selected' : ''}>${escapeHTML(label)}</option>`).join('')}
@@ -570,7 +587,9 @@ function renderTeam(team, mode, index) {
                 <label>Matricule<input type="text" name="matricule" dir="ltr" placeholder="XXXXX | X | XX" value="${escapeHTML(matricule)}" onblur="this.value = formatTransportMatricule(this.value)"></label>
                 <label>Départ<input type="text" name="depart" value="${escapeHTML(team.depart)}"></label>
             </div>
+            ${team.chiefs ? `<label>Chefs d’équipe<input name="chiefs" value="${escapeHTML(team.chiefs)}"></label>` : ''}
             <label>Caporal(s)<input type="text" name="caporals" value="${escapeHTML(team.caporals)}"></label>
+            ${roster ? `<details class="team-roster"><summary>Personnel du relevé</summary>${roster}</details>` : ''}
             <label>Lieu / serre<input type="text" name="serre" list="location-list" value="${escapeHTML(team.serre)}"></label>
             <label class="check-row"><input type="checkbox" name="showInTransport" ${team.showInTransport !== false ? 'checked' : ''}> Afficher dans le récapitulatif des transports</label>
             <div class="inline-actions">
@@ -626,6 +645,7 @@ function saveTeamDetails(mode, index, form) {
     team.id ||= crypto.randomUUID();
     team.nameKind = values.get('nameKind');
     team.caporals = values.get('caporals')?.trim() || '';
+    if (values.has('chiefs')) team.chiefs = values.get('chiefs').trim();
     if (team.transportMode === 'transport') {
         const chosen = values.get('transportId');
         team.transportId = chosen || (team.matricule || team.depart || team.vehicleType
@@ -753,10 +773,26 @@ function removeMovement(type, index) {
 
 function updateOpCount(mode, teamIdx, opIdx, value) {
     const team = (mode === 'full' ? appData.teams : appData.halfTeams)[teamIdx];
-    team.ops[opIdx].count = countPeople(value);
+    const op = team.ops[opIdx];
+    op.count = countPeople(value);
     const container = document.getElementById(mode === 'full' ? 'teams-container' : 'half-teams-container');
     const card = container.querySelector(`[aria-controls="team-edit-${mode}-${teamIdx}"]`).closest('.team-card');
-    card.querySelector('.count-badge').textContent = team.ops.reduce((sum, op) => sum + op.count, 0) + ' pers.';
+    if (op.guardMode === 'mixed') {
+        if (op.guardCount !== null || !op.count) op.guardCount = Math.min(countPeople(op.guardCount), op.count);
+        const input = card.querySelectorAll('.op-row')[opIdx]?.querySelector('.guard-input');
+        if (input) {
+            input.max = String(op.count);
+            input.value = op.guardCount || '';
+        }
+    }
+    card.querySelector('.count-badge').textContent = team.ops.reduce((sum, entry) => sum + entry.count, 0) + ' pers.';
+    saveAndCalc();
+}
+
+function updateGuardCount(mode, teamIdx, opIdx, input) {
+    const op = (mode === 'full' ? appData.teams : appData.halfTeams)[teamIdx].ops[opIdx];
+    op.guardCount = Math.min(countPeople(input.value), countPeople(op.count));
+    input.value = op.guardCount || '';
     saveAndCalc();
 }
 
@@ -903,6 +939,7 @@ function calculateStats(render = true) {
     let recTeamsMaroc = []; let recTeamsAfricain = [];
     let africainTeamsList = []; let africainSum = 0;
     let hasDomainTeams = false;
+    let guardsPending = false;
     let rendementData = Object.create(null); let globalRecolteWorkers = 0; let activeSerresCount = 0;
 
     function processTeam(team, isHalfDay) {
@@ -926,13 +963,22 @@ function calculateStats(render = true) {
 
                 if (op.customCat === 'FF') s.m_ff += op.count;
                 else if (op.customCat === 'PF') s.m_pf += op.count;
-                else if (opName.includes('gardiennage') || opName.includes('gardien')) s.m_gard += op.count;
-                else if (team.type === 'africain') {
-                    if (opName.includes('encadrement')) s.a_enc += op.count;
-                    else s.a_mo += op.count;
-                } else if (!op.customCat && (opName.includes('encadrement') || opName.includes('contrôle'))) {
-                    s.m_ff += op.count;
-                } else s.m_mo += op.count;
+                else {
+                    if (op.count && ((!op.guardMode && op.importedNames?.length && /gardien/i.test(opName))
+                        || (op.guardMode === 'mixed' && op.guardCount === null))) guardsPending = true;
+                    const guards = op.guardMode === 'all' ? op.count
+                        : op.guardMode === 'mixed' ? Math.min(countPeople(op.guardCount), countPeople(op.count))
+                        : op.guardMode === 'none' ? 0
+                        : !op.importedNames?.length && /gardien/i.test(opName) ? op.count : 0;
+                    const other = op.count - guards;
+                    s.m_gard += guards;
+                    if (team.type === 'africain') {
+                        if (opName.includes('encadrement')) s.a_enc += other;
+                        else s.a_mo += other;
+                    } else if (!op.customCat && (opName.includes('encadrement') || opName.includes('contrôle'))) {
+                        s.m_ff += other;
+                    } else s.m_mo += other;
+                }
             }
 
             if (isHarvestOperation(opName)) {
@@ -1006,7 +1052,10 @@ function calculateStats(render = true) {
         const rows = [...residenceRows, ...sansTransList].filter(person => person.mode === mode);
         return `<h3 class="hd-sum-group-title">${label}</h3><ul class="hd-sum-list">${rows.map(personLine).join('') || '<li class="muted">—</li>'}</ul>`;
     }).join(''));
-    safeHTML('day-workforce', atlasWorkforce(s).map(([label, count]) => `<dt>${label}</dt><dd>${count}</dd>`).join(''));
+    safeHTML('day-workforce', displayWorkforce(s, appData.sourceWorkforce, guardsPending)
+        .map(([label, count]) => `<dt>${label}</dt><dd>${count}</dd>`).join(''));
+    safeText('day-source-fixes', [sourceFixedLabel(appData.sourceWorkforce),
+        guardsPending ? 'Fonctions du relevé à préciser.' : ''].filter(Boolean).join(' · '));
     safeHTML('transport-summary-list', transportList.map(row => `<li class="hd-sum-item">
         <span>${escapeHTML(row.name || row.type || 'Transport')}<small class="muted op-origin">${[row.mat, row.dep].filter(Boolean).map(escapeHTML).join(' · ')}</small></span>
         <span class="hd-sum-data">${row.count}</span></li>`).join('') || '<li class="muted">Aucun transport</li>');
@@ -1096,7 +1145,7 @@ function calculateStats(render = true) {
         transportList, sansTransList, rendement: rendementData, globalRecolteWorkers,
         halfRows: hdTeamsList, halfDetails: hd_stats,
         harvest: { maroc: recTeamsMaroc, africain: recTeamsAfricain },
-        africanTeams: africainTeamsList, hasDomainTeams
+        africanTeams: africainTeamsList, hasDomainTeams, guardsPending
     };
 }
 
@@ -1362,6 +1411,8 @@ function chooseArchiveBackup() {
 }
 
 function openDomainImport() {
+    const layout = appData.teams.find(team => team.importDomain === reportDomain(appData.headerInfo) && team.importLayout)?.importLayout;
+    if (layout) document.getElementById('domain-import-layout').value = layout;
     document.getElementById('domainImportModal').showModal();
 }
 
@@ -1496,7 +1547,7 @@ async function downloadCard(key, button) {
 // before its handler has read the pending input; refresh the new day's values afterwards.
 for (const name of ['updateCopyright', 'updateGlobalProduction', 'toggleHalfDayRecap', 'saveHeaderInfo',
     'saveTeamDetails', 'updateProductionData', 'updateIndividualInput', 'updateEmbauche', 'confirmMovement',
-    'removeMovement', 'updateOpCount', 'confirmAddTeam', 'removeTeam', 'removeOp', 'updateTeamTime',
+    'removeMovement', 'updateOpCount', 'updateGuardCount', 'confirmAddTeam', 'removeTeam', 'removeOp', 'updateTeamTime',
     'confirmAddOp', 'resetDailyEntries', 'clearData', 'setVehicleCount', 'setPersonPresent',
     'saveCatalogEntry', 'removeCatalogEntry']) {
     const original = window[name];

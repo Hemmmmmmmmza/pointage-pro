@@ -138,6 +138,7 @@
                 <article class="panel">
                     <header class="panel-heading"><h2>Effectif du jour</h2><button type="button" class="icon-button" aria-label="Exporter l’effectif du jour en PNG" onclick="downloadCard('effectif', this)">↓</button></header>
                     <dl id="day-workforce" class="stats-list"></dl>
+                    <p id="day-source-fixes" class="field-feedback source-fixes"></p>
                 </article>
                 <article class="panel">
                     <header class="panel-heading"><h2>Ouvriers des secteurs</h2><button type="button" class="icon-button" aria-label="Exporter les ouvriers des secteurs en PNG" onclick="downloadCard('ouvriers-secteurs', this)">↓</button></header>
@@ -185,12 +186,12 @@
                     <header class="panel-heading"><h2>Équipes et opérations</h2><button type="button" class="btn btn-secondary" onclick="openDomainImport()">Importer les équipes</button></header>
                     <input type="file" id="domain-file" hidden accept=".zip,.html,.htm,.json" onchange="readPointageInput(this, true)">
                     <p id="catalog-feedback" class="field-feedback" role="status" tabindex="-1"></p>
+                    <p id="catalog-refresh-note" class="field-feedback" hidden>Réimportez le relevé pour actualiser les fonctions.</p>
                     <div id="teams-container"></div>
                 </article>
                 <div class="stack">
                     <article class="panel">
                         <header class="panel-heading"><h2>Transports</h2><button type="button" class="btn btn-secondary" onclick="openCatalogEditor('transport')">+ Transport</button></header>
-                        <p class="muted">Effectif automatique par équipe ou saisie directe par véhicule.</p>
                         <div id="registered-transports"></div>
                     </article>
                     <article class="panel">

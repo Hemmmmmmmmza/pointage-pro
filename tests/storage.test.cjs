@@ -303,3 +303,23 @@ test('explicit FF and PF operations count once in their categories, even when th
     });
     assert.equal(env.json('normaliseDraft(createBackup().draft).teams[0].ops').length, 4);
 });
+
+test('guards in a mixed operation are a subset and the source fixed status stays separate', () => {
+    const env = harness();
+    env.run(`
+        appData.sourceWorkforce = { date: '01/12/2026', fixed: 6 };
+        appData.teams.push({
+            name: 'Équipe du domaine', type: 'domaine',
+            ops: [{ name: 'Gardiennage', count: 8, customCat: 'MO', guardMode: 'mixed', guardCount: 5 }]
+        });
+        saveAndCalc();
+    `);
+    const stats = env.json('calculateStats(false)');
+    assert.equal(stats.globalOps.Gardiennage, 8);
+    assert.equal(stats.full.m_gard, 5);
+    assert.equal(stats.full.m_mo, 3);
+    assert.equal(stats.full.m_pf, 0);
+    assert.equal(env.json('displayWorkforce(calculateStats(false).full, appData.sourceWorkforce)')[1][1], '—');
+    assert.equal(env.json('normaliseDraft(createBackup().draft).sourceWorkforce.fixed'), 6);
+    assert.equal(env.json('clearedDraft(appData).sourceWorkforce'), null);
+});
