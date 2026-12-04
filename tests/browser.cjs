@@ -433,26 +433,36 @@ async function run() {
       const snapshot = `<input name="datepoint" value="01/12/2026">
         <table><tr><th>Destination</th><th>Type</th><th>Résidence / transport</th></tr></table>
         <table><tr><td></td><td>111</td><td><b>111</b></td><td>Ouvrier</td><td id="np">Contrôleur du relevé</td>
-          <td>CTRL</td><td>Q12</td><td>Normal</td><td id="tch">- Contrôle fixe du domaine</td></tr></table>
+          <td>CTRL</td><td>Q12</td><td>Normal</td><td id="tch">- Contrôle fixe du domaine</td></tr>
+          <tr><td></td><td>111</td><td><b>112</b></td><td>Caporal</td><td id="np">Caporal du relevé</td>
+          <td>CTRL</td><td>Q12</td><td>Normal</td><td id="tch">- Couture</td></tr>
+          <tr><td></td><td>111</td><td><b>113</b></td><td>Ouvrier</td><td id="np">Ouvrier du relevé</td>
+          <td>CTRL</td><td>Q12</td><td>Normal</td><td id="tch">- Couture</td></tr></table>
         <table id="tabtache"><tr><th>Opérations</th><th>CTRL</th></tr>
           <tr><td>Contrôle fixe du domaine</td><td>1 : (8.00h)</td></tr>
-          <tr><td>Total des ouvriers présents</td><td>1</td></tr></table>`;
+          <tr><td>Couture</td><td>2 : (8.00h)</td></tr>
+          <tr><td>Total des ouvriers présents</td><td>3</td></tr></table>`;
       const previous = await storageSnapshot(s.page);
       const load = html => s.page.evaluate(text => importDomainFile(new TextEncoder().encode(text)), html);
       await load(snapshot.replace('1 : (8.00h)', '2 : (8.00h)'));
       assert.match(await s.page.locator('#catalog-feedback').textContent(), /récapitulatif.*diffèrent/);
       assert.deepEqual(await storageSnapshot(s.page), previous);
       await load(snapshot);
-      assert.match(s.dialogs.at(-1), /Q12.*01\/12\/2026.*1 présents.*Contrôleur du relevé/);
+      assert.match(s.dialogs.at(-1), /Q12.*01\/12\/2026.*3 présents.*Contrôleur du relevé/);
       const state = await storageSnapshot(s.page);
       assert.equal(state[KEYS.history], previous[KEYS.history]);
-      assert.equal(await s.page.locator('#s-grand-total').textContent(), '1');
+      assert.equal(await s.page.locator('#s-grand-total').textContent(), '3');
       const cards = s.page.locator('#teams-container .team-card');
       assert.equal(await cards.count(), 1);
       assert.match(await cards.first().textContent(), /Contrôleur du relevé/);
       const supervision = cards.locator('.operation-group').filter({ hasText: 'Encadrement' });
-      assert.equal(await supervision.locator('.operation-count').textContent(), '0');
-      assert.equal(await s.page.evaluate(() => Object.hasOwn(summarizeDraft(appData).globalOps, 'Encadrement')), false);
+      assert.equal(await supervision.locator('.operation-count').textContent(), '1');
+      assert.deepEqual(await s.page.evaluate(() => ({ ...summarizeDraft(appData).globalOps })), {
+        'Contrôle fixe du domaine': 1, Encadrement: 1, Couture: 1
+      });
+      const operations = JSON.parse(state[KEYS.draft]).teams[0].ops;
+      assert.deepEqual(operations.find(op => op.name === 'Encadrement').importedNames, ['Caporal du relevé']);
+      assert.match(await s.page.evaluate(() => buildAtlasCard('operations', workingDate, currentReport())), /<td>Encadrement<\/td><td>1<\/td>/);
       await load(snapshot);
       assert.equal(await cards.count(), 1);
     } finally { await s.close(); }

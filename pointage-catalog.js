@@ -6,6 +6,7 @@ const teamNameLabels = {
 const operationCategories = { MO: 'Main-d’œuvre', FF: 'Faux fixe (FF)', PF: 'Poste fixe (PF)', pending: 'À classer' };
 const teamOriginLabels = { transport: 'Transport', ...residenceLabels, unknown: 'Transport à préciser' };
 const catalogKey = 'pointage-catalog-v1';
+const SUPERVISION_OP = 'Encadrement';
 
 function countPeople(value) {
     const number = Number(value);
@@ -264,7 +265,7 @@ function readDomainSnapshot(html, layout) {
             name: clean([...cell.childNodes].map(node => node.textContent).join(' ')),
             role: role.replace(/Stationaire/i, 'Stationnaire').replace(/\(\s*(FF|PF)\s*\)/i,
                 (_, code) => '· ' + operationCategories[code.toUpperCase()].split(' (')[0]),
-            category, tasks, isGuard: /^gardien(?:ne)?\b/i.test(role),
+            category, tasks, isGuard: /^gardien(?:ne)?\b/i.test(role), isCaporal: /^caporale?\b/i.test(role),
             residence: Object.hasOwn(residenceLabels, residence) ? residence : '',
             plate: availablePlates.has(plate) ? plate : '',
             origin: /^Q\d/i.test(affiliation) && affiliation !== domaine ? affiliation : ''
@@ -356,8 +357,8 @@ function readDomainSnapshot(html, layout) {
         const name = group.kind === 'vehicle' ? [vehicle?.depart, plate].filter(Boolean).join(' · ')
             : group.kind === 'residence' ? residenceLabels[group.id] : (leader?.name || 'Équipe du relevé ' + (index + 1));
         const nameKind = group.kind === 'vehicle' ? 'vehicle' : group.kind === 'residence' ? 'team'
-            : /^caporal\b/i.test(leader?.role || '') ? 'caporal' : 'chef';
-        const caporals = [...new Set(group.people.filter(person => /^caporal\b/i.test(person.role)).map(person => person.name))].join(' / ');
+            : leader?.isCaporal ? 'caporal' : 'chef';
+        const caporals = [...new Set(group.people.filter(person => person.isCaporal).map(person => person.name))].join(' / ');
         const chiefs = group.kind === 'chef' ? '' : [...new Set(group.people
             .map(person => leaders.get(person.chef)?.name).filter(Boolean))].join(' / ');
         const rows = new Map();
@@ -365,7 +366,10 @@ function readDomainSnapshot(html, layout) {
             const personOrigin = person.plate ? 'plate:' + person.plate
                 : person.residence ? 'residence:' + person.residence : 'unknown';
             const operationOrigin = origins.size === 1 ? '' : personOrigin;
-            for (const task of person.tasks) {
+            // The source tasks above are checked verbatim. In the app an attending
+            // caporal belongs to Encadrement once, with their original origin.
+            const tasks = person.isCaporal && person.tasks.length ? [SUPERVISION_OP] : person.tasks;
+            for (const task of tasks) {
                 const name = corrections[task] || task;
                 const key = JSON.stringify([name, person.category, operationOrigin]);
                 if (!rows.has(key)) rows.set(key, { name, category: person.category, origin: operationOrigin, people: new Map() });
@@ -389,7 +393,7 @@ function readDomainSnapshot(html, layout) {
     const controllers = present.filter(person => person.tasks.some(task => nameKey(task) === 'contrôle fixe du domaine'))
         .map(person => person.name);
     return { format: catalogKey, societe, domaine, date, layout, transports, localPeople, operations, teams, sourceFixed,
-        attendance: { total: present.length, controllers },
+        attendance: { total: present.length, controllers, caporals: present.filter(person => person.isCaporal).length },
         missingOperation: missingOperation.size };
 }
 
@@ -444,7 +448,8 @@ function importDomainFile(bytes) {
             throw new Error('Pour réorganiser les équipes déjà importées, cochez « Remplacer les équipes » puis choisissez le relevé.');
         }
         const verification = catalog.attendance ? `${catalog.domaine} · ${catalog.date} · ${catalog.attendance.total} présents dans le fichier.`
-            + (catalog.attendance.controllers.length ? ` Contrôle fixe du domaine : ${catalog.attendance.controllers.join(', ')}.` : '') : '';
+            + (catalog.attendance.controllers.length ? ` Contrôle fixe du domaine : ${catalog.attendance.controllers.join(', ')}.` : '')
+            + (catalog.attendance.caporals ? ` Encadrement · ${catalog.attendance.caporals}.` : '') : '';
         if (rebuild && (hasDailyEntries() || appData.teams.length)
             && !confirm(verification + '\n\nCharger ce relevé et remplacer les équipes et les effectifs de la saisie en cours ? Aucune archive ne sera créée.')) {
             output.textContent = verification + ' Import annulé.';
