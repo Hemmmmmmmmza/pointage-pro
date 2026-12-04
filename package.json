@@ -1,6 +1,6 @@
 {
   "name": "pointage-pro",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "private": true,
   "description": "Application Android de pointage agricole, utilisable hors connexion avec sauvegardes JSON et rapports PDF/PNG.",
   "license": "MIT",

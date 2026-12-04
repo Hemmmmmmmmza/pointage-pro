@@ -547,11 +547,15 @@ function renderTeam(team, mode, index) {
     const operations = team.ops.map((op, opIndex) => {
         const origin = operationOrigin(op);
         const category = operationCategories[op.customCat || 'MO'];
-        const metadata = [origin, category !== operationCategories.MO ? category : ''].filter(Boolean).map(escapeHTML).join(' · ');
-        const inputName = [op.name, category, origin].filter(Boolean).join(' · ');
+        const categoryLabel = category !== operationCategories.MO ? category : '';
+        const transportNote = operationTransportNote(op, team);
+        const note = transportNote ? `<bdi class="op-transport-note">${escapeHTML(transportNote)}</bdi>` : escapeHTML(origin);
+        const metadata = [note, escapeHTML(categoryLabel)].filter(Boolean).join(' · ');
+        const noteOnly = transportNote && !origin && !categoryLabel;
+        const inputName = [op.name, category, origin || transportNote].filter(Boolean).join(' · ');
         const mixedGuards = op.guardMode === 'mixed' && !['FF', 'PF'].includes(op.customCat);
         return `<div class="op-row">
-            <div class="op-copy"><span>${escapeHTML(op.name)}</span>${metadata ? `<small class="muted op-origin">${metadata}</small>` : ''}</div>
+            <div class="op-copy${noteOnly ? ' op-copy-with-note' : ''}"><span>${escapeHTML(op.name)}</span>${metadata ? `<small class="muted op-origin${noteOnly ? ' op-origin-under-name' : ''}">${metadata}</small>` : ''}</div>
             <div class="op-numbers">
                 <div class="op-number-row"><input type="number" min="0" step="1" inputmode="numeric" class="op-input" aria-label="Effectif · ${escapeHTML(inputName)}" value="${escapeHTML(op.count || '')}" placeholder="0" onchange="updateOpCount(${call}, ${opIndex}, this.value)">
                     <button type="button" class="icon-button op-delete" aria-label="Supprimer l’opération" onclick="removeOp(${call}, ${opIndex})">×</button></div>
@@ -614,6 +618,30 @@ function operationOrigin(op) {
         return [...appData.teams, ...appData.halfTeams].find(team => team.id === source.slice(5))?.name || '';
     }
     return source;
+}
+
+function operationTransportNote(op, team) {
+    const source = op.source || '';
+    if (source === 'unknown' || source.startsWith('residence:')) return '';
+
+    const explicitVehicle = source.startsWith('vehicle:');
+    let owner = team;
+    if (source && !explicitVehicle) {
+        const teams = [...appData.teams, ...appData.halfTeams];
+        owner = source.startsWith('team:') ? teams.find(entry => entry.id === source.slice(5))
+            : teams.find(entry => entry.name === source);
+    }
+    if (!explicitVehicle && (!owner || (owner.transportMode && owner.transportMode !== 'transport'))) return '';
+
+    const id = explicitVehicle ? source.slice(8) : owner.transportId;
+    const vehicle = appData.transports.find(entry => entry.id === id);
+    const details = vehicle || (explicitVehicle ? null : owner);
+    if (!details) return '';
+
+    const driver = vehicle ? vehicle.name : owner.nameKind === 'driver' ? owner.name : '';
+    const departure = details.depart;
+    const plate = formatTransportMatricule(details.matricule);
+    return [driver || departure, (driver && departure) || plate].filter(Boolean).join(' • ');
 }
 
 function updateTeamTransportFields(form) {

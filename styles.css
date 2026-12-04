@@ -379,6 +379,18 @@ button:disabled { opacity: .65; cursor: wait; }
 .op-origin { display: block; }
 
 .op-row > .op-copy { display: block; min-width: 0; }
+.op-transport-note { font-size: .6875rem; font-weight: 400; }
+.op-row > .op-copy-with-note { flex: 1; position: relative; }
+.op-origin-under-name {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .6875rem;
+    line-height: 1.1;
+}
 .op-people, .team-source { color: var(--text-muted); font-size: .78rem; }
 .op-people summary { cursor: pointer; }
 .op-people ul { margin: 4px 0 0; padding-inline-start: 1.25rem; }
