@@ -122,13 +122,14 @@ function atlasRoster(raw) {
 }
 
 function atlasResidence(people, oldRows) {
-    return `<div class="people-groups">${Object.entries(residenceLabels).map(([group, label]) => {
+    return `<div class="people-groups">${Object.entries(noVehicleLabels).map(([group, label]) => {
         const rows = people.filter(person => person.group === group).map(person =>
             `<li><strong>${escapeHTML(person.name)}</strong>${person.role ? `<small>${escapeHTML(person.role)}</small>` : ''}${person.origin ? `<small>${escapeHTML(atlasOrigin(person))}</small>` : ''}</li>`);
         const names = new Set(people.filter(person => person.group === group).map(person => nameKey(person.name)));
         for (const row of oldRows.filter(row => row.mode === group && !names.has(nameKey(row.name)))) {
             rows.push(`<li><strong>${escapeHTML(row.name)}</strong><small>${countPeople(row.count)} personne(s)</small></li>`);
         }
+        if (group === 'autonome' && !rows.length) return '';
         return `<section class="people-group"><h3>${label}</h3><ul>${rows.join('') || '<li class="empty">—</li>'}</ul></section>`;
     }).join('')}</div>`;
 }
@@ -138,7 +139,7 @@ function atlasTransportRows(raw, stats) {
     const previous = new Map();
     const counts = stats.transportCounts || {};
     for (const team of [...(raw.teams || []), ...(raw.includeHalfDayInRecap === false ? [] : raw.halfTeams || [])]) {
-        if (!team || team.showInTransport === false || Object.hasOwn(residenceLabels, team.transportMode)) continue;
+        if (!team || team.showInTransport === false || Object.hasOwn(noVehicleLabels, team.transportMode)) continue;
         const count = Object.hasOwn(counts, team.name) ? countPeople(counts[team.name]) : 0;
         if (!count || previous.has(team.name)) continue;
         previous.set(team.name, { ...team, ops: [{ count }] });

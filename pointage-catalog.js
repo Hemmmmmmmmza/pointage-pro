@@ -1,10 +1,11 @@
 const residenceLabels = { secteur: 'Secteur', douar: 'Douar' };
+const noVehicleLabels = { ...residenceLabels, autonome: 'Sans transport' };
 const teamNameLabels = {
     team: 'Nom de l’équipe', chef: 'Nom du chef d’équipe', driver: 'Nom du chauffeur',
     vehicle: 'Nom du transport', caporal: 'Nom du caporal'
 };
 const operationCategories = { MO: 'Main-d’œuvre', FF: 'Faux fixe (FF)', PF: 'Poste fixe (PF)', pending: 'À classer' };
-const teamOriginLabels = { transport: 'Transport', ...residenceLabels, unknown: 'Transport à préciser' };
+const teamOriginLabels = { transport: 'Transport', ...noVehicleLabels, unknown: 'Transport à préciser' };
 const catalogKey = 'pointage-catalog-v1';
 const SUPERVISION_OP = 'Encadrement';
 
@@ -250,7 +251,8 @@ function readDomainSnapshot(html, layout) {
         const row = cell.parentElement;
         const roleCell = row.cells[3];
         const marker = label(roleCell?.querySelector('span'));
-        const residence = marker.toLocaleLowerCase('fr');
+        const markerKey = nameKey(marker);
+        const residence = ['n.a.', 'n/a', 'sans transport'].includes(markerKey) ? 'autonome' : markerKey;
         const plate = formatTransportMatricule(marker);
         const affiliation = label(row.cells[5]);
         const role = clean([...roleCell.childNodes].filter(node => node.nodeType === Node.TEXT_NODE)
@@ -266,7 +268,7 @@ function readDomainSnapshot(html, layout) {
             role: role.replace(/Stationaire/i, 'Stationnaire').replace(/\(\s*(FF|PF)\s*\)/i,
                 (_, code) => '· ' + operationCategories[code.toUpperCase()].split(' (')[0]),
             category, tasks, isGuard: /^gardien(?:ne)?\b/i.test(role), isCaporal: /^caporale?\b/i.test(role),
-            residence: Object.hasOwn(residenceLabels, residence) ? residence : '',
+            residence: Object.hasOwn(noVehicleLabels, residence) ? residence : '',
             plate: availablePlates.has(plate) ? plate : '',
             origin: /^Q\d/i.test(affiliation) && affiliation !== domaine ? affiliation : ''
         };
@@ -274,7 +276,7 @@ function readDomainSnapshot(html, layout) {
     if (people.some(person => !person.key || !person.name) || new Set(people.map(person => person.key)).size !== people.length) {
         throw new Error('Le relevé contient une personne sans identité ou un matricule répété. Vérifiez le fichier.');
     }
-    const localPeople = people.filter(person => person.residence).map(person => ({
+    const localPeople = people.filter(person => Object.hasOwn(residenceLabels, person.residence)).map(person => ({
         name: person.name, role: person.role, group: person.residence, origin: person.origin,
         present: person.tasks.length > 0
     }));
@@ -354,7 +356,7 @@ function readDomainSnapshot(html, layout) {
         const transportMode = origin.startsWith('residence:') ? origin.slice(10)
             : origin === 'unknown' ? 'unknown' : 'transport';
         const name = group.kind === 'vehicle' ? [vehicle?.depart, plate].filter(Boolean).join(' · ')
-            : group.kind === 'residence' ? residenceLabels[group.id]
+            : group.kind === 'residence' ? noVehicleLabels[group.id]
             : group.kind === 'unknown' ? teamOriginLabels.unknown : (leader?.name || 'Équipe du relevé ' + (index + 1));
         const nameKind = group.kind === 'vehicle' ? 'vehicle' : group.kind !== 'chef' ? 'team'
             : leader?.isCaporal ? 'caporal' : 'chef';

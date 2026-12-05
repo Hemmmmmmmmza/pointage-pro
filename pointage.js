@@ -757,8 +757,9 @@ function calculateStats(render = true) {
     const residents = residenceRows.filter(person => person.mode === 'secteur');
     const personLine = person => `<li class="hd-sum-item"><span>${escapeHTML(person.name)}${person.origin ? `<small class="muted op-origin">Venu de ${escapeHTML(person.origin)}</small>` : ''}</span><span>${escapeHTML(person.role || person.count || '')}</span></li>`;
     safeHTML('residents-summary-list', residents.map(personLine).join('') || '<li class="muted">Aucune présence cochée</li>');
-    safeHTML('sans-transport-list', Object.entries(residenceLabels).map(([mode, label]) => {
+    safeHTML('sans-transport-list', Object.entries(noVehicleLabels).map(([mode, label]) => {
         const rows = [...residenceRows, ...sansTransList].filter(person => person.mode === mode);
+        if (mode === 'autonome' && !rows.length) return '';
         return `<h3 class="hd-sum-group-title">${label}</h3><ul class="hd-sum-list">${rows.map(personLine).join('') || '<li class="muted">—</li>'}</ul>`;
     }).join(''));
     safeHTML('day-workforce', displayWorkforce(s, appData.sourceWorkforce, guardsPending)

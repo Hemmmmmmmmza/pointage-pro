@@ -1,4 +1,3 @@
-const noVehicleLabels = { ...residenceLabels, autonome: 'Sans transport' };
 const unknownOriginLabel = 'À préciser';
 
 function operationGroups(operations) {
