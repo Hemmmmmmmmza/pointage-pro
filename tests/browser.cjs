@@ -374,14 +374,19 @@ async function run() {
       const supervision = card.locator('.operation-group').filter({ hasText: 'Encadrement' });
       const count = supervision.locator('.operation-count');
       const dialog = s.page.locator('#opModal');
-      assert.equal(await count.textContent(), '0');
+      assert.equal(await supervision.count(), 0);
       assert.equal(await card.getByRole('button', { name: '+ Encadrement', exact: true }).count(), 0);
-      await count.click();
+      const addSupervision = async () => {
+        await card.getByRole('button', { name: '+ Opération', exact: true }).click();
+        await dialog.locator('#search-box').fill('Encadrement');
+        await dialog.getByRole('button', { name: 'Encadrement', exact: true }).click();
+      };
+      await addSupervision();
       assert.equal(await dialog.locator('#selected-op-name').textContent(), 'Encadrement');
       await dialog.getByRole('button', { name: 'Annuler' }).click();
       assert.equal(await card.locator('.count-badge').textContent(), '5 pers.');
       assert.equal((await stored(s.page)).draft.teams[0].ops.length, 1);
-      await count.click();
+      await addSupervision();
       await dialog.locator('#input-op-qty').fill('1');
       await dialog.getByRole('button', { name: 'Confirmer' }).click();
       assert.equal(await card.locator('.count-badge').textContent(), '6 pers.');
@@ -391,6 +396,13 @@ async function run() {
       await s.page.reload();
       await view(s.page, 'main');
       assert.equal(await count.textContent(), '1');
+      await supervision.locator('.source-edit').click();
+      await dialog.getByRole('button', { name: 'Supprimer cette répartition' }).click();
+      assert.equal(await supervision.count(), 0);
+      assert.equal(await card.locator('.count-badge').textContent(), '5 pers.');
+      await s.page.reload();
+      await view(s.page, 'main');
+      assert.equal(await supervision.count(), 0);
     } finally { await s.close(); }
   });
 
@@ -431,12 +443,13 @@ async function run() {
     try {
       await view(s.page, 'main');
       const snapshot = `<input name="datepoint" value="01/12/2026">
-        <table><tr><th>Destination</th><th>Type</th><th>Résidence / transport</th></tr></table>
+        <table><tr><th>Destination</th><th>Type</th><th>Résidence / transport</th></tr>
+          <tr><td>Départ test</td><td>Minibus</td><td>12345-A-8</td></tr></table>
         <table><tr><td></td><td>111</td><td><b>111</b></td><td>Ouvrier</td><td id="np">Contrôleur du relevé</td>
           <td>CTRL</td><td>Q12</td><td>Normal</td><td id="tch">- Contrôle fixe du domaine</td></tr>
-          <tr><td></td><td>111</td><td><b>112</b></td><td>Caporal</td><td id="np">Caporal du relevé</td>
+          <tr><td></td><td>111</td><td><b>112</b></td><td>Caporal<span>12345-A-8</span></td><td id="np">Caporal du relevé</td>
           <td>CTRL</td><td>Q12</td><td>Normal</td><td id="tch">- Couture</td></tr>
-          <tr><td></td><td>111</td><td><b>113</b></td><td>Ouvrier</td><td id="np">Ouvrier du relevé</td>
+          <tr><td></td><td>111</td><td><b>113</b></td><td>Ouvrier<span>Secteur</span></td><td id="np">Ouvrier du relevé</td>
           <td>CTRL</td><td>Q12</td><td>Normal</td><td id="tch">- Couture</td></tr></table>
         <table id="tabtache"><tr><th>Opérations</th><th>CTRL</th></tr>
           <tr><td>Contrôle fixe du domaine</td><td>1 : (8.00h)</td></tr>
@@ -465,6 +478,12 @@ async function run() {
       assert.match(await s.page.evaluate(() => buildAtlasCard('operations', workingDate, currentReport())), /<td>Encadrement<\/td><td>1<\/td>/);
       await load(snapshot);
       assert.equal(await cards.count(), 1);
+      await s.page.evaluate(() => { document.getElementById('domain-import-layout').value = 'vehicle'; });
+      await load(snapshot);
+      const names = await cards.locator('.team-name-text').allTextContents();
+      assert.deepEqual(names.sort(), ['Départ test · 12345 | A | 08', 'Secteur', 'Transport à préciser']);
+      assert.equal(await s.page.locator('#s-grand-total').textContent(), '3');
+      assert.equal((await storageSnapshot(s.page))[KEYS.history], previous[KEYS.history]);
     } finally { await s.close(); }
   });
 

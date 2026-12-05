@@ -330,13 +330,12 @@ function readDomainSnapshot(html, layout) {
     const leaders = new Map(people.map(person => [person.key, person]));
     const groups = new Map();
     const missingOperation = new Set();
+    const byTransport = layout === 'vehicle';
     for (const person of people) {
         if (!person.tasks.length) missingOperation.add(person.key);
         const chef = leaders.get(person.chef);
-        const byVehicle = layout === 'vehicle' && person.plate;
-        const byResidence = layout === 'vehicle' && person.residence;
-        const kind = byVehicle ? 'vehicle' : byResidence ? 'residence' : 'chef';
-        const id = byVehicle || byResidence || person.chef || 'non-renseigné';
+        const kind = !byTransport ? 'chef' : person.plate ? 'vehicle' : person.residence ? 'residence' : 'unknown';
+        const id = !byTransport ? person.chef || 'non-renseigné' : person.plate || person.residence || 'transport';
         const groupId = kind + ':' + id;
         let group = groups.get(groupId);
         if (!group) {
@@ -355,8 +354,9 @@ function readDomainSnapshot(html, layout) {
         const transportMode = origin.startsWith('residence:') ? origin.slice(10)
             : origin === 'unknown' ? 'unknown' : 'transport';
         const name = group.kind === 'vehicle' ? [vehicle?.depart, plate].filter(Boolean).join(' · ')
-            : group.kind === 'residence' ? residenceLabels[group.id] : (leader?.name || 'Équipe du relevé ' + (index + 1));
-        const nameKind = group.kind === 'vehicle' ? 'vehicle' : group.kind === 'residence' ? 'team'
+            : group.kind === 'residence' ? residenceLabels[group.id]
+            : group.kind === 'unknown' ? teamOriginLabels.unknown : (leader?.name || 'Équipe du relevé ' + (index + 1));
+        const nameKind = group.kind === 'vehicle' ? 'vehicle' : group.kind !== 'chef' ? 'team'
             : leader?.isCaporal ? 'caporal' : 'chef';
         const caporals = [...new Set(group.people.filter(person => person.isCaporal).map(person => person.name))].join(' / ');
         const chiefs = group.kind === 'chef' ? '' : [...new Set(group.people
@@ -444,7 +444,9 @@ function importDomainFile(bytes) {
         const rebuild = includeCounts && catalog.attendance
             && (replaceRequested || workingDate !== nextDate || !matchesImportedAttendance(appData, catalog));
         const replace = !rebuild && catalog.teams.length > 0 && matchingTeams.length > 0 && replaceRequested;
-        if (!rebuild && !replace && catalog.teams.length && matchingTeams.some(team => team.importLayout && team.importLayout !== catalog.layout)) {
+        const needsReplacement = matchingTeams.some(team => (team.importLayout && team.importLayout !== catalog.layout)
+            || (catalog.attendance && catalog.layout === 'vehicle' && team.importKey?.startsWith('chef:')));
+        if (!rebuild && !replace && catalog.teams.length && needsReplacement) {
             throw new Error('Pour réorganiser les équipes déjà importées, cochez « Remplacer les équipes » puis choisissez le relevé.');
         }
         const verification = catalog.attendance ? `${catalog.domaine} · ${catalog.date} · ${catalog.attendance.total} présents dans le fichier.`

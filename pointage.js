@@ -239,14 +239,8 @@ function renderTeam(team, mode, index) {
     </div>` : '';
     const teams = [...appData.teams, ...appData.halfTeams];
     const groups = operationGroups(team.ops);
-    if (!groups.some(group => /^encadrement\b/.test(nameKey(group.name)))) {
-        groups.push({ name: SUPERVISION_OP, entries: [], count: 0 });
-    }
     const operations = groups.map((group, groupIndex) => {
         const args = `${call}, ${groupIndex}`;
-        // The empty Encadrement row is display-only until the operator enters a count.
-        const empty = group.entries.length === 0;
-        const editCount = empty ? `openOpModal(${call}, -1, -1, SUPERVISION_OP)` : `openCountEditor(${args}, -1, this)`;
         const origins = new Map();
         for (const {operation, index: opIndex} of group.entries) {
             const allocation = resolveAllocation(appData, team, operation.source, teams);
@@ -267,9 +261,9 @@ function renderTeam(team, mode, index) {
         return `<section class="operation-group"><div class="operation-line">
             <div class="operation-text"><h4>${escapeHTML(group.name)}</h4>${notes ? `<div class="split-note">${notes}</div>` : ''}</div>
             <button type="button" id="${totalId}" class="count-trigger operation-count" aria-haspopup="dialog"
-                aria-label="Modifier l’effectif · ${escapeHTML(group.name)} · ${group.count}" onclick="${editCount}">${group.count}</button>
-            ${empty ? '' : `<button type="button" class="add-allocation" onclick="openOpModal(${args})" title="Ajouter une origine"
-                aria-label="Ajouter une origine · ${escapeHTML(group.name)}"><i class="ui-icon icon-plus" aria-hidden="true"></i></button>`}
+                aria-label="Modifier l’effectif · ${escapeHTML(group.name)} · ${group.count}" onclick="openCountEditor(${args}, -1, this)">${group.count}</button>
+            <button type="button" class="add-allocation" onclick="openOpModal(${args})" title="Ajouter une origine"
+                aria-label="Ajouter une origine · ${escapeHTML(group.name)}"><i class="ui-icon icon-plus" aria-hidden="true"></i></button>
         </div></section>`;
     }).join('');
     const pending = team.ops.some(op => countPeople(op.count) && resolveAllocation(appData, team, op.source, teams).kind === 'unknown');
@@ -577,7 +571,7 @@ function updateTeamTime(index, field, value) {
     saveAndCalc();
 }
 
-function openOpModal(mode, teamIdx, groupIndex = -1, editIndex = -1, initialOperation = '') {
+function openOpModal(mode, teamIdx, groupIndex = -1, editIndex = -1) {
     currentModalMode = mode;
     currentModalTeamIdx = teamIdx;
     currentAllocationIndex = editIndex;
@@ -586,7 +580,7 @@ function openOpModal(mode, teamIdx, groupIndex = -1, editIndex = -1, initialOper
     const team = teamsFor(mode)[teamIdx];
     const original = team.ops[editIndex];
     const group = operationGroups(team.ops)[groupIndex];
-    const operation = original?.name || group?.name || initialOperation;
+    const operation = original?.name || group?.name;
     const search = document.getElementById('search-box');
     const results = document.getElementById('search-results');
     const count = document.getElementById('input-op-qty');
@@ -597,7 +591,6 @@ function openOpModal(mode, teamIdx, groupIndex = -1, editIndex = -1, initialOper
     search.value = '';
     results.replaceChildren();
     count.value = original?.count || '';
-    count.required = Boolean(initialOperation);
     document.getElementById('op-qty-container').hidden = true;
     document.getElementById('btn-custom-op').hidden = true;
     type.value = original?.customCat || 'MO';
@@ -635,7 +628,7 @@ function openOpModal(mode, teamIdx, groupIndex = -1, editIndex = -1, initialOper
     document.getElementById('opModal').showModal();
     if (operation) {
         selectOp(operation, false);
-        (initialOperation ? count : sourceSelect).focus();
+        sourceSelect.focus();
     } else search.focus();
 }
 
