@@ -478,7 +478,8 @@ function openCountEditor(mode, teamIndex, groupIndex, opIndex, trigger) {
     const entries = opIndex < 0 ? group.entries : group.entries.filter(entry => entry.index === opIndex);
     if (!entries.length) return;
     const dialog = document.getElementById('countModal');
-    countEdit = { mode, team, teamIndex, entries, date: workingDate, triggerId: trigger.id };
+    countEdit = { mode, team, teamIndex, group, entries, date: workingDate, triggerId: trigger.id };
+    document.getElementById('count-delete-feedback').hidden = true;
     document.getElementById('count-title').textContent = group.name;
     document.getElementById('count-fields').innerHTML = entries.map(({ operation: op, index }) => {
         const origin = allocationLabel(resolveAllocation(appData, team, op.source));
@@ -531,6 +532,31 @@ function saveCountEditor() {
     dialog.close();
     renderTeams(mode);
     document.getElementById(triggerId)?.focus({ preventScroll: true });
+}
+
+function deleteCountOperation() {
+    const dialog = document.getElementById('countModal');
+    const { mode, team, teamIndex, group, date } = countEdit;
+    if (!confirm(`Supprimer « ${group.name} » et toutes ses répartitions de l’équipe « ${team.name} » ?`)) return;
+    if (!ensureWorkingDay()) return;
+    if (date !== workingDate || teamsFor(mode)[teamIndex] !== team) {
+        dialog.close();
+        return;
+    }
+    const previous = team.ops;
+    const allocations = new Set(group.entries.map(entry => entry.operation));
+    team.ops = previous.filter(operation => !allocations.has(operation));
+    if (!saveAndCalc()) {
+        team.ops = previous;
+        calculateStats();
+        const feedback = document.getElementById('count-delete-feedback');
+        feedback.textContent = 'Échec de la suppression. Réessayez.';
+        feedback.hidden = false;
+        return;
+    }
+    dialog.close();
+    renderTeams(mode);
+    document.getElementById(`team-edit-${mode}-${teamIndex}`)?.closest('.team-card').querySelector('.btn-add')?.focus({ preventScroll: true });
 }
 
 function promptAddTeam(mode) {

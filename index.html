@@ -380,6 +380,8 @@
         <form class="stack" onsubmit="event.preventDefault(); saveCountEditor()">
             <h2 id="count-title"></h2>
             <div id="count-fields" oninput="adjustGuardLimit(event.target)"></div>
+            <p class="field-feedback" id="count-delete-feedback" role="alert" hidden></p>
+            <button type="button" class="btn btn-danger" onclick="deleteCountOperation()">Supprimer l’opération</button>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
         </form>
     </dialog>

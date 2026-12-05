@@ -360,6 +360,21 @@ async function run() {
       assert.deepEqual(stats.transportList.map(row => row.count), [5, 5]);
       assert.ok(stats.sansTransList.some(row => row.mode === 'autonome' && row.count === 1));
       assert.equal(await s.page.locator('#origin-review-count').textContent(), '0');
+
+      await s.page.locator('#teams-container .btn-add').first().click();
+      await s.page.locator('#search-box').fill('Couture');
+      await s.page.getByRole('button', { name: 'Couture', exact: true }).click();
+      await amount.fill('2');
+      await confirm.click();
+      await group.locator('.operation-count').click();
+      await editor.getByRole('button', { name: 'Supprimer l’opération', exact: true }).click();
+      assert.equal(await group.count(), 0);
+      assert.equal(await s.page.locator('#s-grand-total').textContent(), '2');
+      assert.match(s.dialogs.at(-1), /Nettoyage \+ Evacuation.*toutes ses répartitions/);
+      await s.page.reload();
+      await view(s.page, 'main');
+      assert.equal(await group.count(), 0);
+      assert.deepEqual((await stored(s.page)).draft.teams[0].ops.map(op => op.name), ['Couture']);
     } finally { await s.close(); }
   });
 
