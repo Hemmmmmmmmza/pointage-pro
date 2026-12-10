@@ -263,14 +263,13 @@ function buildAtlasCard(key, date, data) {
     const reportSection = (label, body) => `<section><h3>${label}</h3>${body}</section>`;
     const bodies = {
         effectif: () => {
-            const badges = ['agri', 'fixed', 'temp', 'guard', 'pending'];
-            const tones = ['count-tone-0', 'count-tone-1', 'count-tone-2', 'count-tone-3', 'count-tone-pending'];
+            const tones = ['agri', 'fixed', 'temp', 'guard', 'pending'];
             return atlasHero(total) + atlasRibbon(workforce.map(row => row[1]), tones)
                 + atlasPairs(displayWorkforce(full, raw.sourceWorkforce, stats.guardsPending).map(([label, count], index) =>
-                    [label, count, badges[index]]), 'counts')
+                    [label, count, tones[index]]), 'counts')
                 + fixedNote;
         },
-        repartition: () => atlasHero(total) + atlasRibbon([atlasTotal(maroc), atlasTotal(africain)], ['count-tone-0', 'count-tone-africa']) + split(true),
+        repartition: () => atlasHero(total) + atlasRibbon([atlasTotal(maroc), atlasTotal(africain)], ['agri', 'africa']) + split(true),
         'ouvriers-secteurs': () => atlasTable(['Nom', 'Fonction'], people.filter(person => person.group === 'secteur')
             .map(person => [[person.name, atlasOrigin(person)], person.role]), { classes: 'roster', empty: 'Aucune présence cochée' }),
         'sans-transport': () => atlasResidence(people, Array.isArray(stats.sansTransList) ? stats.sansTransList : []),

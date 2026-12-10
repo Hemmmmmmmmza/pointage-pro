@@ -52,11 +52,13 @@
 .atlas-export .hero strong { color: var(--green); font-size: 4.25rem; line-height: .95; font-weight: 800; letter-spacing: -.064em; }
 .atlas-export .hero span { font-size: .91rem; font-weight: 800; }
 .atlas-export .ribbon { display: flex; gap: 2px; height: 7px; margin: 12px 0 10px; overflow: hidden; border-radius: 5px; }
-.atlas-export .ribbon i { flex: var(--part); background: var(--tone); }
+.atlas-export .ribbon i { background-color: var(--tone); }
 .atlas-export .agri { --tone: #325a4b; }
 .atlas-export .fixed { --tone: #ddaf53; }
 .atlas-export .temp { --tone: #a85e3b; }
 .atlas-export .guard { --tone: #708d7c; }
+.atlas-export .africa { --tone: #a87958; }
+.atlas-export .pending { --tone: #777c92; }
 .atlas-export .counts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 24px; }
 .atlas-export .counts div { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 5px; padding: 7px 0; }
 .atlas-export .counts div:nth-child(odd)::after {
@@ -162,12 +164,4 @@
 .atlas-export .atlas-data .group-label th { text-align: left; }
 .atlas-export .empty { color: var(--quiet); padding: 7px 0; }
 .atlas-export .counts { margin-top: 8px; }
-.atlas-export .count-tone-0 { background: #325a4b; }
-.atlas-export .count-tone-1 { background: #ddaf53; }
-.atlas-export .count-tone-2 { background: #a85e3b; }
-.atlas-export .count-tone-3 { background: #708d7c; }
-.atlas-export .count-tone-africa { background: #a87958; }
-
 .atlas-export .source-fixes { margin-top: 6px; font-size: .76rem; color: var(--quiet); }
-
-.atlas-export .count-tone-pending, .atlas-export .counts .pending dt::before { background: #777c92; }

@@ -505,9 +505,10 @@ async function run() {
   });
 
   await scenario('AMOLED persists and daily exports can save a missing farm identity', async () => {
-    const sample = draft();
+    const sample = draft(82);
     sample.headerInfo = {};
     sample.copyrightText = '';
+    sample.inputs = { 'POSTE FIXE': 6, 'FAUX FIXE': 9, 'GARDIENS': 2 };
     const s = await session(seed(sample), { native: true });
     try {
       await s.page.locator('.hamburger').click();
@@ -523,6 +524,43 @@ async function run() {
         await identity.getByRole('button', { name: 'Exporter' }).click();
       });
       assert.equal(file.mime, 'image/png');
+      const widths = await s.page.evaluate(async base64 => {
+        const bytes = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
+        const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0);
+        const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+        const colors = [0x325a4b, 0xddaf53, 0xa85e3b, 0x708d7c];
+        let widest = [];
+        let widestTotal = 0;
+        for (let y = 0; y < canvas.height; y++) {
+          const runs = [];
+          for (let x = 0; x < canvas.width; x++) {
+            const i = (y * canvas.width + x) * 4;
+            const color = colors.indexOf((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+            if (color < 0 || data[i + 3] !== 255) continue;
+            if (runs.at(-1)?.color !== color) runs.push({ color, width: 0 });
+            runs.at(-1).width++;
+          }
+          if (runs.length === colors.length && runs.every((run, index) => run.color === index)) {
+            const total = runs.reduce((sum, run) => sum + run.width, 0);
+            if (total > widestTotal) {
+              widest = runs.map(run => run.width);
+              widestTotal = total;
+            }
+          }
+        }
+        return widest;
+      }, file.bytes.toString('base64'));
+      assert.equal(widths.length, 4, 'The exported PNG contains all four ribbon colors on the same row.');
+      const ribbonWidth = widths.reduce((sum, width) => sum + width, 0);
+      [82, 6, 9, 2].forEach((count, index) => {
+        assert.ok(Math.abs(widths[index] / ribbonWidth - count / 99) < 0.005,
+          `Ribbon widths ${widths.join(', ')} should follow the daily headcount 82, 6, 9, 2.`);
+      });
       const state = await stored(s.page);
       assert.equal(state.draft.headerInfo.domaine, 'Q15');
       assert.equal(state.draft.headerInfo.controllerName, 'Nom exemple');
