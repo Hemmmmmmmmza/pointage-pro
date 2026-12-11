@@ -617,6 +617,7 @@ async function run() {
       const file = await nativeFile(s.page, () => s.page.getByRole('button', { name: 'Exporter les mouvements en PNG' }).click());
       assert.equal(file.mime, 'image/png');
       assert.ok(file.bytes.length > 1000);
+      assert.match(file.filename, /^embauche-transfert-01-12-2026-\d{2}-\d{2}-\d{2}\.png$/);
     } finally { await s.close(); }
   });
 

@@ -170,8 +170,11 @@ async function downloadCard(key, button) {
     button.disabled = true;
     try {
         await document.fonts.ready;
+        const exportTime = key === 'embauche-transfert'
+            ? '-' + new Date().toLocaleTimeString('fr-FR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replaceAll(':', '-')
+            : '';
         await saveCanvas(await html2canvas(report, { scale: 2, backgroundColor: null, windowWidth: 500 }),
-            `${key}-${date.replaceAll('/', '-')}.png`);
+            `${key}-${date.replaceAll('/', '-')}${exportTime}.png`);
     } catch (error) {
         console.error('Export de la carte impossible.', error);
         alert('Impossible de télécharger cette carte.');
