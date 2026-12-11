@@ -128,7 +128,7 @@
   text-align: right; padding: 5px 6px; border-bottom: 1px solid var(--rule);
   font-size: .79rem; overflow-wrap: anywhere;
 }
-.atlas-export .atlas-data :is(th,td):first-child, .atlas-export .atlas-data.tri :is(th,td):nth-child(2) { text-align: left; }
+.atlas-export .atlas-data :is(th,td):first-child, .atlas-export .atlas-data.tri :is(th,td):nth-child(2):not(.empty-status) { text-align: left; }
 .atlas-export .atlas-data tr td:first-child { font-weight: 750; }
 .atlas-export .atlas-data :is(thead,tfoot) { color: var(--green); background: var(--sage); }
 .atlas-export .atlas-data tfoot td, .atlas-export .atlas-data .subtotal { font-weight: 800; }
@@ -165,3 +165,4 @@
 .atlas-export .empty { color: var(--quiet); padding: 7px 0; }
 .atlas-export .counts { margin-top: 8px; }
 .atlas-export .source-fixes { margin-top: 6px; font-size: .76rem; color: var(--quiet); }
+.atlas-export .fiche :is(td, li).empty-status { text-align: right; font-weight: 800; color: var(--ink); }

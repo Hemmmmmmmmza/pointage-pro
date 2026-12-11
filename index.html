@@ -129,22 +129,26 @@
                     <dl id="day-workforce" class="stats-list"></dl>
                     <p id="day-source-fixes" class="field-feedback source-fixes"></p>
                 </article>
-                <article class="panel">
+                <article class="panel" data-empty-card="ouvriers-secteurs">
                     <header class="panel-heading"><h2>Ouvriers des secteurs</h2><button type="button" class="icon-button" aria-label="Exporter les ouvriers des secteurs en PNG" onclick="downloadCard('ouvriers-secteurs', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
-                    <ul class="hd-sum-list" id="residents-summary-list"></ul>
+                    <ul class="hd-sum-list" id="residents-summary-list" data-card-content></ul>
                 </article>
-                <article class="panel">
+                <article class="panel" data-empty-card="sans-transport">
                     <header class="panel-heading"><h2>Sans transport</h2><button type="button" class="icon-button" aria-label="Exporter les personnes sans transport en PNG" onclick="downloadCard('sans-transport', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
-                    <div id="sans-transport-list"></div>
+                    <div id="sans-transport-list" data-card-content></div>
                 </article>
-                <article class="panel" id="recolte-summary-card" tabindex="-1">
+                <article class="panel" id="recolte-summary-card" tabindex="-1" data-empty-card="recolte">
                     <header class="panel-heading"><h2>Récolte</h2><button type="button" class="icon-button" aria-label="Exporter la récolte en PNG" onclick="downloadCard('recolte', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
-                    <ul class="hd-sum-list" id="rec-summary-list"></ul><div class="panel-summary" id="rec-card-footer"></div><div class="panel-total" id="rec-total-bar"></div>
+                    <div data-card-content>
+                        <ul class="hd-sum-list" id="rec-summary-list"></ul><div class="panel-summary" id="rec-card-footer"></div><div class="panel-total" id="rec-total-bar"></div>
+                    </div>
                 </article>
-                <article class="panel" id="transport-summary-card" tabindex="-1">
+                <article class="panel" id="transport-summary-card" tabindex="-1" data-empty-card="transport">
                     <header class="panel-heading"><h2>Transport</h2><button type="button" class="icon-button" aria-label="Exporter les transports en PNG" onclick="downloadCard('transport', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
-                    <ul class="hd-sum-list" id="transport-summary-list"></ul>
-                    <div class="panel-total" id="transport-card-total"></div>
+                    <div data-card-content>
+                        <ul class="hd-sum-list" id="transport-summary-list"></ul>
+                        <div class="panel-total" id="transport-card-total"></div>
+                    </div>
                 </article>
                 <article class="panel" id="extra-info-summary">
                     <header class="panel-heading"><h2>Embauche et transfert</h2><button type="button" class="icon-button" aria-label="Exporter les mouvements en PNG" onclick="downloadCard('embauche-transfert', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
@@ -155,15 +159,17 @@
                     <header class="panel-heading"><h2>Détail par opération</h2><button type="button" class="icon-button" aria-label="Exporter les opérations en PNG" onclick="downloadCard('operations', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
                     <div id="main-ops-list" class="main-ops-list"></div>
                 </article>
-                <article class="panel" id="africain-summary-card">
+                <article class="panel" id="africain-summary-card" data-empty-card="equipes-africaines">
                     <header class="panel-heading"><h2>Équipes africaines</h2><button type="button" class="icon-button" aria-label="Exporter les équipes africaines en PNG" onclick="downloadCard('equipes-africaines', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
-                    <ul class="hd-sum-list" id="africain-summary-list"></ul><div class="panel-total">Total <b id="africain-sum-total">0</b></div>
+                    <div data-card-content><ul class="hd-sum-list" id="africain-summary-list"></ul><div class="panel-total">Total <b id="africain-sum-total">0</b></div></div>
                 </article>
-                <article class="panel" id="half-day-summary-card-main">
+                <article class="panel" id="half-day-summary-card-main" data-empty-card="demi-journee">
                     <header class="panel-heading"><h2>Demi-journée</h2><button type="button" class="icon-button" aria-label="Exporter la demi-journée en PNG" onclick="downloadCard('demi-journee', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
-                    <ul class="hd-sum-list" id="hd-summary-list-main"></ul>
-                    <div class="hd-footer-stats"><span>Équipes <b id="hd-sum-count-main">0</b></span><span>Récolte <b id="hd-sum-rec-main">0</b></span><span>Dégagement <b id="hd-sum-deg-main">0</b></span><span>Encadrement <b id="hd-sum-enc-main">0</b></span></div>
-                    <div class="panel-total" id="hd-grand-total-main"></div>
+                    <div data-card-content>
+                        <ul class="hd-sum-list" id="hd-summary-list-main"></ul>
+                        <div class="hd-footer-stats"><span>Équipes <b id="hd-sum-count-main">0</b></span><span>Récolte <b id="hd-sum-rec-main">0</b></span><span>Dégagement <b id="hd-sum-deg-main">0</b></span><span>Encadrement <b id="hd-sum-enc-main">0</b></span></div>
+                        <div class="panel-total" id="hd-grand-total-main"></div>
+                    </div>
                 </article>
                 <article class="panel" id="rendement-card" tabindex="-1">
                     <header class="panel-heading"><h2>Rendement par serre</h2><button type="button" class="icon-button" aria-label="Exporter le rendement en PNG" onclick="downloadCard('rendement', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
@@ -443,5 +449,11 @@
     <datalist id="location-list"></datalist>
     <div id="export-container" aria-hidden="true"></div>
     <div id="temp-download-container" aria-hidden="true"></div>
+    <template id="card-absence-template">
+        <div class="card-absence">
+            <label><input type="checkbox"> Absence confirmée</label>
+            <strong role="status"></strong>
+        </div>
+    </template>
 </body>
 </html>

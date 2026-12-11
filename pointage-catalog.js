@@ -552,6 +552,7 @@ function importDomainFile(bytes) {
                 team.importDomain === catalog.domaine && team.importDate === catalog.date && team.ops.some(op => op.count));
         const next = {
             ...draft,
+            confirmedEmptyCards: rebuild ? [] : draft.confirmedEmptyCards,
             sourceWorkforce: useCategories && catalog.sourceFixed !== null && hasSourceCounts
                 ? { date: catalog.date, fixed: catalog.sourceFixed } : rebuild || replace ? null : draft.sourceWorkforce,
             headerInfo: { ...header, societe: header.societe || catalog.societe, domaine: rebuild ? catalog.domaine : header.domaine || catalog.domaine },
@@ -562,6 +563,7 @@ function importDomainFile(bytes) {
             localPeople: [...existingPeople, ...people],
             customOps: [...appData.customOps, ...operations]
         };
+        clearObsoleteCardAbsences(next);
         const changes = { [STORAGE.draft]: JSON.stringify(next), [STORAGE.active]: nextDate, [STORAGE.closed]: null };
         if (!writeTransaction(changes)) {
             throw new Error('L’import n’a pas pu être enregistré.');

@@ -573,7 +573,7 @@ async function run() {
     } finally { await s.close(); }
   });
 
-  await scenario('card exports abbreviate headcounts and align R.A.S in the movement card only', async () => {
+  await scenario('card exports abbreviate headcounts and align R.A.S in the movement card', async () => {
     const sample = draft();
     sample.headerInfo = { domaine: 'Q15', controllerName: 'Nom exemple' };
     sample.extraInfo.hires.ancien = 1;
@@ -618,6 +618,63 @@ async function run() {
       assert.equal(file.mime, 'image/png');
       assert.ok(file.bytes.length > 1000);
       assert.match(file.filename, /^embauche-transfert-01-12-2026-\d{2}-\d{2}-\d{2}\.png$/);
+    } finally { await s.close(); }
+  });
+
+  await scenario('the six cards distinguish missing data from confirmed absence', async () => {
+    const sample = draft(0);
+    sample.inputs = {};
+    sample.halfTeams = [];
+    sample.headerInfo = { domaine: 'Q15' };
+    sample.transports = [{ id: 'test-transport', name: 'Transport test', depart: '', matricule: '', vehicleType: '' }];
+    const s = await session(seed(sample));
+    try {
+      await view(s.page, 'fiches');
+      const keys = ['transport', 'ouvriers-secteurs', 'sans-transport', 'equipes-africaines', 'demi-journee', 'recolte'];
+      const card = key => s.page.locator(`[data-empty-card="${key}"]`);
+      const mentions = () => s.page.evaluate(keys => keys.map(key => {
+        const card = document.createElement('div');
+        card.innerHTML = buildAtlasCard(key, workingDate, currentReport());
+        document.getElementById('temp-download-container').append(card);
+        const values = [...card.querySelectorAll('.empty-status')].map(node => [node.textContent, getComputedStyle(node).textAlign]);
+        card.remove();
+        return values;
+      }), keys);
+      assert.deepEqual((await mentions()).flat(), Array.from({ length: 7 }, () => ['À renseigner', 'right']));
+      for (const key of keys) {
+        assert.equal(await card(key).getByRole('status').textContent(), 'À renseigner');
+        await card(key).getByRole('checkbox').check();
+        assert.equal(await card(key).getByRole('status').textContent(), 'R.A.S');
+      }
+      await s.page.reload();
+      await view(s.page, 'fiches');
+      assert.deepEqual((await mentions()).flat(), Array.from({ length: 7 }, () => ['R.A.S', 'right']));
+      for (const key of keys) assert.equal(await card(key).getByRole('checkbox').isChecked(), true);
+      const otherCards = await s.page.evaluate(() => ['effectif', 'rendement', 'rapport-journalier']
+        .map(key => buildAtlasCard(key, workingDate, currentReport())).join(''));
+      assert.doesNotMatch(otherCards, /R\.A\.S|À renseigner/);
+      assert.match(otherCards, /<div class="hero"><strong>0<\/strong>/);
+      const file = await nativeFile(s.page, () => card('transport').getByRole('button', { name: 'Exporter les transports en PNG' }).click());
+      assert.equal(file.mime, 'image/png');
+      assert.match(file.filename, /^transport-01-12-2026-\d{2}-\d{2}-\d{2}\.png$/);
+
+      await view(s.page, 'main');
+      await s.page.locator('[data-work-panel="transport"]').click();
+      await editCount(s.page, '#registered-transports input[type="number"]', 4);
+      await view(s.page, 'fiches');
+      assert.equal(await card('transport').getByRole('checkbox').count(), 0);
+      assert.match(await card('transport').locator('#transport-card-total').textContent(), /4 prs/);
+      assert.ok(!(await stored(s.page)).draft.confirmedEmptyCards.includes('transport'));
+      await view(s.page, 'main');
+      await editCount(s.page, '#registered-transports input[type="number"]', 0);
+      await view(s.page, 'fiches');
+      assert.equal(await card('transport').getByRole('status').textContent(), 'À renseigner');
+      assert.equal(await card('transport').getByRole('checkbox').isChecked(), false);
+      await s.page.clock.setFixedTime(new Date(TOMORROW));
+      await s.page.reload();
+      await view(s.page, 'fiches');
+      assert.deepEqual((await stored(s.page)).draft.confirmedEmptyCards, []);
+      assert.equal(await card('recolte').getByRole('status').textContent(), 'À renseigner');
     } finally { await s.close(); }
   });
 

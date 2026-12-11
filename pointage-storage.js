@@ -11,6 +11,7 @@ const backupSizeLimit = 8 * 1024 * 1024; // Also enforced by the Android documen
 function newDraft() {
     return {
         headerInfo: {}, inputs: {}, teams: [], halfTeams: [], transports: [], localPeople: [], sourceWorkforce: null,
+        confirmedEmptyCards: [],
         extraInfo: { transfers: [], strangers: [], hireEntries: [], hires: { ancien: 0, nouveau: 0, af: 0 } },
         customOps: [], copyrightText: '', globalProduction: 0, productionData: {},
         customLocations: [], includeHalfDayInRecap: true
@@ -101,6 +102,8 @@ function normaliseDraft(value) {
     numberMap({ globalProduction: draft.globalProduction });
     stringList(draft.customOps);
     stringList(draft.customLocations);
+    draft.confirmedEmptyCards = [...new Set(stringList(draft.confirmedEmptyCards))]
+        .filter(key => Object.hasOwn(atlasEmptyCards, key));
     if (typeof draft.copyrightText !== 'string' || typeof draft.includeHalfDayInRecap !== 'boolean') {
         throw new Error('Paramètres invalides.');
     }
@@ -277,6 +280,7 @@ function hasDraftInformation(draft) {
     return hasDailyEntries(draft) || draft.teams.length > 0 || draft.halfTeams.length > 0
         || Object.values(draft.headerInfo).some(text => text.trim()) || draft.customOps.length > 0
         || draft.customLocations.length > 0 || draft.transports.length > 0 || draft.localPeople.length > 0
+        || draft.confirmedEmptyCards.length > 0
         || draft.copyrightText !== defaults.copyrightText
         || draft.includeHalfDayInRecap !== defaults.includeHalfDayInRecap
         || Object.keys(draft).some(key => !Object.hasOwn(defaults, key));
@@ -290,6 +294,7 @@ function clearedDraft(draft) {
     const next = cloneData(draft);
     next.inputs = {};
     next.sourceWorkforce = null;
+    next.confirmedEmptyCards = [];
     for (const vehicle of next.transports) vehicle.count = null;
     for (const person of next.localPeople) person.present = false;
     for (const team of [...next.teams, ...next.halfTeams]) for (const operation of team.ops) {
@@ -332,8 +337,15 @@ function ensureWorkingDay(render = true) {
     } catch (error) { storageError(error); return false; }
 }
 
+function clearObsoleteCardAbsences(draft) {
+    if (!draft.confirmedEmptyCards.length) return;
+    const stats = summarizeDraft(draft);
+    draft.confirmedEmptyCards = draft.confirmedEmptyCards.filter(key => atlasEmptyStatus(key, draft, stats));
+}
+
 function saveAndCalc() {
     if (storageBlocked) { storageError(new Error('Stockage en lecture seule.')); return false; }
+    clearObsoleteCardAbsences(appData);
     const saved = writeTransaction({
         [STORAGE.draft]: JSON.stringify(appData), [STORAGE.active]: workingDate, [STORAGE.closed]: null
     });

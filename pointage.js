@@ -850,6 +850,7 @@ function calculateStats(render = true) {
     safeText('hd-grand-total-half', "TOTAL EFFECTIF : " + (h_enc + h_mo));
 
     renderExtraInfoSummary();
+    renderCardAbsences(stats);
     renderDashboard({
         maroc: s.m_mo + s.m_ff + s.m_pf + s.m_gard + (s.pending || 0),
         africain: s.a_enc + s.a_mo,

@@ -159,6 +159,44 @@ async function downloadReport(format) {
 function downloadArchiveImage() { return downloadReport('png'); }
 function downloadArchivePDF() { return downloadReport('pdf'); }
 
+function renderCardAbsences(stats) {
+    for (const card of document.querySelectorAll('[data-empty-card]')) {
+        const key = card.dataset.emptyCard;
+        const status = atlasEmptyStatus(key, appData, stats);
+        let row = card.querySelector('.card-absence');
+        if (!row) {
+            row = document.getElementById('card-absence-template').content.firstElementChild.cloneNode(true);
+            const field = row.querySelector('input');
+            field.setAttribute('aria-label', 'Absence confirmée · ' + atlasTitles[key]);
+            field.addEventListener('change', () => setCardAbsence(key, field.checked));
+            card.append(row);
+        }
+        card.querySelector('[data-card-content]').hidden = Boolean(status);
+        row.hidden = !status;
+        row.querySelector('input').checked = appData.confirmedEmptyCards.includes(key);
+        row.querySelector('strong').textContent = status;
+    }
+}
+
+function setCardAbsence(key, checked) {
+    const date = workingDate;
+    if (!ensureWorkingDay() || date !== workingDate) {
+        renderCardAbsences(summarizeDraft(appData));
+        return;
+    }
+    const stats = summarizeDraft(appData);
+    if (!atlasEmptyStatus(key, appData, stats)) {
+        renderCardAbsences(stats);
+        return;
+    }
+    const previous = appData.confirmedEmptyCards;
+    appData.confirmedEmptyCards = checked ? [...new Set([...previous, key])] : previous.filter(card => card !== key);
+    if (!saveAndCalc()) {
+        appData.confirmedEmptyCards = previous;
+        renderCardAbsences(stats);
+    }
+}
+
 async function downloadCard(key, button) {
     const date = workingDate || localDate();
     const data = await identifyExport({ raw: appData, stats: calculateStats(false) }, date, true);
@@ -170,7 +208,7 @@ async function downloadCard(key, button) {
     button.disabled = true;
     try {
         await document.fonts.ready;
-        const exportTime = key === 'embauche-transfert'
+        const exportTime = key === 'embauche-transfert' || Object.hasOwn(atlasEmptyCards, key)
             ? '-' + new Date().toLocaleTimeString('fr-FR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replaceAll(':', '-')
             : '';
         await saveCanvas(await html2canvas(report, { scale: 2, backgroundColor: null, windowWidth: 500 }),
