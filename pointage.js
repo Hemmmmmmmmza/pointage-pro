@@ -166,7 +166,7 @@ function renderExtraInfoInputs() {
         <button type="button" class="icon-button mov-remove" aria-label="Supprimer le mouvement" onclick="removeMovement('${type}', ${index})">×</button></div>`
     ).join('');
     const hires = appData.extraInfo.hireEntries.map(entry =>
-        `Embauche : ${entry.count} personne(s) · ${entry.type === 'ÉQUIPE' ? 'Équipe complète' : 'Renfort'}${entry.team ? ' · ' + entry.team : ''}`);
+        `Embauche : ${entry.count} prs · ${entry.type === 'ÉQUIPE' ? 'Équipe complète' : 'Renfort'}${entry.team ? ' · ' + entry.team : ''}`);
     container.innerHTML = rows(appData.extraInfo.transfers, 'transfert', 'Transfert')
         + rows(appData.extraInfo.strangers, 'etranger', 'Étrangers')
         + rows(hires, 'hire', 'Embauche');
@@ -184,7 +184,7 @@ function renderExtraInfoSummary() {
     document.getElementById('sum-emb-nouveau').innerText = appData.extraInfo.hires.nouveau || 0;
     document.getElementById('sum-emb-af').innerText = appData.extraInfo.hires.af || 0;
     document.getElementById('summary-hires').innerHTML = appData.extraInfo.hireEntries.map(entry =>
-        `<div>${escapeHTML(entry.team || (entry.type === 'ÉQUIPE' ? 'Équipe complète' : 'Nouvelles recrues'))} · ${entry.count} personne(s)</div>`).join('');
+        `<div>${escapeHTML(entry.team || (entry.type === 'ÉQUIPE' ? 'Équipe complète' : 'Nouvelles recrues'))} · ${entry.count} prs</div>`).join('');
 }
 
 function teamsFor(mode) {
@@ -800,7 +800,7 @@ function calculateStats(render = true) {
     safeText('origin-review-count', unresolved);
     safeText('origin-review-label', unresolved === 1 ? 'personne avec origine à préciser' : 'personnes avec origine à préciser');
     document.getElementById('origin-review').hidden = !unresolved;
-    safeText('transport-card-total', `${transTotal.count} transport(s) · ${transTotal.ppl} personne(s)`);
+    safeText('transport-card-total', `${transTotal.count} transport${transTotal.count === 1 ? '' : 's'} · ${transTotal.ppl} prs`);
 
     document.querySelectorAll('#rec-summary-list').forEach(recList => {
         recList.innerHTML = '';
@@ -818,11 +818,11 @@ function calculateStats(render = true) {
         rendList.innerHTML = '';
         const serres = Object.keys(rendementData).sort();
         if(serres.length === 0) rendList.innerHTML = '<li style="text-align:center; color:var(--text-muted);">Aucune donnée</li>';
-        else { serres.forEach(s => { let ppl = rendementData[s].people; let kgs = appData.productionData[s] || 0; let avg = ppl > 0 ? (kgs / ppl).toFixed(2) : 0; rendList.innerHTML += `<li class="hd-sum-item"><span>${escapeHTML(s)} (Pers: ${ppl})</span> <span class="hd-sum-data">${kgs} Kg | <b>${avg}</b> Kg/p</span></li>`; }); }
+        else { serres.forEach(s => { let ppl = rendementData[s].people; let kgs = appData.productionData[s] || 0; let avg = ppl > 0 ? (kgs / ppl).toFixed(2) : 0; rendList.innerHTML += `<li class="hd-sum-item"><span>${escapeHTML(s)} (${ppl} prs)</span> <span class="hd-sum-data">${kgs} kg | <b>${avg}</b> kg/prs</span></li>`; }); }
     });
     let avgPerSerre = activeSerresCount > 0 ? (appData.globalProduction / activeSerresCount).toFixed(2) : 0;
     let globalAvg = globalRecolteWorkers > 0 ? (appData.globalProduction / globalRecolteWorkers).toFixed(2) : 0;
-    safeText('rend-global-avg', globalAvg + ' kg / personne');
+    safeText('rend-global-avg', globalAvg + ' kg/prs');
     safeText('rend-serre-avg', avgPerSerre + ' kg / serre');
     safeText('rend-global-total', 'Production totale · ' + appData.globalProduction + ' kg');
 

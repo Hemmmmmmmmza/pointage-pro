@@ -573,6 +573,53 @@ async function run() {
     } finally { await s.close(); }
   });
 
+  await scenario('card exports abbreviate headcounts and align R.A.S in the movement card only', async () => {
+    const sample = draft();
+    sample.headerInfo = { domaine: 'Q15', controllerName: 'Nom exemple' };
+    sample.extraInfo.hires.ancien = 1;
+    sample.extraInfo.hireEntries = [{ type: 'OUVRIER', count: 5, team: '' }];
+    const s = await session(seed(sample));
+    try {
+      const result = await s.page.evaluate(() => {
+        const template = document.createElement('template');
+        const report = currentReport();
+        template.innerHTML = buildAtlasCard('embauche-transfert', workingDate, report);
+        const card = template.content.firstElementChild;
+        document.getElementById('temp-download-container').append(card);
+        const sections = [...card.querySelectorAll('.movement')].map(section => ({
+          name: section.querySelector('h3').textContent,
+          amounts: [...section.querySelectorAll('.amount')].map(amount => ({
+            value: amount.textContent,
+            inset: amount.closest('li').getBoundingClientRect().right - amount.getBoundingClientRect().right
+          }))
+        }));
+        card.remove();
+        const examples = { ...report.raw.extraInfo,
+          strangers: ['Étrangers : 02 Éq Du Q29', 'Étrangers : 1 PERSONNE De Q07'],
+          transfers: ['Transféré : 1 personne(s) Vers Q18', 'Transféré : Renfort Vers Q18'] };
+        template.innerHTML = buildAtlasCard('embauche-transfert', workingDate, { ...report, raw: { ...report.raw, extraInfo: examples } });
+        return {
+          sections,
+          movements: [...template.content.querySelectorAll('.amount')].map(amount => amount.textContent),
+          otherCards: Object.keys(atlasTitles).filter(key => key !== 'embauche-transfert')
+            .map(key => buildAtlasCard(key, workingDate, report)).join('')
+        };
+      });
+      assert.deepEqual(result.sections.map(section => [section.name, section.amounts.map(amount => amount.value)]), [
+        ['Embauche', ['1 prs', '5 prs']], ['Étrangers', ['R.A.S']], ['Transféré', ['R.A.S']]
+      ]);
+      assert.ok(result.sections.every(section => section.amounts.every(amount => Math.abs(amount.inset) < 1)));
+      assert.deepEqual(result.movements, ['1 prs', '5 prs', '2 Éq', '1 prs', '1 prs', 'R.A.S']);
+      assert.doesNotMatch(result.otherCards, /R\.A\.S|\bpersonnes?\b|kg\/pers\./i);
+      assert.match(result.otherCards, /kg\/prs/);
+
+      await view(s.page, 'fiches');
+      const file = await nativeFile(s.page, () => s.page.getByRole('button', { name: 'Exporter les mouvements en PNG' }).click());
+      assert.equal(file.mime, 'image/png');
+      assert.ok(file.bytes.length > 1000);
+    } finally { await s.close(); }
+  });
+
   await scenario('repeated closure and same-day corrections preserve each distinct report', async () => {
     const s = await session(seed());
     try {

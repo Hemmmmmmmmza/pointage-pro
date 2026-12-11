@@ -85,7 +85,7 @@ function atlasTotal(rows, column = 1) {
 }
 
 function atlasHero(total) {
-    return `<div class="hero"><strong>${total}</strong><span class="with-icon">${atlasPeople} ${total === 1 ? 'personne présente' : 'personnes présentes'}</span></div>`;
+    return `<div class="hero"><strong>${total}</strong><span class="with-icon">${atlasPeople} prs</span></div>`;
 }
 
 function atlasRibbon(values, classes) {
@@ -127,7 +127,7 @@ function atlasResidence(people, oldRows) {
             `<li><strong>${escapeHTML(person.name)}</strong>${person.role ? `<small>${escapeHTML(person.role)}</small>` : ''}${person.origin ? `<small>${escapeHTML(atlasOrigin(person))}</small>` : ''}</li>`);
         const names = new Set(people.filter(person => person.group === group).map(person => nameKey(person.name)));
         for (const row of oldRows.filter(row => row.mode === group && !names.has(nameKey(row.name)))) {
-            rows.push(`<li><strong>${escapeHTML(row.name)}</strong><small>${countPeople(row.count)} personne(s)</small></li>`);
+            rows.push(`<li><strong>${escapeHTML(row.name)}</strong><small>${countPeople(row.count)} prs</small></li>`);
         }
         if (group === 'autonome' && !rows.length) return '';
         return `<section class="people-group"><h3>${label}</h3><ul>${rows.join('') || '<li class="empty">—</li>'}</ul></section>`;
@@ -153,29 +153,40 @@ function atlasTransports(raw, stats) {
         { classes: 'transports', empty: 'Aucun transport', total: ['Total', '', '', atlasTotal(rows, 3)] });
 }
 
+function atlasMovementAmount(count, unit = 'prs') {
+    const number = countPeople(count);
+    return number ? `${number} ${unit}` : '';
+}
+
 function atlasMovementRows(values, direction) {
     return (Array.isArray(values) ? values : []).map(value => {
         if (typeof value !== 'string') return null;
-        const label = value.replace(/^.*? : /, '');
-        const parsed = label.match(/^(\d+)\s+(.+?)\s+(?:Du|De|Vers)\s+(.+?)(?: · (.*))?$/i);
+        const label = value.trim().replace(/^(?:transf[ée]r[ée]s?|transferts?|[ée]trangers?)\s*:\s*/i, '');
+        if (!label || /^(?:r\.?a\.?s\.?|[-—])$/i.test(label)) return null;
+        const parsed = label.match(/^(\d+)\s+(.+?)(?:\s+(?:Du|De|Vers)\s+(.+?))?(?: · (.*))?$/i);
         if (!parsed) return [label, '', ''];
         const [, qty, type, place, team] = parsed;
         const number = countPeople(qty);
-        const unit = /^équipes?$/i.test(type) ? 'équipe' : /^ouvriers?$/i.test(type) ? 'personne' : type.toLocaleLowerCase('fr').replace(/s$/, '');
-        const destination = `${direction} ${place}`;
-        return [team || destination, team ? destination : '', `${number} ${unit}${number > 1 ? 's' : ''}`];
+        const normalizedUnit = type.toLocaleLowerCase('fr').replace(/(?:\(s\)|\.)$/, '');
+        let unit = normalizedUnit;
+        if (/^(?:équipes?|éq|eq)$/.test(normalizedUnit)) unit = 'Éq';
+        else if (/^(?:ouvriers?|personnes?|prs|pers)$/.test(normalizedUnit)) unit = 'prs';
+        else if (/^(?:caporals?|caporaux)$/.test(normalizedUnit)) unit = number > 1 ? 'caporaux' : 'caporal';
+        else if (number > 1 && !unit.endsWith('s')) unit += 's';
+        const destination = place ? `${direction} ${place}` : '';
+        return [team || destination, team ? destination : '', atlasMovementAmount(number, unit)];
     }).filter(Boolean);
 }
 
 function atlasMovementGroups(extra) {
     const summary = [['Anciennes équipes', extra.hires?.ancien], ['Nouvelles équipes', extra.hires?.nouveau],
         ['Équipes africaines', extra.hires?.af]];
-    const hires = summary.filter(([, value]) => value > 0).map(([label, count]) => [label, '', `${count} personne(s)`]);
+    const hires = summary.filter(([, value]) => countPeople(value)).map(([label, count]) => [label, '', atlasMovementAmount(count)]);
     for (const entry of Array.isArray(extra.hireEntries) ? extra.hireEntries : []) {
         const wholeTeam = entry.type === 'ÉQUIPE';
         hires.push([wholeTeam ? entry.team || 'Nouvelle équipe' : 'Nouvelles recrues',
             wholeTeam ? 'Équipe complète' : entry.team ? `Dans l’équipe ${entry.team}` : '',
-            `${countPeople(entry.count)} ${entry.count === 1 ? 'personne' : 'personnes'}`]);
+            atlasMovementAmount(entry.count)]);
     }
     return [
         ['Embauche', 'hire', hires],
@@ -184,11 +195,11 @@ function atlasMovementGroups(extra) {
     ];
 }
 
-function atlasMovements(extra) {
+function atlasMovements(extra, emptyAmount = '') {
     return `<div class="movements">${atlasMovementGroups(extra).map(([title, style, rows]) =>
         `<section class="movement ${style}"><h3>${title}</h3><ul>${rows.map(([name, note, value]) =>
-            `<li><div><strong>${escapeHTML(name)}</strong>${note ? `<small>${escapeHTML(note)}</small>` : ''}</div><span class="amount">${escapeHTML(value)}</span></li>`
-        ).join('') || '<li class="empty">—</li>'}</ul></section>`).join('')}</div>`;
+            `<li>${name ? `<div><strong>${escapeHTML(name)}</strong>${note ? `<small>${escapeHTML(note)}</small>` : ''}</div>` : ''}<span class="amount">${escapeHTML(value || emptyAmount)}</span></li>`
+        ).join('') || (emptyAmount ? `<li><span class="amount">${escapeHTML(emptyAmount)}</span></li>` : '<li class="empty">—</li>')}</ul></section>`).join('')}</div>`;
 }
 
 function atlasHalfDay(stats, archive = false) {
@@ -230,8 +241,8 @@ function atlasYield(raw, stats) {
         const kilos = Number(raw.productionData?.[greenhouse]) || 0;
         return [greenhouse, info.people, number(kilos) + ' kg', number(info.people ? kilos / info.people : 0)];
     });
-    return atlasTable(['Serre', 'Effectif', 'Production', 'kg/pers.'], rows) + atlasPairs([
-        ['Production totale', number(production) + ' kg'], ['Moyenne globale', number(totalWorkers ? production / totalWorkers : 0) + ' kg/pers.'],
+    return atlasTable(['Serre', 'Effectif', 'Production', 'kg/prs'], rows) + atlasPairs([
+        ['Production totale', number(production) + ' kg'], ['Moyenne globale', number(totalWorkers ? production / totalWorkers : 0) + ' kg/prs'],
         ['Moyenne par serre', number(greenhouses.length ? production / greenhouses.length : 0) + ' kg/serre']
     ], 'stats-pairs yield-totals');
 }
@@ -274,7 +285,7 @@ function buildAtlasCard(key, date, data) {
             .map(person => [[person.name, atlasOrigin(person)], person.role]), { classes: 'roster', empty: 'Aucune présence cochée' }),
         'sans-transport': () => atlasResidence(people, Array.isArray(stats.sansTransList) ? stats.sansTransList : []),
         transport: () => atlasTransports(raw, stats),
-        'embauche-transfert': () => atlasMovements(extra),
+        'embauche-transfert': () => atlasMovements(extra, 'R.A.S'),
         recolte: () => atlasHarvest(stats),
         'equipes-africaines': () => {
             const rows = (stats.africanTeams || []).map(team => [team.name, team.count]);

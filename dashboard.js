@@ -203,7 +203,7 @@ function renderDashboard({ maroc, africain, harvest, production, yieldPerPerson,
     document.getElementById('donut-total').textContent = numberFormat.format(currentWorkforce);
     document.getElementById('metric-harvest').textContent = numberFormat.format(harvest);
     document.getElementById('metric-production').textContent = numberFormat.format(production);
-    document.getElementById('metric-yield').textContent = numberFormat.format(yieldPerPerson) + ' kg / personne';
+    document.getElementById('metric-yield').textContent = numberFormat.format(yieldPerPerson) + ' kg/prs';
     document.getElementById('overview-half-status').textContent = includeHalfDay ? 'Demi-journée incluse' : 'Journée complète';
     updateTopbarDate();
     if (document.getElementById('view-overview').classList.contains('active')) renderTrend();

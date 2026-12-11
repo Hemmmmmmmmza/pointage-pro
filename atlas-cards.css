@@ -98,7 +98,7 @@
 .atlas-export .movement li + li { border-top: 1px solid var(--rule); }
 .atlas-export .movement li strong { display: block; overflow-wrap: anywhere; }
 .atlas-export .movement li small { display: block; color: var(--quiet); font-size: .74rem; }
-.atlas-export .movement .amount { text-align: right; white-space: nowrap; font-weight: 800; }
+.atlas-export .movement .amount { grid-column: 2; text-align: right; white-space: nowrap; font-weight: 800; }
 .atlas-export .transports { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .atlas-export .transports :is(th,td) { padding: 3px 5px; text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
 .atlas-export .transports th:last-child, .atlas-export .transports td:last-child { text-align: right; }

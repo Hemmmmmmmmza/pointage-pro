@@ -70,9 +70,9 @@
                 <button type="button" class="btn day-action" onclick="switchView('main')">Ouvrir la saisie</button>
             </section>
             <div class="day-links">
-                <button type="button" class="day-link" onclick="openDashboardDetail('transport-summary-card')"><i class="ui-icon icon-truck" aria-hidden="true"></i><span>Transport</span><strong id="trans-sum-count">0</strong><small><span id="trans-sum-people">0</span> personnes</small></button>
-                <button type="button" class="day-link" onclick="openDashboardDetail('recolte-summary-card')"><i class="ui-icon icon-leaf" aria-hidden="true"></i><span>Récolte</span><strong id="metric-harvest">0</strong><small>personnes</small></button>
-                <button type="button" class="day-link" onclick="switchView('rendement')"><i class="ui-icon icon-tractor" aria-hidden="true"></i><span>Production</span><strong><span id="metric-production">0</span> <small>kg</small></strong><small id="metric-yield">0 kg / personne</small></button>
+                <button type="button" class="day-link" onclick="openDashboardDetail('transport-summary-card')"><i class="ui-icon icon-truck" aria-hidden="true"></i><span>Transport</span><strong id="trans-sum-count">0</strong><small><span id="trans-sum-people">0</span> prs</small></button>
+                <button type="button" class="day-link" onclick="openDashboardDetail('recolte-summary-card')"><i class="ui-icon icon-leaf" aria-hidden="true"></i><span>Récolte</span><strong id="metric-harvest">0</strong><small>prs</small></button>
+                <button type="button" class="day-link" onclick="switchView('rendement')"><i class="ui-icon icon-tractor" aria-hidden="true"></i><span>Production</span><strong><span id="metric-production">0</span> <small>kg</small></strong><small id="metric-yield">0 kg/prs</small></button>
             </div>
             <button type="button" class="review-link" id="origin-review" onclick="openOriginReview()" hidden>
                 <span><b id="origin-review-count">0</b> <span id="origin-review-label">origines à préciser</span></span><i class="ui-icon icon-chevron-right" aria-hidden="true"></i>
@@ -113,7 +113,7 @@
                         <button type="button" class="icon-button" aria-label="Exporter la répartition en PNG" title="Exporter en PNG" onclick="downloadCard('repartition', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button>
                     </header>
                     <div class="donut" id="staff-donut">
-                        <div><strong id="donut-total">0</strong><small>personnes</small></div>
+                        <div><strong id="donut-total">0</strong><small>prs</small></div>
                     </div>
                     <div class="distribution-legend">
                         <details><summary><i class="legend-dot legend-maroc"></i><span id="main-team-group-label">Équipes marocaines</span> <b id="s-m-total">0</b></summary>
@@ -168,7 +168,7 @@
                 <article class="panel" id="rendement-card" tabindex="-1">
                     <header class="panel-heading"><h2>Rendement par serre</h2><button type="button" class="icon-button" aria-label="Exporter le rendement en PNG" onclick="downloadCard('rendement', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
                     <ul class="hd-sum-list" id="rendement-list"></ul>
-                    <dl class="stats-list"><dt>Moyenne globale</dt><dd id="rend-global-avg">0 kg / personne</dd><dt>Moyenne par serre</dt><dd id="rend-serre-avg">0 kg / serre</dd></dl>
+                    <dl class="stats-list"><dt>Moyenne globale</dt><dd id="rend-global-avg">0 kg/prs</dd><dt>Moyenne par serre</dt><dd id="rend-serre-avg">0 kg / serre</dd></dl>
                     <div class="panel-total" id="rend-global-total"></div>
                 </article>
             </div>
