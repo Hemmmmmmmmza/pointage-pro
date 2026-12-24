@@ -1,8 +1,10 @@
 # Guide Pointage Pro sur Android
 
-**Pointage Terrain 2.2.0** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
+**Pointage Terrain 2.2.1** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
 
 ## Bons de voyage
+
+Dans **Menu → Réglages → Format des bons de voyage**, touchez **Portrait** (4:5, 1080 × 1350 px), **Carré** (1:1, 1080 × 1080 px) ou **Auto** (hauteur selon le contenu). L’aperçu change immédiatement. Le format portrait est proposé par défaut. Votre choix reste actif pour les prochains exports PNG des bons individuels et des récapitulatifs, y compris depuis les archives. Les autres fiches et les messages WhatsApp gardent leur présentation.
 
 1. Dans **Fiches → Bons de voyage**, choisissez **Expédition**, **Transfert** ou **Bon libre**. Renseignez les données disponibles. Le titre et l’unité s’appliquent à tous les voyages du bon. **+ Champ libre** ajoute un libellé et une valeur.
 2. **+ Voyage** ajoute une ligne au même bon. Pour changer de produit ou d’unité, utilisez **+ Bon**. Sélectionnez un voyage pour le modifier ou le supprimer.
@@ -19,6 +21,8 @@ Ouvrez l’application installée et vérifiez qu’elle fonctionne en mode avio
 Gardez une sauvegarde JSON dans un emplacement extérieur à l’application. Les données ne sont pas automatiquement synchronisées vers un autre téléphone.
 
 ### البداية بالدارجة
+
+من **Menu → Réglages → Format des bons de voyage** اختار شكل الصورة وشوف المعاينة. الاختيار كيتحفظ حتى تبدّلو.
 
 التطبيق كيخدم بلا إنترنت. فـ**Fiches → Bons de voyage** اختار نوع البون وعمّر المعلومات اللي عندك. **+ Voyage** كيزيد فوياج فنفس البون و**+ Bon** كيبدا بون جديد. **Récap.** كيجمع الفوياجات. من **Personnaliser** اختار شنو يبان فالصورة وفالرسالة. البونات كيتحفظو مع النهار فـ**Archives** وكتقدر تخرج نسخة احتياطية بـ**Exporter en JSON**.
 

@@ -52,6 +52,7 @@ function switchView(name, { updateHistory = true, focus = true } = {}) {
     if (focus) view.querySelector('h1').focus({ preventScroll: true });
 
     if (name === 'overview') renderTrend();
+    if (name === 'settings') renderVoucherFormat();
     if (name === 'archives') {
         document.getElementById('archive-feedback').textContent = '';
         renderArchiveList();

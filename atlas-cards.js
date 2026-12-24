@@ -329,7 +329,7 @@ function buildAtlasCard(key, date, data) {
 }
 
 function atlasFrame(key, title, date, { farm, company, signature }, body) {
-    return `<div class="atlas-export" lang="fr" dir="ltr"><article class="fiche" data-fiche="${key}">
+    return `<div class="atlas-export${key === 'bons' ? ' bon-sheet' : ''}" lang="fr" dir="ltr"><article class="fiche" data-fiche="${key}">
         <header class="mast${farm ? '' : ' no-domain'}"><div class="mast-copy">${company ? `<p class="company">${escapeHTML(company)}</p>` : ''}
             <h2>${escapeHTML(title)}</h2><time class="with-icon">${atlasCalendar} ${escapeHTML(atlasDate(date))}</time></div>
             ${farm ? `<div class="sector"><b>${escapeHTML(farm)}</b></div>` : ''}</header>

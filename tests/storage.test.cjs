@@ -27,7 +27,7 @@ function harness(initial = {}, time = '2026-12-01T12:00:00Z') {
             showModal() {}, close() {}, setAttribute() {}, getAttribute() { return ''; },
             removeAttribute() {}, querySelectorAll() { return []; },
             querySelector() { return element(); }, closest() { return element(); }, addEventListener() {},
-            classList: { add() {}, remove() {}, toggle() {} }
+            classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } }
         };
     }
     const document = {
@@ -424,4 +424,33 @@ test('a customizable voucher escapes user markup, uses the farm signature and re
     const msg = env.run("voucherMessage(content, workingDate, 'Q07')");
     assert.match(msg, /Emplacement : <b>Bloc/);
     assert.doesNotMatch(msg, /TEST|Voyage|Qté/);
+});
+
+test('PNG format is a persistent device setting, independent of drafts, previous archives and daily rollover', () => {
+    const env = harness();
+    const key = env.run('STORAGE.voucherFormat');
+    assert.equal(env.run('voucherFormat()'), 'portrait');
+    assert.equal(env.run("saveVoucherFormat('square')"), true);
+    assert.equal(env.run('hasDraftInformation(appData)'), false);
+    const backup = env.json('createBackup()');
+    assert.equal(backup.voucherFormat, 'square');
+    const next = harness(Object.fromEntries(env.values), '2026-12-02T12:00:00Z');
+    assert.equal(next.run('voucherFormat()'), 'square');
+    assert.deepEqual(next.json('readHistory()'), {});
+    assert.equal(next.run("saveVoucherFormat('auto')"), true);
+    assert.equal(restore(next, backup), true);
+    assert.equal(next.run('voucherFormat()'), 'auto');
+    assert.equal(next.run("saveVoucherFormat('unknown')"), false);
+    const fresh = harness();
+    assert.equal(restore(fresh, backup), true);
+    assert.equal(fresh.run('voucherFormat()'), 'square');
+    const legacy = harness();
+    delete backup.voucherFormat;
+    assert.equal(restore(legacy, backup), true);
+    assert.equal(legacy.run('voucherFormat()'), 'portrait');
+    env.failOnce(key);
+    assert.equal(env.run("saveVoucherFormat('auto')"), false);
+    assert.equal(env.run('voucherFormat()'), 'square');
+    assert.equal(env.run('unsavedChanges'), true);
+    assert.equal(harness({ [key]: 'old-value' }).run('voucherFormat()'), 'portrait');
 });

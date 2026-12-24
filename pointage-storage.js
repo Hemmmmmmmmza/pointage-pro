@@ -2,10 +2,11 @@ const reportStorageKey = 'agri_history_v12';
 // Keep the installed Android app's keys and origin so existing records remain readable.
 const STORAGE = {
     draft: 'agri_draft_v12', history: reportStorageKey, active: 'agri_last_active_date',
-    closed: 'agri_closed_date_v1', theme: 'agri_theme', journal: 'agri_transaction_v1'
+    closed: 'agri_closed_date_v1', theme: 'agri_theme', journal: 'agri_transaction_v1',
+    voucherFormat: 'agri_voucher_format_v1'
 };
 const appThemes = { light: '#f4f2eb', dark: '#132620', amoled: '#000000' };
-const DATA_KEYS = [STORAGE.draft, STORAGE.history, STORAGE.active, STORAGE.closed, STORAGE.theme];
+const DATA_KEYS = [STORAGE.draft, STORAGE.history, STORAGE.active, STORAGE.closed, STORAGE.theme, STORAGE.voucherFormat];
 const backupSizeLimit = 8 * 1024 * 1024; // Also enforced by the Android document picker.
 
 function newDraft() {
@@ -356,6 +357,24 @@ function saveAndCalc() {
     return saved;
 }
 
+// One device preference for both live and archived vouchers, independent of daily records.
+const voucherFormats = ['portrait', 'square', 'auto'];
+
+function voucherFormat() {
+    try {
+        const format = localStorage.getItem(STORAGE.voucherFormat);
+        if (voucherFormats.includes(format)) return format;
+    } catch { /* The standard layout remains usable during storage recovery. */ }
+    return 'portrait';
+}
+
+function saveVoucherFormat(format) {
+    if (!voucherFormats.includes(format) || storageBlocked) return false;
+    const saved = writeTransaction({ [STORAGE.voucherFormat]: format });
+    if (saved) savedStatus();
+    return saved;
+}
+
 function saveTheme(theme) {
     if (!Object.hasOwn(appThemes, theme) || storageBlocked) return false;
     // A successful theme change must not dismiss an earlier unsaved draft warning.
@@ -446,7 +465,8 @@ function createBackup() {
     return {
         format: 'pointage-pro-backup', version: 1, exportedAt: new Date().toISOString(),
         history: readHistory(), draft: cloneData(appData), activeDate: workingDate || localDate(),
-        closedDate: localStorage.getItem(STORAGE.closed), theme: localStorage.getItem(STORAGE.theme) || 'light'
+        closedDate: localStorage.getItem(STORAGE.closed), theme: localStorage.getItem(STORAGE.theme) || 'light',
+        voucherFormat: voucherFormat()
     };
 }
 
@@ -515,6 +535,7 @@ function parseBackup(text) {
     if (data?.format === 'pointage-pro-backup') {
         if (data.version !== 1) throw new Error('Version de sauvegarde non prise en charge.');
         if (!validDate(data.activeDate) || (data.closedDate != null && !validDate(data.closedDate))
+            || (data.voucherFormat !== undefined && !voucherFormats.includes(data.voucherFormat))
             || !Object.hasOwn(appThemes, data.theme)) throw new Error('Paramètres de sauvegarde invalides.');
         return { ...data, history: normaliseHistory(data.history), draft: normaliseDraft(data.draft) };
     }
@@ -549,6 +570,9 @@ function restoreBackup(value) {
     }
 
     const updates = { [STORAGE.history]: JSON.stringify(history) };
+    if (next === backup.draft && backup.voucherFormat && !localStorage.getItem(STORAGE.voucherFormat)) {
+        updates[STORAGE.voucherFormat] = backup.voucherFormat;
+    }
     if (backup.draft) Object.assign(updates, {
         [STORAGE.draft]: JSON.stringify(next), [STORAGE.active]: nextDate,
         [STORAGE.closed]: nextClosed, [STORAGE.theme]: nextTheme

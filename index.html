@@ -305,22 +305,46 @@
         <section id="view-settings" class="view-container" aria-labelledby="settings-title">
             <div class="page-heading"><div><h1 id="settings-title" tabindex="-1">Paramètres</h1><p>Informations affichées dans les rapports</p></div></div>
             <div class="work-grid">
-                <article class="panel">
-                    <header class="panel-heading"><h2>Ferme et contrôleur</h2></header>
-                    <div id="header-display" class="settings-summary">
-                        <div><strong id="disp-societe">Société</strong><p><span id="disp-company">Service / unité</span> · <span id="disp-domaine">Domaine</span></p></div>
-                        <button type="button" class="btn btn-secondary" onclick="toggleHeaderEdit()">Modifier</button>
-                    </div>
-                    <form id="header-edit" class="stack" hidden onsubmit="event.preventDefault(); saveHeaderInfo()">
-                        <label>Société<input type="text" id="head-societe"></label>
-                        <label>Service / unité<input type="text" id="head-company"></label>
-                        <label>Code de la ferme<input type="text" id="head-domaine" placeholder="Ex. Q15"></label>
-                        <label>Nom de la ferme<input type="text" id="head-farmName" placeholder="Ex. Qualiprim 15"></label>
-                        <label>Nom du contrôleur<input type="text" id="head-controllerName"></label>
-                        <label>Code du contrôleur<input type="text" id="head-controllerCode" placeholder="Automatique pour une ferme Q"></label>
-                        <div class="inline-actions"><button type="button" class="btn btn-secondary" onclick="toggleHeaderEdit()">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
-                    </form>
-                </article>
+                <div class="stack">
+                    <article class="panel">
+                        <header class="panel-heading"><h2>Ferme et contrôleur</h2></header>
+                        <div id="header-display" class="settings-summary">
+                            <div><strong id="disp-societe">Société</strong><p><span id="disp-company">Service / unité</span> · <span id="disp-domaine">Domaine</span></p></div>
+                            <button type="button" class="btn btn-secondary" onclick="toggleHeaderEdit()">Modifier</button>
+                        </div>
+                        <form id="header-edit" class="stack" hidden onsubmit="event.preventDefault(); saveHeaderInfo()">
+                            <label>Société<input type="text" id="head-societe"></label>
+                            <label>Service / unité<input type="text" id="head-company"></label>
+                            <label>Code de la ferme<input type="text" id="head-domaine" placeholder="Ex. Q15"></label>
+                            <label>Nom de la ferme<input type="text" id="head-farmName" placeholder="Ex. Qualiprim 15"></label>
+                            <label>Nom du contrôleur<input type="text" id="head-controllerName"></label>
+                            <label>Code du contrôleur<input type="text" id="head-controllerCode" placeholder="Automatique pour une ferme Q"></label>
+                            <div class="inline-actions"><button type="button" class="btn btn-secondary" onclick="toggleHeaderEdit()">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
+                        </form>
+                    </article>
+                    <article class="panel" id="voucher-format-panel">
+                        <header class="panel-heading"><div>
+                            <h2 id="voucher-format-title">Format des bons de voyage</h2>
+                            <p>Pour les bons et récapitulatifs PNG.</p>
+                        </div></header>
+                        <div id="voucher-formats" role="group" aria-labelledby="voucher-format-title">
+                            <button type="button" data-format="portrait" onclick="chooseVoucherFormat(this)">
+                                <span class="format-icon" aria-hidden="true"></span>Portrait<small>4:5</small>
+                            </button>
+                            <button type="button" data-format="square" onclick="chooseVoucherFormat(this)">
+                                <span class="format-icon" aria-hidden="true"></span>Carré<small>1:1</small>
+                            </button>
+                            <button type="button" data-format="auto" onclick="chooseVoucherFormat(this)">
+                                <span class="format-icon" aria-hidden="true"></span>Auto<small>Adaptatif</small>
+                            </button>
+                        </div>
+                        <p id="format-error" role="alert" hidden>Format non enregistré. Le réglage précédent reste actif.</p>
+                        <figure class="format-example">
+                            <figcaption>Aperçu · Exemple <span id="format-dimensions" aria-live="polite"></span></figcaption>
+                            <div id="format-preview"></div>
+                        </figure>
+                    </article>
+                </div>
                 <div class="stack">
                     <article class="panel">
                         <header class="panel-heading"><h2>Données de la ferme</h2></header>

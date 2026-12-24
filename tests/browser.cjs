@@ -250,6 +250,76 @@ async function run() {
   browser = await chromium.launch({ headless: true,
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 
+  await scenario('voucher format preview and saved PNG match across phone widths, reloads and long recaps', async () => {
+    const sample = draft();
+    sample.headerInfo = { domaine: 'Q07', controllerName: 'Nom exemple' };
+    sample.vouchers = [{
+      kind: 'transfer', title: 'Transfert de pots vides', unit: 'pots', hidden: { one: [], all: ['number'] },
+      trips: Array.from({ length: 8 }, (_, i) => ({
+        no: i + 1, plate: '12345-A-34', variety: '', departure: '16:02', amountMilli: 5300000,
+        rejectMilli: null, extra: i === 3 ? [{ label: 'Emplacement', value: 'Long texte de contrôle '.repeat(5) }] : []
+      }))
+    }];
+    const s = await session(seed(sample));
+    const p = s.page;
+    try {
+      p.setDefaultTimeout(8000);
+      await p.setViewportSize({ width: 320, height: 670 });
+      await p.locator('.hamburger').click();
+      await p.locator('.sidebar [data-view=settings]').click();
+      assert.equal(await p.getAttribute('#voucher-formats [aria-pressed=true]', 'data-format'), 'portrait');
+      const check = async (host, format) => {
+        await p.evaluate(() => document.fonts.ready);
+        const metrics = await p.locator(host).evaluate(node => {
+          const rect = selector => node.querySelector(selector).getBoundingClientRect();
+          const sheet = rect('.fiche');
+          const label = node.querySelector('.bon-plate dt');
+          const bounds = document.createRange();
+          bounds.selectNodeContents(label);
+          return {
+            ratio: sheet.height / sheet.width,
+            gap: rect('.bon-plate dd').left - bounds.getBoundingClientRect().right,
+            footerFits: rect('.foot').bottom <= node.getBoundingClientRect().bottom + 1,
+            viewportFits: sheet.left >= -1 && sheet.right <= innerWidth + 1,
+            format: node.firstElementChild.dataset.format
+          };
+        });
+        assert.equal(metrics.format, format);
+        if (format !== 'auto') assert.ok(Math.abs(metrics.ratio - (format === 'portrait' ? 1.25 : 1)) < .002);
+        assert.ok(metrics.gap > 0 && metrics.gap <= 50, 'Matricule sits next to Immat.');
+        assert.ok(metrics.footerFits && metrics.viewportFits, 'The signature and the full card fit the preview');
+        return metrics.ratio;
+      };
+      let originalText;
+      for (const format of ['portrait', 'square', 'auto']) {
+        await p.locator('#voucher-formats [data-format=' + format + ']').click();
+        await check('#format-preview', format);
+        await p.reload();
+        assert.equal(await p.getAttribute('#voucher-formats [aria-pressed=true]', 'data-format'), format);
+        await view(p, 'fiches');
+        await p.click('#open-bons');
+        await p.click('#voucher-trips button:nth-child(2)');
+        await check('#voucher-preview', format);
+        await p.click('#voucher-trips button:first-child');
+        const ratio = await check('#voucher-preview', format);
+        const text = await p.textContent('#voucher-message');
+        originalText ??= text;
+        assert.equal(text, originalText);
+        assert.equal(await p.locator('#voucher-preview .bon-trip').count(), 8);
+        assert.match(await p.textContent('#voucher-preview'), /42 400 pots/);
+        const file = await nativeFile(p, () => p.click('#voucher-exports button:first-child'));
+        assert.equal(file.bytes.readUInt32BE(16), 1080);
+        assert.equal(file.bytes.readUInt32BE(20), Math.round(1080 * ratio));
+        await p.click('#voucherModal .modal-heading button');
+        await p.setViewportSize({ width: 390, height: 844 });
+        await p.locator('.hamburger').click();
+        await p.locator('.sidebar [data-view=settings]').click();
+      }
+      assert.equal(await p.evaluate(() => buildAtlasCard('effectif', workingDate, currentReport()).includes('bon-sheet')), false);
+      assert.deepEqual((await stored(p)).draft.vouchers, sample.vouchers);
+    } finally { await s.close(); }
+  });
+
   await scenario('only nonzero operation totals are shown on Fiches and the actual export', async () => {
     const sample = draft();
     sample.headerInfo = { domaine: 'Q07' };
@@ -341,7 +411,8 @@ async function run() {
       assert.match(await text(), /Total : 709 kg/);
       const file = await nativeFile(p, () => p.click('#voucher-exports button:first-child'));
       assert.match(file.filename, /^bon-1-recap-01-12-2026-/);
-      assert.equal(file.bytes.readUInt32BE(16), 984);
+      assert.equal(file.bytes.readUInt32BE(16), 1080);
+      assert.equal(file.bytes.readUInt32BE(20), 1350);
       assert.equal((await stored(p)).draft.vouchers.length, 0);
     } finally { await s.close(); }
   });

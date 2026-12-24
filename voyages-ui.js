@@ -89,16 +89,87 @@ function showVoucherText(text) {
     bonElement('voucher-show-message').setAttribute('aria-pressed', String(text));
     bonElement('voucher-preview').hidden = text;
     bonElement('voucher-message').hidden = !text;
-    if (!text) sizeVoucherPreview();
+    if (!text) sizeVoucherPreview(bonElement('voucher-preview'));
 }
 
-function sizeVoucherPreview() {
-    const host = bonElement('voucher-preview');
+// Use one measured layout for the settings example, in-app card and PNG.
+// Widen the working canvas for long recaps instead of cutting off the last rows.
+function layoutVoucher(card, format) {
+    card.dataset.format = format;
+    const sheet = card.firstElementChild;
+    sheet.style.minHeight = '';
+    card.style.width = '320px';
+    let width = 320;
+    let height;
+    if (format === 'auto') {
+        height = sheet.offsetHeight + 1;
+    } else {
+        const ratio = format === 'portrait' ? 1.25 : 1;
+        // Multiples of four produce exact integer dimensions for either ratio.
+        let low = format === 'portrait' ? 68 : 78;
+        let high = Math.max(low, Math.ceil((sheet.offsetHeight + 2) / ratio / 4), 80);
+        while (low < high) {
+            const mid = Math.floor((low + high) / 2);
+            card.style.width = mid * 4 + 'px';
+            if (sheet.offsetHeight + 1 <= mid * 4 * ratio) high = mid;
+            else low = mid + 1;
+        }
+        width = low * 4;
+        card.style.width = width + 'px';
+        // A new grid column can wrap long custom fields onto extra lines.
+        while (sheet.offsetHeight > width * ratio) {
+            width = Math.ceil((sheet.offsetHeight + 1) / ratio / 4) * 4;
+            card.style.width = width + 'px';
+        }
+        height = width * ratio;
+    }
+    sheet.style.minHeight = height + 'px';
+    // Keep very long auto-sized receipts within mobile canvas limits.
+    const pixelWidth = Math.min(1080, Math.floor(16384 * width / height));
+    const pixelHeight = Math.round(pixelWidth * height / width);
+    return { width, height, pixelWidth, pixelHeight };
+}
+
+function sizeVoucherPreview(host) {
     const card = host.firstElementChild;
     if (!card || !host.clientWidth) return;
-    const scale = host.clientWidth / card.offsetWidth;
+    const format = voucherFormat();
+    const { width, height, pixelWidth, pixelHeight } = layoutVoucher(card, format);
+    const scale = parseFloat(getComputedStyle(host).width) / width;
     card.style.transform = 'scale(' + scale + ')';
-    host.style.height = Math.ceil(card.offsetHeight * scale) + 'px';
+    host.style.height = Math.ceil(height * scale) + 'px';
+    if (host.id === 'format-preview') {
+        bonElement('format-dimensions').textContent = format === 'auto'
+            ? 'Hauteur variable' : pixelWidth + ' × ' + pixelHeight + ' px';
+    }
+}
+
+function previewVoucher(host, html) {
+    host.innerHTML = html;
+    sizeVoucherPreview(host);
+    document.fonts.ready.then(() => sizeVoucherPreview(host));
+}
+
+function renderVoucherFormat() {
+    const format = voucherFormat();
+    for (const button of document.querySelectorAll('#voucher-formats button')) {
+        button.setAttribute('aria-pressed', String(button.dataset.format === format));
+    }
+    // This example never enters the user's draft or archives.
+    const example = {
+        title: 'Myrtilles', kind: 'shipment', unit: 'kg', hidden: voucherDefaults('shipment'),
+        trips: [{ no: 2, variety: 'E.S', plate: '12345-A-34', departure: '16:02',
+            amountMilli: 369000, rejectMilli: 80000, extra: [] }]
+    };
+    const identity = reportIdentity(appData);
+    const farm = identity.farm ? identity : reportIdentity({ headerInfo: { domaine: 'Q15' } });
+    previewVoucher(bonElement('format-preview'), voucherCard(voucherContent(example, 2), workingDate || localDate(), farm));
+}
+
+function chooseVoucherFormat(button) {
+    bonElement('format-error').hidden = saveVoucherFormat(button.dataset.format);
+    renderVoucherFormat();
+    bonElement('voucher-format-panel').scrollIntoView({ block: 'nearest' });
 }
 
 function updateVoucherPreview() {
@@ -106,18 +177,24 @@ function updateVoucherPreview() {
     const identity = reportIdentity(raw, stats);
     const content = voucherContent(activeVoucher(), no);
     const host = bonElement('voucher-preview');
-    host.innerHTML = voucherCard(content, date, identity);
+    previewVoucher(host, voucherCard(content, date, identity));
     bonElement('voucher-message').textContent = voucherMessage(content, date, identity.farm);
     bonElement('voucher-hint').textContent = content.emptyItem ? 'Un voyage ne contient aucun champ visible.'
         : content.missingTotal ? 'Total masqué. Il manque une quantité.'
         : !identity.farm ? 'Indiquez la ferme au premier export.' : '';
     for (const button of bonElement('voucher-exports').querySelectorAll('button')) button.disabled = content.emptyItem;
-    sizeVoucherPreview();
-    document.fonts.ready.then(sizeVoucherPreview);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    new ResizeObserver(sizeVoucherPreview).observe(bonElement('voucher-preview'));
+    const sizes = new WeakMap();
+    const observer = new ResizeObserver(entries => {
+        for (const { target, contentRect } of entries) {
+            if (sizes.get(target) === contentRect.width) continue;
+            sizes.set(target, contentRect.width);
+            if (contentRect.width) sizeVoucherPreview(target);
+        }
+    });
+    for (const id of ['voucher-preview', 'format-preview']) observer.observe(bonElement(id));
 });
 
 function saveVouchers() {
@@ -290,7 +367,12 @@ async function exportVoucher(action, button) {
         bonElement('temp-download-container').append(card);
         try {
             await document.fonts.ready;
-            const canvas = await html2canvas(card, { scale: 2, backgroundColor: null, windowWidth: 500 });
+            const { width, height, pixelWidth, pixelHeight } = layoutVoucher(card, voucherFormat());
+            const canvas = document.createElement('canvas');
+            canvas.width = pixelWidth;
+            canvas.height = pixelHeight;
+            await html2canvas(card, { canvas, width, height, scale: pixelWidth / width,
+                backgroundColor: null, windowWidth: Math.max(500, width) });
             const filename = ['bon', desk.index + 1, no ? 'voyage-' + tripNumber(no) : 'recap', date.replaceAll('/', '-'), Date.now()].join('-');
             await saveCanvas(canvas, filename + '.png');
         } finally { card.remove(); }

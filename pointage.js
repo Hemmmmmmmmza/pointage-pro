@@ -127,6 +127,7 @@ function renderHeaderInfo() {
     const farm = document.getElementById('topbar-farm');
     farm.textContent = identity.farm;
     farm.hidden = !farm.textContent;
+    if (document.getElementById('view-settings').classList.contains('active')) renderVoucherFormat();
 }
 function toggleHeaderEdit() {
     const summary = document.getElementById('header-display');
