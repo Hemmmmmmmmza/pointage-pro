@@ -7,13 +7,13 @@ function generateReportHTML(date, data) {
     const identity = reportIdentity(raw, data.stats);
     const mainGroup = data.stats?.hasDomainTeams ? 'DOMAINE' : 'MAROC';
     const ex = raw.extraInfo || { transfers:[], strangers:[], hires:{ancien:0,nouveau:0,af:0} };
-    const gOps = (data.stats && data.stats.globalOps) ? data.stats.globalOps : {};
+    const operations = operationReportRows(data.stats);
     const total = (s.m_mo||0)+(s.m_ff||0)+(s.m_pf||0)+(s.m_gard||0)+(s.a_mo||0)+(s.a_enc||0)+(s.pending||0);
 
     let transList = ex.transfers && ex.transfers.length ? ex.transfers.map(t=>`<li>${escapeHTML(t)}</li>`).join('') : '<li>-</li>';
     let stranList = ex.strangers && ex.strangers.length ? ex.strangers.map(t=>`<li>${escapeHTML(t)}</li>`).join('') : '<li>-</li>';
 
-    let opsGrid = ""; let opsTotal = 0; for (const [key, val] of Object.entries(gOps)) { opsTotal += val; opsGrid += `<div class="rep-ops-item"><span>${escapeHTML(key)}</span><span>${val}</span></div>`; }
+    let opsGrid = ""; let opsTotal = 0; for (const [key, val] of operations) { opsTotal += val; opsGrid += `<div class="rep-ops-item"><span>${escapeHTML(key)}</span><span>${val}</span></div>`; }
 
     let transportGrid = atlasTransportRows(raw, data.stats || {}).map(row =>
         `<div class="rep-team-card"><div class="rep-team-name"><span>${escapeHTML(row.name || row.type)}</span><span>${countPeople(row.count)}</span></div>
@@ -43,6 +43,7 @@ function showReport(date, data) {
             select.hidden = archivedView.versions.length < 2;
             if (label) label.hidden = select.hidden;
         }
+        document.getElementById('archive-bons').hidden = !report.raw.vouchers.length;
         const html = generateReportHTML(date, report);
         document.getElementById('modal-title').innerText = "Rapport : " + date;
         document.getElementById('modal-body-container').innerHTML = html;
@@ -56,6 +57,7 @@ function showReport(date, data) {
 function selectArchiveVersion(index) {
     const number = Number(index);
     if (!Number.isInteger(number) || !archivedView?.versions[number]) return;
+    document.getElementById('archive-bons').hidden = !archivedView.versions[number].raw.vouchers.length;
     document.getElementById('modal-body-container').innerHTML = generateReportHTML(archivedView.date, archivedView.versions[number]);
 }
 

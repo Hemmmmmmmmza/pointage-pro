@@ -552,3 +552,50 @@ button:disabled { opacity: .65; cursor: wait; }
     .summary-grid { grid-template-columns: 1fr; }
 }
 .day-link strong small { font: 700 .7rem var(--body-font); }
+
+/* Compact, offline voucher desk. */
+.voucher-link {
+    display: flex; width: 100%; align-items: center; gap: 12px; padding: 12px 14px;
+    background: var(--soft-accent); color: var(--accent); border-radius: 13px;
+    border: 1px solid var(--border); font-weight: 800; text-align: left;
+}
+.voucher-link span { flex: 1; }
+.voucher-link small { display: block; color: var(--text-muted); font-size: .77rem; font-weight: 600; }
+.voucher-link .ui-icon:first-child { width: 23px; height: 23px; }
+#open-bons { margin-bottom: 14px; }
+#voucherModal { width: min(542px, calc(100% - 20px)); padding: 16px; }
+#voucherModal .modal-heading { margin-bottom: 10px; }
+#voucher-date, #voucher-scope { color: var(--text-muted); font-size: .77rem; }
+.bon-bar, .bon-view { display: flex; gap: 7px; }
+#voucher-actions > button { flex: 1; }
+#voucher-trips { display: flex; gap: 5px; overflow-x: auto; padding: 8px 0; }
+#voucher-trips button, .bon-view button {
+    border-radius: 8px; background: var(--card-raised); color: var(--text-muted); border: 1px solid transparent;
+    white-space: nowrap; font: 750 .8rem var(--body-font); padding: 8px 12px; min-height: 40px;
+}
+#voucher-trips button[aria-pressed=true] { color: var(--accent-ink); background: var(--accent); }
+.bon-view { background: var(--input-bg); border: 1px solid var(--border); border-radius: 11px; padding: 3px; margin-bottom: 10px; }
+.bon-view button { flex: 1 1 auto; background: transparent; padding-inline: 7px; }
+.bon-view button[aria-pressed=true] { background: var(--soft-accent); color: var(--accent); }
+#voucher-settings { padding: 9px 1px; }
+#voucher-settings summary { padding-block: 5px; cursor: pointer; font-size: .85rem; font-weight: 800; color: var(--accent); }
+#voucher-fields { gap: 3px 8px; padding: 6px 0; }
+#voucher-fields label { font-size: .79rem; min-height: 38px; }
+#voucher-preview { overflow: hidden; }
+#voucher-preview .atlas-export { transform-origin: top left; }
+#voucher-message { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--input-bg); border: 1px solid var(--border); border-radius: 12px; font: 600 .88rem/1.5 var(--body-font); padding: 14px; margin: 0; user-select: text; }
+#voucher-exports { display: flex; gap: 6px; padding-top: 10px; background: var(--card); position: sticky; bottom: -1px; }
+#voucher-exports > button { flex: 1; font-size: .8rem; padding-inline: 6px; }
+#voucher-exports button:disabled { opacity: .45; }
+#voucher-hint:not(:empty), #trip-error { color: var(--amber); font-size: .83rem; margin-top: 7px; }
+.trip-title-grid { display: grid; grid-template-columns: minmax(0,1fr) 26%; gap: 9px; }
+#trip-form input[readonly] { color: var(--text-muted); background: var(--card-raised); }
+#trip-extra:empty { display: none; }
+.trip-line { display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.trip-line + .trip-line { margin-top: 7px; }
+#trip-form .modal-actions > button { flex: 1; }
+@media (max-width: 365px) {
+    #voucherModal, #tripModal { padding: 12px; }
+    #voucher-exports .ui-icon { display: none; }
+    #trip-form .modal-actions > button { padding-inline: 6px; }
+}

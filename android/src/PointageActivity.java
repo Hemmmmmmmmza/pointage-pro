@@ -4,6 +4,8 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.MediaScannerConnection;
@@ -157,6 +159,32 @@ public final class PointageActivity extends Activity {
             runOnUiThread(() -> {
                 if ("image/png".equals(mime)) startImageDownload(filename, bytes);
                 else startExport(filename, mime, bytes);
+            });
+        }
+
+        private boolean validMessage(String message) {
+            if (message != null && !message.trim().isEmpty() && message.length() <= 60000) return true;
+            runOnUiThread(() -> notifyUser("Message vide ou trop long."));
+            return false;
+        }
+
+        @JavascriptInterface
+        public void copyText(String message) {
+            if (!validMessage(message)) return;
+            runOnUiThread(() -> {
+                ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                clipboard.setPrimaryClip(ClipData.newPlainText("Bon de voyage", message));
+                if (Build.VERSION.SDK_INT < 33) notifyUser("Message copié.");
+            });
+        }
+
+        @JavascriptInterface
+        public void shareText(String message) {
+            if (!validMessage(message)) return;
+            runOnUiThread(() -> {
+                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message);
+                try { startActivity(Intent.createChooser(send, "Partager le bon")); }
+                catch (ActivityNotFoundException error) { notifyUser("Utilisez Copier pour partager le texte."); }
             });
         }
 

@@ -739,7 +739,7 @@ function calculateStats(render = true) {
     const stats = summarizeDraft(appData);
     if (!render) return stats;
     renderProductionInputs();
-    const { full: s, globalOps, africanTeams: africainTeamsList, transportList, sansTransList,
+    const { full: s, africanTeams: africainTeamsList, transportList, sansTransList,
         rendement: rendementData, globalRecolteWorkers, hasDomainTeams, guardsPending } = stats;
     const recTeamsMaroc = stats.harvest.maroc;
     const recTeamsAfricain = stats.harvest.africain;
@@ -764,9 +764,10 @@ function calculateStats(render = true) {
     document.querySelectorAll('#main-ops-list').forEach(mainOpsContainer => {
         mainOpsContainer.innerHTML = '';
         let totalGlobal = 0;
-        if(Object.keys(globalOps).length === 0) mainOpsContainer.innerHTML = '<div style="text-align:center;color:#888">Aucune opération</div>';
+        const rows = operationReportRows(stats);
+        if(!rows.length) mainOpsContainer.innerHTML = '<div style="text-align:center;color:#888">Aucune opération</div>';
         else {
-            for(const [key, val] of Object.entries(globalOps)) { totalGlobal += val; let div = document.createElement('div'); div.innerHTML = `<span>${escapeHTML(key)}</span> <b>${val}</b>`; mainOpsContainer.appendChild(div); }
+            for(const [key, val] of rows) { totalGlobal += val; let div = document.createElement('div'); div.innerHTML = `<span>${escapeHTML(key)}</span> <b>${val}</b>`; mainOpsContainer.appendChild(div); }
             mainOpsContainer.innerHTML += `<div style="border-top:2px dashed var(--text-light); margin-top:8px; padding-top:5px; text-align:right; font-weight:900; font-size:1.1em; color:var(--primary);">TOTAL GLOBAL : ${totalGlobal}</div>`;
         }
     });

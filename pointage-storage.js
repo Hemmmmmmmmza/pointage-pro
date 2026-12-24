@@ -11,7 +11,7 @@ const backupSizeLimit = 8 * 1024 * 1024; // Also enforced by the Android documen
 function newDraft() {
     return {
         headerInfo: {}, inputs: {}, teams: [], halfTeams: [], transports: [], localPeople: [], sourceWorkforce: null,
-        confirmedEmptyCards: [],
+        confirmedEmptyCards: [], vouchers: [],
         extraInfo: { transfers: [], strangers: [], hireEntries: [], hires: { ancien: 0, nouveau: 0, af: 0 } },
         customOps: [], copyrightText: '', globalProduction: 0, productionData: {},
         customLocations: [], includeHalfDayInRecap: true
@@ -97,6 +97,7 @@ function normaliseDraft(value) {
     if (draft.sourceWorkforce !== null && (!isRecord(draft.sourceWorkforce)
         || !Number.isSafeInteger(draft.sourceWorkforce.fixed) || draft.sourceWorkforce.fixed < 0
         || typeof draft.sourceWorkforce.date !== 'string')) throw new Error('Statut du relevé invalide.');
+    validateVouchers(draft.vouchers);
     numberMap(draft.inputs);
     numberMap(draft.productionData);
     numberMap({ globalProduction: draft.globalProduction });
@@ -295,6 +296,7 @@ function clearedDraft(draft) {
     next.inputs = {};
     next.sourceWorkforce = null;
     next.confirmedEmptyCards = [];
+    next.vouchers = [];
     for (const vehicle of next.transports) vehicle.count = null;
     for (const person of next.localPeople) person.present = false;
     for (const team of [...next.teams, ...next.halfTeams]) for (const operation of team.ops) {
@@ -367,7 +369,7 @@ function localDate() {
 }
 
 function hasDailyEntries(draft = appData) {
-    return Object.values(draft.inputs).some(Number) || Number(draft.globalProduction) !== 0
+    return draft.vouchers.length > 0 || Object.values(draft.inputs).some(Number) || Number(draft.globalProduction) !== 0
         || Object.values(draft.productionData).some(Number)
         || [...draft.teams, ...draft.halfTeams].some(team => team.ops.some(operation => Number(operation.count)))
         || draft.halfTeams.some(team => team.startT || team.endT)

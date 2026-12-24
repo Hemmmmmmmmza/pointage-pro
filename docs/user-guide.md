@@ -1,6 +1,16 @@
 # Guide Pointage Pro sur Android
 
-Ce guide décrit les sources Android **1.1.0 préparées**. Cette publication de code ne fournit pas de nouvel APK signé ; les fonctions 1.1.0 ci-dessous nécessitent une construction compatible. L’interface sombre et vert citron est conservée. Pour découvrir l’interface sur ordinateur, suivez la [prévisualisation locale du README](../README.md#run-a-local-preview).
+**Pointage Terrain 2.2.0** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
+
+## Bons de voyage
+
+1. Dans **Fiches → Bons de voyage**, choisissez **Expédition**, **Transfert** ou **Bon libre**. Renseignez les données disponibles. Le titre et l’unité s’appliquent à tous les voyages du bon. **+ Champ libre** ajoute un libellé et une valeur.
+2. **+ Voyage** ajoute une ligne au même bon. Pour changer de produit ou d’unité, utilisez **+ Bon**. Sélectionnez un voyage pour le modifier ou le supprimer.
+3. **Récap.** reprend les voyages par numéro. Le total export additionne uniquement les quantités exportées. Un écart saisi à zéro reste visible. Les champs vides sont omis et une quantité manquante masque le total. Pour les milliers, saisissez 5320 ou 5 320.
+4. **Personnaliser** règle séparément les champs des voyages individuels et ceux du récapitulatif. Vérifiez la carte ou le message, puis choisissez **PNG**, **Copier** ou **Partager**. Sélectionnez le destinataire dans votre application de messagerie et vérifiez le texte avant l’envoi.
+5. Les bons sont conservés dans la sauvegarde JSON. Après clôture, ouvrez la journée dans **Archives**, choisissez la version puis **Bons de voyage**. Les modifications d’affichage dans les archives sont temporaires.
+
+La fiche **Détail par opération** masque les opérations dont l’effectif cumulé est nul. Les lignes restent disponibles dans **Saisie**.
 
 ## Avant de partir sur le terrain
 
@@ -10,7 +20,7 @@ Gardez une sauvegarde JSON dans un emplacement extérieur à l’application. Le
 
 ### البداية بالدارجة
 
-التطبيق كيبقى فالهاتف وكيخدم فالميدان بلا إنترنت. جرّب تحلو فـ«وضع الطيران» قبل ما تمشي للخدمة. فـ**Archives** استعمل **Exporter en JSON** وخبّي الملف خارج التطبيق. فالنسخ القديمة هاد الملف فيه التقارير المسدودة فقط؛ الكود **1.1.0** كيزيد حتى الخدمة اللي مازال محلولة، وهاد التغيير خاصو APK متوافق وموقّع باش يوصلك فالهاتف. قبل أي تحديث أو تبديل الهاتف دير نسخة احتياطية، وما تحيدش التطبيق باش تركّب تحديث فوقو.
+التطبيق كيخدم بلا إنترنت. فـ**Fiches → Bons de voyage** اختار نوع البون وعمّر المعلومات اللي عندك. **+ Voyage** كيزيد فوياج فنفس البون و**+ Bon** كيبدا بون جديد. **Récap.** كيجمع الفوياجات. من **Personnaliser** اختار شنو يبان فالصورة وفالرسالة. البونات كيتحفظو مع النهار فـ**Archives** وكتقدر تخرج نسخة احتياطية بـ**Exporter en JSON**.
 
 ## Préparer les équipes et la journée
 

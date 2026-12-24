@@ -79,6 +79,12 @@ function tallyOperation(result, team, operation, label) {
     else stats.m_mo += other;
 }
 
+// Filters the displayed totals only. The zero-count allocations remain editable.
+function operationReportRows(stats) {
+    return Object.entries(stats?.globalOps || {}).map(([name, value]) => [name, countPeople(value)])
+        .filter(([, count]) => count > 0);
+}
+
 function summarizeDraft(draft) {
     const full = { m_mo: 0, m_ff: 0, m_pf: 0, m_gard: 0, a_mo: 0, a_enc: 0 };
     const globalOps = Object.create(null);

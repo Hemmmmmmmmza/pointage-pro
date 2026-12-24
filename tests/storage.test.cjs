@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 
-const sources = ['pointage-catalog.js', 'atlas-cards.js', 'pointage-model.js', 'pointage-storage.js', 'pointage-reports.js', 'pointage.js'].map(file =>
+const sources = ['pointage-catalog.js', 'atlas-cards.js', 'pointage-model.js', 'voyages.js', 'pointage-storage.js', 'pointage-reports.js', 'pointage.js'].map(file =>
     fs.readFileSync(path.join(__dirname, '..', file), 'utf8'));
 
 function harness(initial = {}, time = '2026-12-01T12:00:00Z') {
@@ -352,4 +352,76 @@ test('archived cards use their own farm and controller, including legacy importe
     assert.doesNotMatch(html, /Q28|Autre personne/);
     assert.equal(env.run("reportIdentity({ teams:[{importDomain:'Q15'}, {importDomain:'Q28'}] }).farm"), '');
     assert.equal(env.run("reportIdentity({headerInfo:{domaine:'Q07',controllerCode:'CFQ15'}}).signature"), 'CFQ15');
+});
+
+test('zero effectif hides the entire operation in cards and archives, preserving entry rows and combined totals', () => {
+    const env = harness();
+    env.run(`appData.teams = [
+        {name:'Un', type:'domaine', ops:[{name:'Couture', count:0}, {name:'Arrosage', count:0}, {name:'Taille', count:3}]},
+        {name:'Deux', type:'domaine', ops:[{name:'Couture', count:0}, {name:'Arrosage', count:5}]}
+    ]; saveAndCalc()`);
+    const report = env.json('currentReport()');
+    assert.equal(report.raw.teams[0].ops.length, 3);
+    assert.equal(report.raw.teams[0].ops[0].count, 0);
+    assert.deepEqual(env.json('operationReportRows(currentReport().stats)'), [['Arrosage', 5], ['Taille', 3]]);
+    for (const html of ['buildAtlasCard("operations", workingDate, currentReport())',
+        'buildAtlasCard("rapport-journalier", workingDate, currentReport())', 'generateReportHTML(workingDate, currentReport())']) {
+        const text = env.run(html);
+        assert.doesNotMatch(text, /Couture/);
+        assert.equal(text.match(/Arrosage/g).length, 1);
+        assert.match(text, /Arrosage<\/\w+><\w+>5</);
+    }
+    assert.deepEqual(env.json('operationReportRows({globalOps:{Couture:0}})'), []);
+});
+
+test('voyage amounts distinguish missing quantities from zero and reject malformed thousands', () => {
+    const env = harness();
+    assert.equal(env.run("parseVoucherAmount('')"), null);
+    assert.equal(env.run("parseVoucherAmount('00')"), 0);
+    assert.equal(env.run("parseVoucherAmount('٥ ٣٢٠',true)"), 5320000);
+    assert.equal(env.run("parseVoucherAmount('1 123,005')"), 1123005);
+    assert.equal(env.run("voucherAmount(parseVoucherAmount('0.1') + parseVoucherAmount('0,2'),'kg')"), '0,3 kg');
+    for (const input of ['5 3020', '5.4.0', '-2', '8,1234', '5e2', '<p>']) {
+        assert.throws(() => env.run('parseVoucherAmount(' + JSON.stringify(input) + ')'));
+    }
+    assert.throws(() => env.run("parseVoucherAmount('5,5',true)"), /entier/);
+});
+
+test('a trip-only day can be backed up, closed and re-opened without carrying weights or stale totals forward', () => {
+    const env = harness();
+    env.run(`const entry = {no:1, variety:'', departure:'', plate:'', amountMilli:5320000, rejectMilli:null, extra:[]};
+        appData.vouchers = [{kind:'transfer', title:'Transfert', unit:'pots', hidden:voucherDefaults('transfer'),
+            trips:[entry,{...entry, no:2, amountMilli:null}]}]; saveAndCalc()`);
+    assert.equal(env.run('hasDailyEntries()'), true);
+    assert.equal(env.run('voucherContent(appData.vouchers[0]).missingTotal'), true);
+    assert.equal(env.run('voucherContent(appData.vouchers[0]).total'), '');
+    env.run('appData.vouchers[0].trips[1].amountMilli = 5300000; saveAndCalc()');
+    assert.equal(env.run('voucherContent(appData.vouchers[0]).total'), '10 620 pots');
+    const backup = env.json('createBackup()');
+    const other = harness();
+    assert.equal(restore(other, backup), true);
+    assert.deepEqual(other.json('appData.vouchers'), backup.draft.vouchers);
+    env.setNow('2026-12-02T12:00:00Z');
+    assert.equal(env.run('ensureWorkingDay()'), true);
+    assert.equal(env.run('appData.vouchers.length'), 0);
+    assert.deepEqual(env.json("readHistory()['01/12/2026'].raw.vouchers"), backup.draft.vouchers);
+    assert.equal(env.run('hasDailyEntries()'), false);
+    backup.draft.vouchers[0].trips[1].no = 1;
+    assert.equal(restore(env, backup), false);
+    assert.equal(env.run('appData.vouchers.length'), 0);
+});
+
+test('a customizable voucher escapes user markup, uses the farm signature and respects field selection', () => {
+    const env = harness();
+    env.run(`const custom = {kind:'custom', title:'<img onerror=alert(1)>', unit:'', hidden:voucherDefaults('custom'),
+        trips:[{no:1,variety:'',plate:'TEST',departure:'',amountMilli:null,rejectMilli:null,
+                extra:[{label:'Emplacement',value:'<b>Bloc</b>'}]}]}; custom.hidden.one.push('plate');
+        validateVouchers([custom]); const content = voucherContent(custom, 1);`);
+    const card = env.run("voucherCard(content,workingDate,reportIdentity({headerInfo:{domaine:'Q07'}}))");
+    assert.match(card, /CFQ07/);
+    assert.match(card, /&lt;b&gt;Bloc/);
+    assert.doesNotMatch(card, /<img|<b>Bloc|TEST/);
+    const msg = env.run("voucherMessage(content, workingDate, 'Q07')");
+    assert.match(msg, /Emplacement : <b>Bloc/);
+    assert.doesNotMatch(msg, /TEST|Voyage|Qté/);
 });

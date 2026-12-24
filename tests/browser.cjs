@@ -250,6 +250,155 @@ async function run() {
   browser = await chromium.launch({ headless: true,
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 
+  await scenario('only nonzero operation totals are shown on Fiches and the actual export', async () => {
+    const sample = draft();
+    sample.headerInfo = { domaine: 'Q07' };
+    sample.teams[0].ops.push({ name: 'Couture', count: 0 }, { name: 'Arrosage', count: 0 });
+    sample.teams.push({ name: 'B', type: 'domaine', ops: [{ name: 'Arrosage', count: 5 }, { name: 'Couture', count: 0 }] });
+    const s = await session(seed(sample));
+    try {
+      const p = s.page;
+      await view(p, 'main');
+      assert.equal(await p.locator('#teams-container .operation-group').filter({ hasText: 'Couture' }).count(), 2);
+      await view(p, 'fiches');
+      assert.doesNotMatch(await p.textContent('#main-ops-list'), /Couture/);
+      assert.match(await p.textContent('#main-ops-list'), /Arrosage\s*5/);
+      await p.evaluate(() => {
+        const render = window.html2canvas;
+        window.html2canvas = (card, options) => {
+          window.__printRows = Array.from(card.querySelectorAll('tbody tr'), r => r.innerText);
+          return render(card, options);
+        };
+      });
+      const file = await nativeFile(p, () => p.getByRole('button', { name: 'Exporter les opérations en PNG' }).click());
+      assert.equal(file.mime, 'image/png');
+      const rows = await p.evaluate(() => window.__printRows);
+      assert.ok(rows.every(row => !row.includes('Couture')));
+      assert.equal(rows.filter(row => /Arrosage\s*5/.test(row)).length, 1);
+    } finally { await s.close(); }
+  });
+
+  await scenario('offline voyages share selected fields, preserve real zero, omit rejects from total and export archived PNG', async () => {
+    const s = await session(seed({ headerInfo: { domaine: 'Q07' } }));
+    try {
+      const p = s.page;
+      p.setDefaultTimeout(7000);
+      await p.evaluate(() => {
+        window.PointageAndroid.copyText = text => window.__copied = text;
+        window.PointageAndroid.shareText = text => window.__shared = text;
+      });
+      await view(p, 'fiches');
+      await p.click('#open-bons');
+      await p.click('#voucher-kinds [onclick*=shipment]');
+      const field = (key, value) => p.fill('#trip-form [name=' + key + ']', value);
+      const submit = () => p.click('#trip-form [type=submit]');
+      const text = () => p.textContent('#voucher-message');
+      await field('variety', 'Test');
+      await field('amount', '339');
+      await field('reject', '0');
+      await submit();
+      assert.match(await text(), /Écart : 00 kg/);
+      await p.click('#trip-add');
+      await field('plate', '12345 | a | 3');
+      await field('departure', '16:02');
+      await field('amount', '369');
+      await field('reject', '80');
+      await submit();
+      assert.match(await text(), /Voyage 02[\s\S]*Immat. : 12345-A-03\nDépart : 16h02\nExport : 369 kg\nÉcart : 80 kg/);
+      await p.click('#voucher-exports button:nth-child(2)');
+      assert.equal(await p.evaluate(() => window.__copied), await text());
+      await p.click('#voucher-trips button:first-child');
+      assert.match(await text(), /Total : 708 kg/);
+      assert.doesNotMatch(await text(), /Immat|Départ/);
+      assert.match(await p.textContent('#voucher-preview'), /Total export708 kg/);
+      await p.click('#voucher-settings summary');
+      await p.check('#voucher-fields input[value=plate]');
+      await p.uncheck('#voucher-fields input[value=reject]');
+      await p.click('#voucher-exports button:last-child');
+      assert.equal(await p.evaluate(() => window.__shared), await text());
+      assert.match(await text(), /12345-A-03/);
+      assert.doesNotMatch(await text(), /Écart/);
+      assert.equal(await p.textContent('#s-grand-total'), '0');
+      await p.reload();
+      await p.click('#open-bons');
+      assert.match(await text(), /12345-A-03/);
+      assert.doesNotMatch(await text(), /Écart/);
+      await p.click('#voucher-trips button:last-child');
+      assert.match(await text(), /Écart : 80 kg/);
+      await p.click('#trip-edit');
+      await field('no', '1');
+      await submit();
+      assert.match(await p.textContent('#trip-error'), /existe déjà/);
+      await field('no', '2');
+      await field('amount', '370');
+      await submit();
+      await p.click('#voucherModal .modal-heading button');
+      await p.click('button[onclick="saveDay()"]');
+      await view(p, 'archives');
+      await p.click('#archive-list button');
+      await p.click('#archive-bons');
+      assert.equal(await p.isVisible('#trip-add'), false);
+      assert.match(await text(), /Total : 709 kg/);
+      const file = await nativeFile(p, () => p.click('#voucher-exports button:first-child'));
+      assert.match(file.filename, /^bon-1-recap-01-12-2026-/);
+      assert.equal(file.bytes.readUInt32BE(16), 984);
+      assert.equal((await stored(p)).draft.vouchers.length, 0);
+    } finally { await s.close(); }
+  });
+
+  await scenario('transfers, missing info, custom fields and deletion work in a narrow phone view', async () => {
+    const s = await session(seed({}));
+    try {
+      const p = s.page;
+      p.setDefaultTimeout(7000);
+      await p.setViewportSize({ width: 320, height: 650 });
+      await view(p, 'fiches');
+      await p.click('#open-bons');
+      await p.click('#voucher-kinds [onclick*=transfer]');
+      const field = (key, value) => p.fill('#trip-form [name=' + key + ']', value);
+      const submit = () => p.click('#trip-form [type=submit]');
+      await field('plate', '11111-B-01');
+      await field('amount', '5 3020');
+      await submit();
+      assert.ok(await p.isVisible('#trip-error'));
+      await field('amount', '5 320');
+      await submit();
+      await p.click('#trip-add');
+      await field('plate', '22222-B-01');
+      await field('amount', '5300');
+      await submit();
+      await p.click('#voucher-trips button:first-child');
+      const text = await p.textContent('#voucher-message');
+      assert.match(text, /Nbre de voyages : 02/);
+      assert.match(text, /Qté totale : 10 620 pots/);
+      assert.ok(await p.locator('#voucherModal').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      const exported = await nativeFile(p, async () => {
+        await p.click('#voucher-exports button:first-child');
+        await p.fill('#identityModal [name=farm]', 'Q07');
+        await p.click('#identityModal [value=save]');
+      });
+      assert.ok(exported.bytes.length > 1000);
+      assert.match(await p.textContent('#voucher-preview'), /CFQ07/);
+      await p.click('#voucher-new');
+      await p.click('#voucher-kinds [onclick*=custom]');
+      await field('title', 'Livraison');
+      await p.fill('#trip-extra [aria-label=Libellé]', 'Lieu');
+      await p.fill('#trip-extra [aria-label=Valeur]', 'Dépôt sud');
+      await submit();
+      assert.match(await p.textContent('#voucher-message'), /Lieu : Dépôt sud/);
+      assert.doesNotMatch(await p.textContent('#voucher-message'), /Qté|Immat|Voyage/);
+      await p.click('#trip-edit');
+      await p.click('#trip-delete');
+      assert.equal((await stored(p)).draft.vouchers.length, 1);
+      assert.match(await p.textContent('#voucher-message'), /10 620 pots/);
+      await p.click('#voucher-trips button:last-child');
+      await p.click('#trip-edit');
+      await p.click('#trip-delete');
+      assert.match(await p.textContent('#voucher-message'), /Qté totale : 5 320 pots/);
+    } finally { await s.close(); }
+  });
+
+
   await scenario('field workspace loads bundled fonts and icons without a network', async () => {
     const s = await session(seed(draft(), { [YESTERDAY_KEY]: report() }));
     try {

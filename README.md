@@ -4,7 +4,7 @@
 
 An offline Android application for agricultural team attendance, production and daily reports. It is maintained from real field use, with separate screens for the day, data entry, daily cards and archives. Interface assets and report libraries are bundled in the app. Records stay on the phone; there is no account, backend or automatic synchronization.
 
-**Android source version 2.1.13.** The application uses the same package and signing certificate as the original Android release.
+**Android source version 2.2.0.** Pointage Terrain installs separately with its own package, certificate and local records. The original Pointage Pro build still requires the original signing certificate.
 
 [User guide · Français / الدارجة](docs/user-guide.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Source repository](https://github.com/Hemmmmmmmmza/pointage-pro)
 
@@ -12,7 +12,7 @@ An offline Android application for agricultural team attendance, production and 
 
 1. **Aujourd’hui** shows the current effectif, the day’s transport and production totals, and any people whose origin still needs to be recorded.
 2. **Saisie** provides separate workspaces for teams, transport, personnel and movements. Tap an operation’s total to edit its quantities. The compact note shows the driver and departure for a single origin, and each share when there are several origins. Add an origin to split one operation between vehicles, a douar, the farm’s residents, or people who came on their own.
-3. **Fiches** contains the daily PNG exports. **Archives** provides the closed reports, retained versions, and PNG/PDF exports.
+3. **Fiches** contains the daily PNG exports. **Détail par opération** omits operations whose combined headcount is zero. Their entries remain editable in Saisie. **Bons de voyage** creates individual and combined PNGs and WhatsApp text for shipments, transfers and custom reports. **Archives** provides the closed reports, retained versions, and PNG/PDF exports.
 4. **Clôturer la journée** archives the draft before clearing daily values. **Exporter en JSON** saves archives, the current draft, dates and settings.
 
 From **Saisie → Équipes → Importer les équipes**, choose the saved HTML or ZIP. Group by the report’s team leaders or by vehicles. The vehicle layout keeps separate groups for Secteur, Douar, Sans transport (N.A.) and unknown transport. Each row keeps its source. Imported FF/PF rows start in **À classer** unless the operator selects **Reprendre les catégories FF / PF du relevé**. Tap the origin to set the category. A person listed without an operation remains visible in their team and contributes no headcount. A dated attendance file is checked against its own summary. Each attending worker with the role of caporal is assigned to Encadrement in the app and counted once. Loading a different file with counts replaces the active teams and attendance after confirmation without creating an archive. Counts can be imported as shown on the dated report or left blank for a new day. The report model derives totals from allocations; entering the same manual headcount in different operations still counts each entry.
@@ -88,6 +88,8 @@ npm run build:android
 Successful validation produces `dist/android/Pointage-Pro.apk`, `Pointage-Pro.apk.sha256` and `build-info.json`. Failed validation leaves an earlier successful output intact. Keep signing keys and passwords outside the repository.
 
 For a side-by-side field trial, run `npm run build:android:preview` with the same signing credentials. The output at `dist/android/preview/Pointage-Apercu.apk` installs as **Pointage Aperçu** with application ID `ma.pointage.pro.q.preview` and its own local data. If you set `POINTAGE_PREVIOUS_APK`, use an earlier APK from the same channel.
+
+For **Pointage Terrain**, use `npm run build:android:terrain` with the separate Terrain keystore. The script checks the Terrain certificate against `android/terrain-signing.sha256` and outputs `dist/android/terrain/Pointage-Terrain.apk` with application ID `ma.pointage.pro.terrain`. Only use a previous Terrain APK as its update reference. Keep a secure backup of signing material outside the source and APK repositories.
 
 An in-place update needs the same package, signing certificate and a higher version code. Export data before testing an update; do not uninstall an existing app to work around a signature mismatch. Verify the signed build on a phone, including airplane mode, backup/restore and report exports, before distributing it.
 

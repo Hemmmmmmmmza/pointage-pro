@@ -460,7 +460,7 @@ function importDomainFile(bytes) {
             return;
         }
         if (replace && !confirm('Remplacer les équipes importées de ' + catalog.domaine + ' par celles du relevé ? Aucune archive ne sera créée.')) return;
-        if (!rebuild && !replace && !ensureWorkingDay(false)) throw new Error('La saisie locale est indisponible.');
+        if ((!rebuild && !replace || appData.vouchers.length && workingDate !== nextDate) && !ensureWorkingDay(false)) throw new Error('La saisie locale est indisponible.');
         const draft = workingDate === nextDate ? appData : clearedDraft(appData);
         const retainedTeams = rebuild ? [] : replace ? draft.teams.filter(team => team.importDomain !== catalog.domaine) : draft.teams;
         const removedTeams = rebuild ? appData.teams : replace ? matchingTeams : [];

@@ -166,3 +166,22 @@
 .atlas-export .counts { margin-top: 8px; }
 .atlas-export .source-fixes { margin-top: 6px; font-size: .76rem; color: var(--quiet); }
 .atlas-export .fiche :is(td, li).empty-status { text-align: right; font-weight: 800; color: var(--ink); }
+
+.atlas-export .fiche[data-fiche="bons"] { --gutter: 22px; }
+.atlas-export [data-fiche="bons"] .mast-copy { padding-right: 14px; }
+.atlas-export [data-fiche="bons"] .mast h2 { font-size: 2.5rem; }
+.atlas-export .bon-count, .atlas-export .bon-total, .atlas-export .bon-trip dl > div {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+}
+.atlas-export .bon-count { font-size: .86rem; color: var(--quiet); margin: 0 0 10px; }
+.atlas-export .bon-count b { font-size: 1.05rem; color: var(--green); }
+.atlas-export .bon-trip { border-left: 3px solid #799180; background: var(--paper); }
+.atlas-export .bon-trip + .bon-trip { margin-top: 10px; }
+.atlas-export .bon-trip h3 { font-size: .93rem; font-weight: 800; padding: 5px 10px; background: var(--sage); }
+.atlas-export .bon-trip dl { padding-left: 10px; }
+.atlas-export .bon-trip dl > div { padding: 5px 2px; border-bottom: 1px solid var(--rule); font-size: .84rem; }
+.atlas-export .bon-trip dt { color: var(--quiet); max-width: 48%; overflow-wrap: anywhere; }
+.atlas-export .bon-trip dd { text-align: right; font-weight: 800; overflow-wrap: anywhere; }
+.atlas-export .bon-trip .bon-amount dd { font-size: .96rem; color: var(--green); }
+.atlas-export .bon-total { padding: 8px 11px; margin-top: 13px; color: #fcf8ed; background: var(--green); border-radius: 6px; font-size: .88rem; }
+.atlas-export .bon-total strong { font: 700 1.27rem/1.2 'Space Grotesk', sans-serif; overflow-wrap: anywhere; text-align: right; }

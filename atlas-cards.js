@@ -271,7 +271,7 @@ function atlasYield(raw, stats) {
 }
 
 function atlasOperations(stats) {
-    const rows = Object.entries(stats.globalOps || {}).map(([label, count]) => [label, countPeople(count)]);
+    const rows = operationReportRows(stats);
     return atlasTable(['Opération', 'Effectif'], rows, { total: ['Total des opérations', atlasTotal(rows)] });
 }
 
@@ -325,11 +325,15 @@ function buildAtlasCard(key, date, data) {
             + reportSection('Transport', atlasTransports(raw, stats))
             + reportSection('Sans transport', atlasResidence(people, Array.isArray(stats.sansTransList) ? stats.sansTransList : []))
     };
+    return atlasFrame(key, atlasTitles[key], date, { farm, company, signature }, bodies[key]());
+}
+
+function atlasFrame(key, title, date, { farm, company, signature }, body) {
     return `<div class="atlas-export" lang="fr" dir="ltr"><article class="fiche" data-fiche="${key}">
         <header class="mast${farm ? '' : ' no-domain'}"><div class="mast-copy">${company ? `<p class="company">${escapeHTML(company)}</p>` : ''}
-            <h2>${atlasTitles[key]}</h2><time class="with-icon">${atlasCalendar} ${escapeHTML(atlasDate(date))}</time></div>
+            <h2>${escapeHTML(title)}</h2><time class="with-icon">${atlasCalendar} ${escapeHTML(atlasDate(date))}</time></div>
             ${farm ? `<div class="sector"><b>${escapeHTML(farm)}</b></div>` : ''}</header>
-        <div class="body${key === 'rapport-journalier' ? ' archive' : ''}">${bodies[key]()}</div>
+        <div class="body${key === 'rapport-journalier' ? ' archive' : ''}">${body}</div>
         ${signature ? `<footer class="foot">Établi par ${escapeHTML(signature)}</footer>` : ''}
     </article></div>`;
 }

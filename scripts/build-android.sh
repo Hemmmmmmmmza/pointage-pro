@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 mode="${1:-release}"
-[[ "$#" -le 1 && ( "$mode" == 'release' || "$mode" == '--check' || "$mode" == '--preview' ) ]] || { printf '%s\n' 'Usage: build-android.sh [--check|--preview]' >&2; exit 1; }
+[[ "$#" -le 1 && ( "$mode" == 'release' || "$mode" == '--check' || "$mode" == '--preview' || "$mode" == '--terrain' ) ]] || { printf '%s\n' 'Usage: build-android.sh [--check|--preview|--terrain]' >&2; exit 1; }
 : "${ANDROID_BUILD_TOOLS:?Path to Android SDK Build Tools}"
 : "${ANDROID_PLATFORM_JAR:?Path to the Android API 35 android.jar}"
 POINTAGE_KEY_ALIAS="${POINTAGE_KEY_ALIAS:-pointage}"
@@ -24,7 +24,9 @@ for tool in npm node javac zip; do command -v "$tool" >/dev/null || fail "Requir
 # Public fingerprint of the original 1.0.0 release, never a private signing key.
 # An environment variable may confirm this value but cannot replace the pin.
 # Passwords are read through environment variables, never command-line arguments.
-expected_fingerprint="$(tr -d '[:space:]:' < android/release-signing.sha256 | tr '[:upper:]' '[:lower:]')"
+pin=android/release-signing.sha256
+if [[ "$mode" == '--terrain' ]]; then pin=android/terrain-signing.sha256; fi
+expected_fingerprint="$(tr -d '[:space:]:' < "$pin" | tr '[:upper:]' '[:lower:]')"
 [[ "$expected_fingerprint" =~ ^[0-9a-f]{64}$ ]] || fail 'The pinned release signing fingerprint is missing or invalid.'
 provided_fingerprint="$(printf '%s' "${POINTAGE_EXPECTED_CERT_SHA256:-}" | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')"
 if [[ -n "$provided_fingerprint" && ! "$provided_fingerprint" =~ ^[0-9a-f]{64}$ ]]; then
@@ -58,6 +60,10 @@ if [[ "$mode" == '--preview' ]]; then
     application_id='ma.pointage.pro.q.preview'
     output_dir='dist/android/preview'
     apk_name='Pointage-Apercu.apk'
+elif [[ "$mode" == '--terrain' ]]; then
+    application_id='ma.pointage.pro.terrain'
+    output_dir='dist/android/terrain'
+    apk_name='Pointage-Terrain.apk'
 fi
 
 npm run build:web
@@ -72,8 +78,8 @@ mapfile -d '' classes < <(find "$build/classes" -name '*.class' -print0)
 "$ANDROID_BUILD_TOOLS/d8" --lib "$ANDROID_PLATFORM_JAR" --min-api 23 --output "$build/dex" "${classes[@]}"
 "$ANDROID_BUILD_TOOLS/aapt2" compile --dir android/res -o "$build/resources.zip"
 variant_args=()
-if [[ "$mode" == '--preview' ]]; then
-    "$ANDROID_BUILD_TOOLS/aapt2" compile --dir android/preview/res -o "$build/preview-resources.zip"
+if [[ "$mode" == '--preview' || "$mode" == '--terrain' ]]; then
+    "$ANDROID_BUILD_TOOLS/aapt2" compile --dir "android/${mode#--}/res" -o "$build/preview-resources.zip"
     variant_args=(--rename-manifest-package "$application_id" -R "$build/preview-resources.zip")
 fi
 "$ANDROID_BUILD_TOOLS/aapt2" link -I "$ANDROID_PLATFORM_JAR" --manifest android/AndroidManifest.xml \

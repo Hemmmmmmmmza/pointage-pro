@@ -51,6 +51,7 @@ function fixture(t) {
   for (const subdir of ['scripts', 'android', 'sdk', 'bin', 'dist/android']) fs.mkdirSync(path.join(directory, subdir), { recursive: true });
   fs.copyFileSync(path.join(root, 'scripts/build-android.sh'), path.join(directory, 'scripts/build-android.sh'));
   fs.writeFileSync(path.join(directory, 'android/release-signing.sha256'), pinned + '\n');
+  fs.writeFileSync(path.join(directory, 'android/terrain-signing.sha256'), differentCertificate + '\n');
   const toolPath = path.join(directory, 'fake-tool.cjs');
   fs.writeFileSync(toolPath, fakeTool, { mode: 0o755 });
   for (const name of ['npm', 'javac', 'zip']) fs.symlinkSync(toolPath, path.join(directory, 'bin', name));
@@ -177,4 +178,17 @@ test('native app keeps the release package and the existing localStorage origin'
   assert.match(activity, /ASSET_PREFIX = "\/assets\/"/);
   assert.match(activity, /setDomStorageEnabled\(true\)/);
   assert.match(activity, /web\.loadUrl\("https:\/\/" \+ ASSET_HOST \+ ASSET_PREFIX \+ "index\.html"\)/);
+});
+
+test('Terrain has its own application ID, signing pin and output without replacing the original release', t => {
+  const f = fixture(t);
+  const variant = { TEST_PACKAGE: 'ma.pointage.pro.terrain' };
+  assert.notEqual(f.run(variant, ['--terrain']).status, 0);
+  assert.notEqual(f.run({ TEST_CERT: differentCertificate }, ['--terrain']).status, 0);
+  const result = f.run({ ...variant, TEST_CERT: differentCertificate }, ['--terrain']);
+  assert.equal(result.status, 0, result.stderr);
+  const info = JSON.parse(fs.readFileSync(path.join(f.directory, 'dist/android/terrain/build-info.json'), 'utf8'));
+  assert.equal(info.applicationId, variant.TEST_PACKAGE);
+  assert.equal(info.certificateSha256, differentCertificate);
+  f.unchanged();
 });

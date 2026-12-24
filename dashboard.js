@@ -25,7 +25,7 @@ function closeNav(restoreFocus = false) {
 }
 
 function dismissAppOverlay() {
-    const dialog = document.querySelector('dialog[open]');
+    const dialog = document.activeElement?.closest('dialog[open]') || document.querySelector('dialog[open]');
     if (dialog) {
         dialog.close();
         return true;

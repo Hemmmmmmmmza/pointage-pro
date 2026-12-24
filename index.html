@@ -16,6 +16,8 @@
     <script defer src="vendor/fuse.js"></script>
     <script defer src="pointage-catalog.js"></script>
     <script defer src="pointage-model.js"></script>
+    <script defer src="voyages.js"></script>
+    <script defer src="voyages-ui.js"></script>
     <script defer src="pointage-storage.js"></script>
     <script defer src="pointage-reports.js"></script>
     <script defer src="atlas-cards.js"></script>
@@ -36,6 +38,7 @@
             <button type="button" class="menu-btn" data-view="main" onclick="switchView('main')"><i class="ui-icon icon-clipboard-list" aria-hidden="true"></i>Saisie</button>
             <button type="button" class="menu-btn" data-view="half" onclick="switchView('half')"><i class="ui-icon icon-timer" aria-hidden="true"></i>Demi-journée</button>
             <button type="button" class="menu-btn" data-view="fiches" onclick="switchView('fiches')"><i class="ui-icon icon-files" aria-hidden="true"></i>Fiches</button>
+            <button type="button" class="menu-btn" onclick="closeNav(); openVouchers()"><i class="ui-icon icon-package" aria-hidden="true"></i>Bons de voyage</button>
             <button type="button" class="menu-btn" data-view="rendement" onclick="switchView('rendement')"><i class="ui-icon icon-leaf" aria-hidden="true"></i>Rendement</button>
             <button type="button" class="menu-btn" data-view="archives" onclick="switchView('archives')"><i class="ui-icon icon-archive" aria-hidden="true"></i>Archives</button>
         </nav>
@@ -106,6 +109,10 @@
 
         <section id="view-fiches" class="view-container" aria-labelledby="fiches-title">
             <header class="page-heading"><div><h1 id="fiches-title" tabindex="-1">Fiches du jour</h1></div><button type="button" class="btn btn-secondary" onclick="switchView('archives')">Rapports archivés</button></header>
+            <button type="button" class="voucher-link" id="open-bons" onclick="openVouchers()">
+                <i class="ui-icon icon-package" aria-hidden="true"></i><span>Bons de voyage<small>Expédition, transfert ou bon libre</small></span>
+                <i class="ui-icon icon-chevron-right" aria-hidden="true"></i>
+            </button>
             <div class="summary-grid">
                 <article class="panel distribution-panel" id="staff-summary">
                     <header class="panel-heading">
@@ -345,8 +352,76 @@
     <dialog id="archiveModal" class="modal modal-wide" aria-labelledby="modal-title">
         <div class="modal-heading"><h2 id="modal-title">Rapport</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer"><i class="ui-icon icon-x" aria-hidden="true"></i></button></div>
         <label id="archive-version-label" hidden>Version du rapport<select id="archive-version" onchange="selectArchiveVersion(this.value)"></select></label>
+        <button type="button" id="archive-bons" class="btn btn-secondary" hidden onclick="openVouchers(true)">Bons de voyage</button>
         <div id="modal-body-container"></div>
         <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="downloadArchiveImage()">↓ PNG</button><button type="button" class="btn btn-primary" onclick="downloadArchivePDF()">↓ PDF</button></div>
+    </dialog>
+
+    <dialog id="voucherModal" class="modal" aria-labelledby="voucher-heading">
+        <div class="modal-heading">
+            <div><h2 id="voucher-heading">Bons de voyage</h2><small id="voucher-date"></small></div>
+            <button type="button" class="icon-button" aria-label="Fermer les bons" onclick="this.closest('dialog').close()"><i class="ui-icon icon-x" aria-hidden="true"></i></button>
+        </div>
+        <div id="voucher-bar" class="bon-bar">
+            <select id="voucher-series" aria-label="Bon" onchange="selectVoucher(Number(this.value))"></select>
+            <button type="button" id="voucher-new" class="btn btn-secondary" onclick="startVoucher()">+ Bon</button>
+        </div>
+        <div id="voucher-kinds" class="stack">
+            <button type="button" class="voucher-link" onclick="editTrip('shipment')"><i class="ui-icon icon-leaf" aria-hidden="true"></i><span>Expédition<small>Produit, variété, export et écart</small></span><i class="ui-icon icon-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="voucher-link" onclick="editTrip('transfer')"><i class="ui-icon icon-boxes" aria-hidden="true"></i><span>Transfert<small>Matricule, quantité et unité</small></span><i class="ui-icon icon-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="voucher-link" onclick="editTrip('custom')"><i class="ui-icon icon-file-pen-line" aria-hidden="true"></i><span>Bon libre<small>Titre et champs au choix</small></span><i class="ui-icon icon-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" id="voucher-cancel" class="btn btn-secondary" onclick="renderVoucher()">Retour au bon</button>
+        </div>
+        <div id="voucher-content" hidden>
+            <div id="voucher-trips" aria-label="Choix du voyage"></div>
+            <div id="voucher-actions" class="bon-bar">
+                <button type="button" class="btn btn-add" id="trip-add" onclick="editTrip()">+ Voyage</button>
+                <button type="button" class="btn btn-secondary" id="trip-edit" onclick="editTrip(null, true)"><i class="ui-icon icon-pencil" aria-hidden="true"></i> Modifier</button>
+            </div>
+            <details id="voucher-settings">
+                <summary>Personnaliser</summary>
+                <p id="voucher-scope"></p>
+                <div id="voucher-fields" class="inputs-grid" onchange="setVoucherField(event.target)"></div>
+            </details>
+            <div class="bon-view" aria-label="Aperçu">
+                <button type="button" id="voucher-show-card" onclick="showVoucherText(false)">Carte</button>
+                <button type="button" id="voucher-show-message" onclick="showVoucherText(true)">Message WhatsApp</button>
+            </div>
+            <div id="voucher-preview"></div>
+            <pre id="voucher-message" dir="auto" hidden></pre>
+            <p id="voucher-hint" role="status"></p>
+            <div id="voucher-exports">
+                <button type="button" class="btn btn-secondary" onclick="exportVoucher('png',this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i> PNG</button>
+                <button type="button" class="btn btn-secondary" onclick="exportVoucher('copy',this)"><i class="ui-icon icon-copy" aria-hidden="true"></i> Copier</button>
+                <button type="button" class="btn btn-primary" onclick="exportVoucher('share',this)">Partager</button>
+            </div>
+        </div>
+    </dialog>
+    <dialog id="tripModal" class="modal" aria-labelledby="trip-heading">
+        <div class="modal-heading"><h2 id="trip-heading">Ajouter un voyage</h2>
+            <button type="button" class="icon-button" aria-label="Fermer le voyage" onclick="this.closest('dialog').close()"><i class="ui-icon icon-x" aria-hidden="true"></i></button>
+        </div>
+        <form class="stack" id="trip-form" onsubmit="event.preventDefault(); saveTrip(this)">
+            <div class="trip-title-grid">
+                <label>Titre du bon<input name="title" maxlength="80" required placeholder="Nom du produit"></label>
+                <label>Unité<input name="unit" maxlength="16" placeholder="Unité"></label>
+            </div>
+            <div class="inputs-grid">
+                <label>N° de voyage<input name="no" type="number" min="1" max="999" required inputmode="numeric"></label>
+                <label>Départ<input name="departure" type="time"></label>
+                <label>Immat.<input name="plate" maxlength="32" placeholder="00000-A-00" dir="ltr" onblur="this.value = voucherPlate(this.value)"></label>
+                <label id="trip-variety">Variété<input name="variety" maxlength="60"></label>
+                <label><span id="trip-amount-label"></span><input name="amount" inputmode="decimal" maxlength="18"></label>
+                <label id="trip-reject">Écart (kg)<input name="reject" inputmode="decimal" maxlength="18"></label>
+            </div>
+            <div id="trip-extra"></div>
+            <button type="button" class="btn btn-add" onclick="addTripField()">+ Champ libre</button>
+            <p id="trip-error" role="alert" hidden></p>
+            <div class="modal-actions">
+                <button type="button" id="trip-delete" class="btn btn-danger" onclick="deleteTrip()">Supprimer</button>
+                <button type="submit" class="btn btn-primary">Enregistrer</button>
+            </div>
+        </form>
     </dialog>
 
     <dialog id="domainImportModal" class="modal" aria-labelledby="domain-import-title">
