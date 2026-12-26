@@ -66,6 +66,58 @@ function validateVouchers(vouchers) {
 
 function tripNumber(no) { return String(no).padStart(2, '0'); }
 
+function nextTripNumber(series) {
+    const numbers = new Set(series.trips.map(trip => trip.no));
+    const next = Math.max(...numbers) + 1;
+    if (next <= 999) return next;
+    for (let i = 1; i <= 999; i++) if (!numbers.has(i)) return i;
+    return null;
+}
+
+function voucherTotal(series) {
+    if (series.trips.some(trip => trip.amountMilli === null)) return '';
+    return voucherAmount(series.trips.reduce((sum, trip) => sum + trip.amountMilli, 0), series.unit);
+}
+
+function compatibleVoucher(target, source, farm) {
+    return nameKey(target.farm) === nameKey(farm) && target.series.kind === source.kind
+        && nameKey(target.series.title) === nameKey(source.title)
+        && nameKey(target.series.unit) === nameKey(source.unit);
+}
+
+function voucherTarget(report, date, index) {
+    const { raw, stats } = report;
+    return { date, index, raw, stats, series: raw.vouchers[index], farm: reportIdentity(raw, stats).farm };
+}
+
+// Only the current version of each closed day is eligible. Earlier versions are
+// snapshots, never additional trips. Filter before limiting the suggestions.
+function recentVouchers(history, today, source = null, farm = '') {
+    const key = date => date.split('/').reverse().join('');
+    const dates = Object.keys(history).filter(date => key(date) <= key(today))
+        .sort((a, b) => key(b).localeCompare(key(a)));
+    const results = [];
+    for (const date of dates) {
+        const report = history[date];
+        for (let i = report.raw.vouchers.length - 1; i >= 0; i--) {
+            const target = voucherTarget(report, date, i);
+            if (source && (!compatibleVoucher(target, source, farm) || !nextTripNumber(target.series))) continue;
+            results.push(target);
+            if (results.length === 8) return results;
+        }
+    }
+    return results;
+}
+
+function planVoucherMove(target, trip) {
+    const { series } = target;
+    const collision = series.trips.some(item => item.no === trip.no);
+    const no = collision ? nextTripNumber(series) : trip.no;
+    if (!no) throw new Error('Ce bon est complet.');
+    const trips = [...series.trips, { ...trip, no }].sort((a, b) => a.no - b.no);
+    return { updated: { ...series, trips }, no };
+}
+
 function voucherPlate(value) {
     return formatTransportMatricule(value).replace(/\s*\|\s*/g, '-');
 }
@@ -91,15 +143,13 @@ function voucherContent(series, selectedNo = 0) {
         if (show('extra')) for (const row of trip.extra) rows.push([row.label, row.value, 'extra']);
         return { heading: show('number') ? 'Voyage ' + tripNumber(trip.no) : '', rows };
     });
-    const complete = trips.every(trip => trip.amountMilli !== null);
     const wantsTotal = summary && show('total') && show('amount');
-    const total = wantsTotal && complete
-        ? voucherAmount(trips.reduce((sum, trip) => sum + trip.amountMilli, 0), series.unit) : '';
+    const total = wantsTotal ? voucherTotal(series) : '';
     return {
         title: series.title, shipment, items, total,
         totalLabel: shipment ? 'Total export' : 'Qté totale',
         count: summary && show('count') ? tripNumber(trips.length) : '',
-        missingTotal: wantsTotal && !complete && trips.some(trip => trip.amountMilli !== null),
+        missingTotal: wantsTotal && !total && trips.some(trip => trip.amountMilli !== null),
         emptyItem: items.some(item => !item.rows.length)
     };
 }

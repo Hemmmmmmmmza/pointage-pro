@@ -1,6 +1,6 @@
 # Guide Pointage Pro sur Android
 
-**Pointage Terrain 2.2.1** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
+**Pointage Terrain 2.2.2** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
 
 ## Bons de voyage
 
@@ -11,6 +11,12 @@ Dans **Menu → Réglages → Format des bons de voyage**, touchez **Portrait** 
 3. **Récap.** reprend les voyages par numéro. Le total export additionne uniquement les quantités exportées. Un écart saisi à zéro reste visible. Les champs vides sont omis et une quantité manquante masque le total. Pour les milliers, saisissez 5320 ou 5 320.
 4. **Personnaliser** règle séparément les champs des voyages individuels et ceux du récapitulatif. Vérifiez la carte ou le message, puis choisissez **PNG**, **Copier** ou **Partager**. Sélectionnez le destinataire dans votre application de messagerie et vérifiez le texte avant l’envoi.
 5. Les bons sont conservés dans la sauvegarde JSON. Après clôture, ouvrez la journée dans **Archives**, choisissez la version puis **Bons de voyage**. Les modifications d’affichage dans les archives sont temporaires.
+
+### Compléter une livraison le lendemain
+
+Dans **Fiches → Bons de voyage**, ouvrez **+ Bon** si un bon du jour est déjà affiché. **Bons récents** propose jusqu’à huit bons des journées clôturées, y compris après un changement de date automatique. Vérifiez le produit, la date et la ferme. Touchez **+ Voyage 02** sur la bonne ligne et saisissez le deuxième voyage. Après enregistrement, **Partager** propose son message individuel. Touchez ensuite **Récap. → Partager** pour envoyer le bilan à la date de livraison. Avec 339 kg et 369 kg exportés, le total est de 708 kg, même avec 80 kg d’écart.
+
+Si le voyage est déjà enregistré aujourd’hui, ouvrez **Récap.** et choisissez le voyage à déplacer. **Rattacher** propose les bons correspondant à la ferme, au type, au titre et à l’unité. Vérifiez la date et le numéro proposé avant de confirmer. Le voyage quitte la saisie du jour et le récapitulatif s’ouvre. Le pointage des équipes reste intact et la version précédente du rapport reste disponible dans **Archives**.
 
 La fiche **Détail par opération** masque les opérations dont l’effectif cumulé est nul. Les lignes restent disponibles dans **Saisie**.
 
@@ -25,6 +31,8 @@ Gardez une sauvegarde JSON dans un emplacement extérieur à l’application. Le
 من **Menu → Réglages → Format des bons de voyage** اختار شكل الصورة وشوف المعاينة. الاختيار كيتحفظ حتى تبدّلو.
 
 التطبيق كيخدم بلا إنترنت. فـ**Fiches → Bons de voyage** اختار نوع البون وعمّر المعلومات اللي عندك. **+ Voyage** كيزيد فوياج فنفس البون و**+ Bon** كيبدا بون جديد. **Récap.** كيجمع الفوياجات. من **Personnaliser** اختار شنو يبان فالصورة وفالرسالة. البونات كيتحفظو مع النهار فـ**Archives** وكتقدر تخرج نسخة احتياطية بـ**Exporter en JSON**.
+
+إلا بقى ليك الفوياج الثاني حتى لغد، دخل لـ **Bons récents** من **+ Bon**، وراجع التاريخ والضيعة. ضغط على **+ Voyage 02** حدا بون البارح. منين تسجّلو صيفط الرسالة ديالو، ومن بعد ضغط على **Récap.** و **Partager** باش تصيفط المجموع بتاريخ البارح. إلا سبق ليك سجلتي الفوياج فنهار اليوم، تقدر تنقلو من **Récap. → Rattacher** بلا ما تعاود تعمّرو.
 
 ## Préparer les équipes et la journée
 

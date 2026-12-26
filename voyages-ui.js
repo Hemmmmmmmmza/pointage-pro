@@ -9,7 +9,8 @@ function openVouchers(archived = false) {
     const index = Math.max(0, raw.vouchers.length - 1);
     voucherDesk = { archived, date: archived ? archivedView.date : workingDate, raw, stats: version?.stats, index, no: 0 };
     bonElement('voucher-settings').open = false;
-    bonElement('voucherModal').showModal();
+    if (!bonElement('voucherModal').open) bonElement('voucherModal').showModal();
+    bonElement('voucherModal').scrollTop = 0;
     showVoucherText(false);
     selectVoucher(index);
 }
@@ -19,6 +20,7 @@ function activeVoucher() { return voucherDesk.raw.vouchers[voucherDesk.index]; }
 function selectVoucher(index) {
     voucherDesk.index = index;
     const trips = activeVoucher()?.trips;
+    voucherDesk.moveNo = null;
     voucherDesk.no = trips?.length === 1 ? trips[0].no : 0;
     renderVoucher();
 }
@@ -27,16 +29,148 @@ function startVoucher() {
     bonElement('voucher-kinds').hidden = false;
     bonElement('voucher-cancel').hidden = !activeVoucher();
     bonElement('voucher-content').hidden = bonElement('voucher-bar').hidden = true;
+    const targets = findRecentBons();
+    bonElement('recent-vouchers').hidden = bonElement('new-voucher-label').hidden = !targets.length;
+    listRecentBons(bonElement('recent-list'), targets);
+    bonElement('voucherModal').scrollTop = 0;
+}
+
+function findRecentBons(series) {
+    try {
+        return recentVouchers(readHistory(), workingDate, series, reportIdentity(appData).farm);
+    } catch (error) {
+        storageError(error);
+        return [];
+    }
+}
+
+function recentDate(target) {
+    return [atlasDate(target.date), target.farm].filter(Boolean).join(' · ');
+}
+
+function openRecentBon(target, no = 0) {
+    voucherDesk = { archived: true, recent: target, date: target.date, index: target.index,
+        raw: cloneData(target.raw), stats: target.stats, no };
+    bonElement('voucher-settings').open = false;
+    showVoucherText(true);
+    renderVoucher();
+    bonElement('voucherModal').scrollTop = 0;
+}
+
+function listRecentBons(host, targets, move = null) {
+    host.replaceChildren();
+    const limit = move ? 1 : 2;
+    for (const target of targets) {
+        const { series } = target;
+        const row = document.createElement('div');
+        row.className = 'recent-row';
+        row.hidden = host.childElementCount >= limit;
+        const info = document.createElement('button');
+        info.type = 'button';
+        info.className = 'recent-info';
+        const title = document.createElement('strong');
+        const detail = document.createElement('small');
+        info.append(title, detail);
+        const quantity = voucherTotal(series);
+        const count = series.trips.length;
+        const trips = count === 1 ? 'Voyage ' + tripNumber(series.trips[0].no) : count + ' voyages';
+        const action = document.createElement('button');
+        action.type = 'button';
+        action.className = 'btn btn-add';
+        if (move) {
+            const plan = planVoucherMove(target, move.trip);
+            const total = voucherTotal(plan.updated);
+            title.textContent = recentDate(target);
+            detail.textContent = [trips, quantity].filter(Boolean).join(' · ') + (total ? ' → ' + total : '');
+            action.textContent = 'Rattacher';
+            info.onclick = action.onclick = () => confirmVoucherMove(target, move, plan);
+        } else {
+            title.textContent = series.title;
+            detail.textContent = recentDate(target);
+            const stats = document.createElement('small');
+            stats.textContent = [trips, quantity].filter(Boolean).join(' · ');
+            info.append(stats);
+            info.onclick = () => openRecentBon(target);
+            const next = nextTripNumber(series);
+            action.hidden = !next;
+            action.textContent = '+ Voyage ' + tripNumber(next);
+            action.onclick = () => { openRecentBon(target); editTrip(); };
+        }
+        action.setAttribute('aria-label', action.textContent + ' · ' + series.title + ' · ' + recentDate(target));
+        row.append(info, action);
+        host.append(row);
+    }
+    if (targets.length > limit) {
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'recent-more';
+        more.textContent = 'Autres bons (' + (targets.length - limit) + ')';
+        more.onclick = () => {
+            for (const row of host.children) row.hidden = false;
+            more.remove();
+        };
+        host.append(more);
+    }
+}
+
+function renderRecapChoices(series) {
+    const panel = bonElement('recap-recent');
+    const source = bonElement('recap-source');
+    const list = bonElement('recap-targets');
+    panel.hidden = true;
+    source.onchange = null;
+    list.replaceChildren();
+    if (voucherDesk.archived || voucherDesk.no) return;
+    const targets = findRecentBons(series);
+    if (!targets.length) return;
+    panel.hidden = false;
+    const trips = series.trips;
+    source.hidden = trips.length === 1;
+    bonElement('recap-link-heading').textContent = source.hidden
+        ? 'Rattacher ce voyage à un bon récent' : 'Rattacher un voyage à un bon récent';
+    source.replaceChildren(...trips.map(trip => new Option(['Voyage ' + tripNumber(trip.no),
+        trip.amountMilli !== null && voucherAmount(trip.amountMilli, series.unit), trip.plate].filter(Boolean).join(' · '), trip.no)));
+    source.value = String(trips.find(t => t.no === voucherDesk.moveNo)?.no ?? trips.at(-1).no);
+    source.onchange = () => {
+        const trip = trips.find(t => t.no === Number(source.value));
+        listRecentBons(list, targets, { series, trip, date: voucherDesk.date });
+    };
+    source.onchange();
+}
+
+function confirmVoucherMove(target, move, plan) {
+    const total = voucherTotal(plan.updated);
+    const duplicate = target.series.trips.some(t => stableData({ ...t, no: move.trip.no }) === stableData(move.trip));
+    const question = [
+        'Déplacer « ' + target.series.title + ' » du ' + move.date + ' vers le ' + recentDate(target) + ' ?',
+        'Voyage ' + tripNumber(move.trip.no) + (move.trip.amountMilli === null ? '' : ' · ' +
+            voucherAmount(move.trip.amountMilli, move.series.unit)) + ' → Voyage ' + tripNumber(plan.no),
+        total && 'Nouveau total : ' + total,
+        duplicate && 'Attention, un voyage avec les mêmes données existe déjà dans ce bon.',
+        'Ce voyage sera retiré de la saisie du jour.'
+    ].filter(Boolean).join('\n');
+    if (!confirm(question)) return;
+    try {
+        const saved = saveRecentVoucher(target, null, move);
+        openRecentBon(saved);
+        renderArchiveList();
+    } catch (error) { alert(error.message); }
 }
 
 function renderVoucher() {
-    const { date, archived, raw, index, no } = voucherDesk;
-    bonElement('voucher-date').textContent = atlasDate(date) + (archived ? ' · Archives' : '');
+    const { date, archived, raw, index, no, recent } = voucherDesk;
+    bonElement('voucher-date').textContent = recent ? recentDate(recent) : atlasDate(date) + (archived ? ' · Archives' : '');
     const series = activeVoucher();
     if (!series) return startVoucher();
     bonElement('voucher-kinds').hidden = true;
     bonElement('voucher-content').hidden = bonElement('voucher-bar').hidden = false;
-    bonElement('voucher-new').hidden = bonElement('voucher-actions').hidden = archived;
+    bonElement('recent-list').replaceChildren();
+    bonElement('voucher-new').hidden = archived;
+    bonElement('voucher-actions').hidden = archived && !recent;
+    bonElement('voucher-series').hidden = Boolean(recent);
+    bonElement('recent-title').hidden = bonElement('voucher-today').hidden = !recent;
+    bonElement('recent-title').textContent = series.title;
+    bonElement('trip-add').hidden = !nextTripNumber(series);
     bonElement('voucher-series').replaceChildren(...raw.vouchers.map((item, i) => new Option(item.title, String(i))));
     bonElement('voucher-series').value = String(index);
     const buttons = [[0, 'Récap.'], ...series.trips.map(trip => [trip.no, 'Voyage ' + tripNumber(trip.no)])];
@@ -46,6 +180,7 @@ function renderVoucher() {
         button.textContent = label;
         button.setAttribute('aria-pressed', String(value === no));
         button.onclick = () => {
+            if (voucherDesk.no) voucherDesk.moveNo = voucherDesk.no;
             voucherDesk.no = value;
             renderVoucher();
             bonElement('voucher-trips').querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
@@ -54,9 +189,11 @@ function renderVoucher() {
     }));
     const tabs = bonElement('voucher-trips');
     const active = tabs.querySelector('[aria-pressed="true"]');
-    if (active) tabs.scrollLeft += active.getBoundingClientRect().left - tabs.getBoundingClientRect().left
-        - (tabs.clientWidth - active.offsetWidth) / 2;
+    if (!no) tabs.scrollLeft = 0;
+    else if (active) tabs.scrollLeft += active.getBoundingClientRect().left - tabs.getBoundingClientRect().left
+        - (tabs.clientWidth + tabs.firstElementChild.offsetWidth - active.offsetWidth) / 2;
     bonElement('trip-edit').hidden = !no;
+    renderRecapChoices(series);
     bonElement('voucher-scope').textContent = no ? 'Champs des voyages individuels' : 'Champs du récapitulatif';
     const fields = Object.entries(voucherFields).filter(([key]) => {
         if (['count', 'total'].includes(key)) return !no && (key === 'count' || series.trips.some(t => t.amountMilli !== null));
@@ -210,7 +347,8 @@ function saveVouchers() {
 }
 
 function editTrip(newKind = null, edit = false) {
-    if (voucherDesk.archived) return;
+    const { archived, recent } = voucherDesk;
+    if (archived && (!recent || newKind)) return;
     const series = newKind ? null : activeVoucher();
     const kind = newKind || series.kind;
     const trip = edit ? series.trips.find(row => row.no === voucherDesk.no) : null;
@@ -220,12 +358,14 @@ function editTrip(newKind = null, edit = false) {
     form.reset();
     const fields = form.elements;
     bonElement('trip-heading').textContent = edit ? 'Modifier le voyage' : !series ? 'Nouveau bon' : 'Ajouter un voyage';
+    bonElement('trip-date').hidden = !recent;
+    bonElement('trip-date').textContent = recent ? 'Bon du ' + recentDate(recent) : '';
     fields.title.value = series?.title ?? voucherKinds[kind].title;
     fields.unit.value = series?.unit ?? voucherKinds[kind].unit;
     fields.unit.readOnly = kind === 'shipment' || Boolean(series?.trips.some(item => item !== trip && item.amountMilli !== null));
     fields.title.readOnly = Boolean(series && !edit);
     fields.unit.required = kind !== 'custom';
-    fields.no.value = trip?.no ?? (last?.no || 0) + 1;
+    fields.no.value = trip?.no ?? (series ? nextTripNumber(series) : 1);
     fields.plate.value = trip?.plate || '';
     fields.departure.value = trip?.departure || '';
     fields.variety.value = trip?.variety ?? '';
@@ -305,6 +445,20 @@ function deleteTrip() {
 }
 
 function replaceVoucher(series, updated, no) {
+    if (voucherDesk.recent) {
+        let saved;
+        try { saved = saveRecentVoucher(voucherDesk.recent, updated); }
+        catch (error) {
+            bonElement('trip-error').textContent = error.message;
+            bonElement('trip-error').hidden = false;
+            return;
+        }
+        bonElement('tripModal').close();
+        if (saved) openRecentBon(saved, no);
+        else openVouchers();
+        renderArchiveList();
+        return;
+    }
     const previous = voucherDesk.raw.vouchers;
     const next = previous.slice();
     const index = series ? previous.indexOf(series) : next.length;

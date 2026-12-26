@@ -202,6 +202,45 @@ function readHistory() {
     return normaliseHistory(JSON.parse(localStorage.getItem(STORAGE.history) || '{}'));
 }
 
+// Change one voucher without reopening a closed workday or recalculating its workforce.
+// For a trip already saved today, both sides of the move share one rollback journal.
+function saveRecentVoucher(target, updated, move = null) {
+    const { date, index, series } = target;
+    const history = readHistory();
+    const report = history[date];
+    if (!report || stableData(report.raw.vouchers[index]) !== stableData(series)
+        || reportIdentity(report.raw, report.stats).farm !== target.farm) {
+        throw new Error('Le bon a changé. Rouvrez les bons récents.');
+    }
+    const updates = {};
+    let remaining;
+    if (move) {
+        const source = move.series;
+        if (workingDate !== localDate() || move.date !== workingDate || !appData.vouchers.includes(source)
+            || !source.trips.includes(move.trip) || !compatibleVoucher(target, source, reportIdentity(appData).farm)) {
+            throw new Error('Vérifiez la date, la ferme et le bon à rattacher.');
+        }
+        updated = planVoucherMove(target, move.trip).updated;
+        const trips = source.trips.filter(item => item !== move.trip);
+        remaining = appData.vouchers.flatMap(item => item !== source ? [item] : trips.length ? [{ ...source, trips }] : []);
+        validateVouchers(remaining);
+        updates[STORAGE.draft] = JSON.stringify({ ...appData, vouchers: remaining });
+    }
+    const next = reportWithoutVersions(report);
+    next.raw.vouchers.splice(index, 1, ...(updated ? [{ ...updated, hidden: series.hidden }] : []));
+    validateVouchers(next.raw.vouchers);
+    next.savedAt = new Date().toISOString();
+    history[date] = combineReports(report, next);
+    updates[STORAGE.history] = JSON.stringify(history);
+    if (!writeTransaction(updates)) throw new Error('Enregistrement impossible. Vérifiez le stockage puis réessayez.');
+    if (move) {
+        appData.vouchers = remaining;
+        unsavedChanges = false;
+    }
+    savedStatus('Bon du ' + date + ' enregistré.');
+    return updated ? voucherTarget(next, date, index) : null;
+}
+
 function recoverTransaction() {
     const journal = localStorage.getItem(STORAGE.journal);
     if (journal === null) return;

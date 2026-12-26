@@ -389,8 +389,15 @@
         <div id="voucher-bar" class="bon-bar">
             <select id="voucher-series" aria-label="Bon" onchange="selectVoucher(Number(this.value))"></select>
             <button type="button" id="voucher-new" class="btn btn-secondary" onclick="startVoucher()">+ Bon</button>
+            <strong id="recent-title" hidden></strong>
+            <button type="button" id="voucher-today" class="btn btn-secondary" hidden onclick="openVouchers()">← Aujourd’hui</button>
         </div>
         <div id="voucher-kinds" class="stack">
+            <section id="recent-vouchers" class="recent-bons" hidden>
+                <h3>Bons récents</h3>
+                <div id="recent-list"></div>
+            </section>
+            <h3 id="new-voucher-label" hidden>Nouveau bon du jour</h3>
             <button type="button" class="voucher-link" onclick="editTrip('shipment')"><i class="ui-icon icon-leaf" aria-hidden="true"></i><span>Expédition<small>Produit, variété, export et écart</small></span><i class="ui-icon icon-chevron-right" aria-hidden="true"></i></button>
             <button type="button" class="voucher-link" onclick="editTrip('transfer')"><i class="ui-icon icon-boxes" aria-hidden="true"></i><span>Transfert<small>Matricule, quantité et unité</small></span><i class="ui-icon icon-chevron-right" aria-hidden="true"></i></button>
             <button type="button" class="voucher-link" onclick="editTrip('custom')"><i class="ui-icon icon-file-pen-line" aria-hidden="true"></i><span>Bon libre<small>Titre et champs au choix</small></span><i class="ui-icon icon-chevron-right" aria-hidden="true"></i></button>
@@ -402,6 +409,11 @@
                 <button type="button" class="btn btn-add" id="trip-add" onclick="editTrip()">+ Voyage</button>
                 <button type="button" class="btn btn-secondary" id="trip-edit" onclick="editTrip(null, true)"><i class="ui-icon icon-pencil" aria-hidden="true"></i> Modifier</button>
             </div>
+            <section id="recap-recent" class="recent-bons" hidden>
+                <h3 id="recap-link-heading"></h3>
+                <select id="recap-source" aria-label="Voyage à rattacher" hidden></select>
+                <div id="recap-targets"></div>
+            </section>
             <details id="voucher-settings">
                 <summary>Personnaliser</summary>
                 <p id="voucher-scope"></p>
@@ -426,6 +438,7 @@
             <button type="button" class="icon-button" aria-label="Fermer le voyage" onclick="this.closest('dialog').close()"><i class="ui-icon icon-x" aria-hidden="true"></i></button>
         </div>
         <form class="stack" id="trip-form" onsubmit="event.preventDefault(); saveTrip(this)">
+            <p id="trip-date" hidden></p>
             <div class="trip-title-grid">
                 <label>Titre du bon<input name="title" maxlength="80" required placeholder="Nom du produit"></label>
                 <label>Unité<input name="unit" maxlength="16" placeholder="Unité"></label>

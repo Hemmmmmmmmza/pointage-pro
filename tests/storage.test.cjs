@@ -454,3 +454,90 @@ test('PNG format is a persistent device setting, independent of drafts, previous
     assert.equal(env.run('unsavedChanges'), true);
     assert.equal(harness({ [key]: 'old-value' }).run('voucherFormat()'), 'portrait');
 });
+
+function lateTripFixture() {
+    const env = harness();
+    env.run(`
+        const previousTrip = { no:1, variety:'E.S', departure:'12:10', plate:'', amountMilli:339000, rejectMilli:0, extra:[] };
+        const shipment = { kind:'shipment', title:'Myrtilles', unit:'kg', hidden:voucherDefaults('shipment'), trips:[previousTrip] };
+        appData.headerInfo.domaine = 'Q15';
+        appData.vouchers = [shipment];
+        saveAndCalc();
+    `);
+    env.setNow('2026-12-02T09:00:00Z');
+    env.run(`
+        ensureWorkingDay();
+        const lateTrip = { ...previousTrip, amountMilli:369000, rejectMilli:80000, departure:'16:02' };
+        const sourceBon = { ...shipment, trips:[lateTrip] };
+        appData.vouchers = [sourceBon];
+        appData.inputs['POSTE FIXE'] = 3;
+        saveAndCalc();
+        const target = recentVouchers(readHistory(), workingDate, sourceBon, 'Q15')[0];
+        const move = { date:workingDate, series:sourceBon, trip:lateTrip };
+    `);
+    return env;
+}
+
+test('recent vouchers exclude future days, revisions and conflicting products, farms or units', () => {
+    const env = lateTripFixture();
+    env.run(`
+        const day = readHistory()['01/12/2026'];
+        const records = { '31/12/2025':day, '30/11/2026':day, '03/12/2026':day,
+            '01/12/2026': { ...day, revisions:[day] } };
+        const matches = (source = sourceBon, farm = 'Q15') =>
+            recentVouchers(records, workingDate, source, farm).map(item => item.date);
+    `);
+    assert.deepEqual(env.json('matches()'), ['01/12/2026', '30/11/2026', '31/12/2025']);
+    assert.deepEqual(env.json("matches({...sourceBon,title:' myrtilles '})"), env.json('matches()'));
+    for (const variant of ["{...sourceBon,kind:'custom'}", "{...sourceBon,unit:'pots'}",
+        "{...sourceBon,title:'Fraises'}", "sourceBon,'Q16'", "sourceBon,''"]) {
+        assert.deepEqual(env.json('matches(' + variant + ')'), []);
+    }
+    assert.equal(env.run('planVoucherMove(target, {...lateTrip, no:3}).no'), 3);
+    assert.equal(env.run('planVoucherMove(target, lateTrip).no'), 2);
+    assert.equal(env.run("nextTripNumber({trips:[{no:1},{no:999}]})"), 2);
+});
+
+test('late trip move rolls back both days on storage failure, never double counts on retry', () => {
+    const env = lateTripFixture();
+    const before = env.json('appData');
+    const history = env.json('readHistory()');
+    env.failOnce('agri_history_v12');
+    assert.throws(() => env.run('saveRecentVoucher(target, null, move)'), /Enregistrement impossible/);
+    assert.deepEqual(env.json('readHistory()'), history);
+    assert.deepEqual(env.json('appData'), before);
+    assert.deepEqual(JSON.parse(env.values.get('agri_draft_v12')), before);
+    assert.equal(env.values.has('agri_transaction_v1'), false);
+    env.run('const revised = saveRecentVoucher(target, null, move)');
+    assert.equal(env.run('voucherContent(revised.series).total'), '708 kg');
+    assert.deepEqual(env.json('appData'), { ...before, vouchers: [] });
+    assert.deepEqual(env.json('readHistory()["01/12/2026"].stats'), history['01/12/2026'].stats);
+    assert.throws(() => env.run('saveRecentVoucher(target, null, move)'), /a changé/);
+    assert.throws(() => env.run('saveRecentVoucher(revised, null, move)'), /Vérifiez/);
+    const restored = harness(Object.fromEntries(env.values), '2026-12-02T10:00:00Z');
+    assert.equal(restored.run('appData.vouchers.length'), 0);
+    assert.equal(restored.run('voucherTotal(recentVouchers(readHistory(), workingDate)[0].series)'), '708 kg');
+});
+
+test('adding, editing and removing a third trip leaves earlier trips, unrelated work and backups intact', () => {
+    const env = lateTripFixture();
+    env.run(`
+        const pair = saveRecentVoucher(target, null, move);
+        const earlier = cloneData(pair.series);
+        const today = cloneData(appData);
+        const third = saveRecentVoucher(pair, planVoucherMove(pair, { ...lateTrip, no:3, amountMilli:10500 }).updated);
+    `);
+    assert.equal(env.run('voucherTotal(third.series)'), '718,5 kg');
+    env.run(`
+        const corrected = saveRecentVoucher(third, { ...third.series, trips:third.series.trips.map(
+            t => t.no === 3 ? { ...t, amountMilli:null } : t) });
+    `);
+    assert.equal(env.run('voucherContent(corrected.series).missingTotal'), true);
+    env.run('saveRecentVoucher(corrected, earlier)');
+    assert.deepEqual(env.json('appData'), env.json('today'));
+    assert.deepEqual(env.json('recentVouchers(readHistory(),workingDate)[0].series'), env.json('earlier'));
+    const backup = env.json('createBackup()');
+    const other = harness({}, '2026-12-02T10:00:00Z');
+    assert.equal(restore(other, backup), true);
+    assert.equal(other.run('voucherTotal(recentVouchers(readHistory(),workingDate)[0].series)'), '708 kg');
+});

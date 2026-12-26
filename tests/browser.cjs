@@ -250,6 +250,107 @@ async function run() {
   browser = await chromium.launch({ headless: true,
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 
+  await scenario('late delivery reopens the original day, shares the new trip then the full export total', async () => {
+    const s = await session(seed({ headerInfo: { domaine: 'Q15' } }));
+    try {
+      const p = s.page;
+      p.setDefaultTimeout(6500);
+      await p.setViewportSize({ width: 320, height: 660 });
+      await view(p, 'fiches');
+      await p.click('#open-bons');
+      await p.click('#voucher-kinds [onclick*=shipment]');
+      const field = (key, value) => p.fill('#trip-form [name=' + key + ']', value);
+      const submit = () => p.click('#trip-form [type=submit]');
+      await field('amount', '339');
+      await field('reject', '0');
+      await submit();
+      await p.click('#voucherModal .modal-heading button');
+      await p.clock.setFixedTime(new Date(TOMORROW));
+      await p.reload();
+      await p.evaluate(() => { window.PointageAndroid.shareText = text => window.__shared = text; });
+      await p.click('#open-bons');
+      assert.match(await p.innerText('#recent-list'), /Myrtilles[\s\S]*1 décembre 2026 · Q15[\s\S]*339 kg[\s\S]*Voyage 02/);
+      assert.ok(await p.locator('#voucherModal').evaluate(el => el.scrollWidth <= el.clientWidth));
+      const before = await stored(p);
+      await p.click('#recent-list .btn-add');
+      assert.match(await p.innerText('#trip-date'), /1 décembre 2026 · Q15/);
+      assert.equal(await p.inputValue('#trip-form [name=no]'), '2');
+      assert.equal(await p.inputValue('#trip-form [name=amount]'), '');
+      await field('amount', '369');
+      await field('reject', '80');
+      await field('plate', '72798-A-34');
+      await field('departure', '16:02');
+      await submit();
+      const share = async () => {
+        await p.click('#voucher-exports button:last-child');
+        return p.evaluate(() => window.__shared);
+      };
+      const individual = await share();
+      assert.match(individual, /Le 1 déc. 2026.*Q15[\s\S]*Voyage 02[\s\S]*72798-A-34[\s\S]*16h02[\s\S]*369 kg/);
+      assert.doesNotMatch(individual, /Voyage 01|Total/);
+      await p.click('#voucher-trips button:first-child');
+      assert.ok(await p.isVisible('#voucher-message'));
+      const recap = await share();
+      assert.match(recap, /Le 1 déc. 2026.*Q15[\s\S]*Voyage 01[\s\S]*339 kg[\s\S]*Voyage 02[\s\S]*369 kg[\s\S]*Écart : 80 kg[\s\S]*Total : 708 kg/);
+      assert.doesNotMatch(recap, /Immat|Départ/);
+      const png = await nativeFile(p, () => p.click('#voucher-exports button:first-child'));
+      assert.match(png.filename, /recap-01-12-2026-/);
+      const after = await stored(p);
+      assert.deepEqual(after.draft, before.draft);
+      assert.equal(after.active, TOMORROW_KEY);
+      assert.deepEqual(after.history[TODAY_KEY].stats, before.history[TODAY_KEY].stats);
+      assert.equal(after.history[TODAY_KEY].revisions[0].raw.vouchers[0].trips.length, 1);
+      await p.click('#voucher-today');
+      assert.ok(await p.isVisible('#recent-list'));
+      await p.reload();
+      await p.click('#open-bons');
+      assert.equal(await p.locator('#recent-list .recent-row').count(), 1);
+      await p.click('#recent-list .recent-info');
+      assert.equal(await p.textContent('#voucher-message'), recap);
+    } finally { await s.close(); }
+  });
+
+  await scenario('recap can reassign a selected trip recorded today after yesterday was closed', async () => {
+    const s = await session(seed({ headerInfo: { domaine: 'Q15' } }));
+    try {
+      const p = s.page;
+      p.setDefaultTimeout(6500);
+      const add = async (amount, button = '#voucher-kinds [onclick*=shipment]') => {
+        await p.click(button);
+        await p.fill('#trip-form [name=amount]', amount);
+        await p.click('#trip-form [type=submit]');
+      };
+      await view(p, 'fiches');
+      await p.click('#open-bons');
+      await add('339');
+      await p.click('#voucherModal .modal-heading button');
+      await p.click('button[onclick="saveDay()"]');
+      await p.clock.setFixedTime(new Date(TOMORROW));
+      await p.reload();
+      await p.click('#open-bons');
+      await add('369');
+      await add('50', '#trip-add');
+      await p.click('#voucher-trips button:nth-child(2)');
+      await p.click('#voucher-trips button:first-child');
+      assert.equal(await p.inputValue('#recap-source'), '1');
+      assert.match(await p.innerText('#recap-targets'), /339 kg.*708 kg/);
+      await p.selectOption('#recap-source', '2');
+      assert.match(await p.innerText('#recap-targets'), /389 kg/);
+      await p.selectOption('#recap-source', '1');
+      await p.click('#recap-targets .btn-add');
+      assert.match(s.dialogs.at(-1), /Voyage 01 · 369 kg → Voyage 02[\s\S]*708 kg/);
+      assert.match(await p.innerText('#voucher-message'), /1 déc. 2026[\s\S]*Total : 708 kg/);
+      assert.equal(await p.isVisible('#recap-recent'), false);
+      await p.click('#voucher-trips button:last-child');
+      assert.match(await p.innerText('#voucher-message'), /Voyage 02[\s\S]*369 kg/);
+      await p.click('#voucher-today');
+      assert.match(await p.textContent('#voucher-message'), /2 déc. 2026[\s\S]*50 kg/);
+      const data = await stored(p);
+      assert.deepEqual(data.draft.vouchers[0].trips.map(t => t.amountMilli), [50000]);
+      assert.deepEqual(data.history[TODAY_KEY].raw.vouchers[0].trips.map(t => t.amountMilli), [339000, 369000]);
+    } finally { await s.close(); }
+  });
+
   await scenario('voucher format preview and saved PNG match across phone widths, reloads and long recaps', async () => {
     const sample = draft();
     sample.headerInfo = { domaine: 'Q07', controllerName: 'Nom exemple' };

@@ -566,6 +566,23 @@ button:disabled { opacity: .65; cursor: wait; }
 #voucherModal { width: min(542px, calc(100% - 20px)); padding: 16px; }
 #voucherModal .modal-heading { margin-bottom: 10px; }
 #voucher-date, #voucher-scope { color: var(--text-muted); font-size: .77rem; }
+#voucher-kinds { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+#recent-title { min-width: 0; flex: 1; align-self: center; overflow-wrap: anywhere; font-size: 1rem; }
+#trip-date { color: var(--accent); background: var(--soft-accent); padding: 8px 12px; border-radius: 9px; font-weight: 800; }
+.recent-bons { background: var(--card-raised); border: 1px solid var(--border); border-radius: 13px; padding: 10px 12px 2px; }
+.recent-bons h3, #new-voucher-label { font-size: .9rem; line-height: 1.35; }
+#new-voucher-label { margin-top: 5px; }
+.recent-row { display: flex; gap: 7px; align-items: center; }
+.recent-row + .recent-row { border-top: 1px solid var(--border); }
+.recent-info { flex: 1; min-width: 0; background: transparent; padding: 9px 0; text-align: left; border: 0; color: var(--text); }
+.recent-info strong, .recent-info small { display: block; overflow-wrap: anywhere; }
+.recent-info small { color: var(--text-muted); font-size: .76rem; }
+.recent-row .btn, #voucher-today { padding-inline: 10px; font-size: .8rem; }
+.recent-more { color: var(--accent); border: 0; background: none; font-weight: 800; padding: 7px 0; min-height: 38px; }
+#recap-recent { margin-top: 10px; }
+#recap-source { margin-top: 6px; }
+#recap-recent h3 { font-size: .81rem; color: var(--accent); }
+#recap-recent .recent-info { font-size: .82rem; }
 .bon-bar, .bon-view { display: flex; gap: 7px; }
 #voucher-actions > button { flex: 1; }
 #voucher-trips { display: flex; gap: 5px; overflow-x: auto; padding: 8px 0; }
@@ -573,6 +590,7 @@ button:disabled { opacity: .65; cursor: wait; }
     border-radius: 8px; background: var(--card-raised); color: var(--text-muted); border: 1px solid transparent;
     white-space: nowrap; font: 750 .8rem var(--body-font); padding: 8px 12px; min-height: 40px;
 }
+#voucher-trips button:first-child { position: sticky; left: 0; box-shadow: 0 0 0 4px var(--card); }
 #voucher-trips button[aria-pressed=true] { color: var(--accent-ink); background: var(--accent); }
 .bon-view { background: var(--input-bg); border: 1px solid var(--border); border-radius: 11px; padding: 3px; margin-bottom: 10px; }
 .bon-view button { flex: 1 1 auto; background: transparent; padding-inline: 7px; }
