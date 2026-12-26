@@ -567,3 +567,25 @@ test('voucher templates stay with the farm and kind, ignoring snapshots and futu
     assert.equal(env.run("voucherTemplates(historyForForms, workingDate, {...emptyDay,headerInfo:{domaine:'Q17'}}).size"), 0);
     assert.equal(env.run("lastVoucherTrip({trips:[{no:2, departure:'00:00'},{no:1, departure:'13:04'}]}).departure"), '00:00');
 });
+
+test('delivery date is independent from the archive key and survives backups and corrections', () => {
+    const env = lateTripFixture();
+    assert.equal(env.run('voucherDate(target.series, target.date)'), '01/12/2026');
+    env.run(`
+        const backdated = saveRecentVoucher(target, { ...target.series, deliveryDate:'30/11/2026' });
+        const combined = saveRecentVoucher(backdated, null, move);
+    `);
+    assert.equal(env.run('combined.date'), '01/12/2026');
+    assert.equal(env.run('voucherDate(combined.series, combined.date)'), '30/11/2026');
+    assert.equal(env.run('workingDate'), '02/12/2026');
+    assert.equal(env.run('voucherTotal(combined.series)'), '708 kg');
+    const backup = env.json('createBackup()');
+    const restored = harness({}, '2026-12-02T10:00:00Z');
+    assert.equal(restore(restored, backup), true);
+    const current = restored.json("readHistory()['01/12/2026']");
+    assert.equal(current.raw.vouchers[0].deliveryDate, '30/11/2026');
+    assert.equal(current.revisions[0].raw.vouchers[0].deliveryDate, undefined);
+    backup.history['01/12/2026'].raw.vouchers[0].deliveryDate = '31/11/2026';
+    assert.equal(restore(restored, backup), false);
+    assert.deepEqual(restored.json("readHistory()['01/12/2026']"), current);
+});

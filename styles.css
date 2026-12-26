@@ -564,11 +564,29 @@ button:disabled { opacity: .65; cursor: wait; }
 .voucher-link .ui-icon:first-child { width: 23px; height: 23px; }
 #open-bons { margin-bottom: 14px; }
 #voucherModal { width: min(542px, calc(100% - 20px)); padding: 16px; }
-#voucherModal .modal-heading { margin-bottom: 10px; }
-#voucher-date, #voucher-scope { color: var(--text-muted); font-size: .77rem; }
+#voucherModal .modal-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; margin-bottom: 10px; }
+#voucherModal .modal-heading .icon-button { grid-area: 1 / 2 / 3 / 3; align-self: start; }
+#voucher-scope { color: var(--text-muted); font-size: .77rem; }
+.bon-date-button {
+    display: flex; align-items: center; gap: 8px; text-align: left; min-height: 38px;
+    border: 0; border-radius: 9px; padding: 6px 10px; color: var(--accent); background: var(--soft-accent);
+    font-size: .82rem; font-weight: 800; overflow-wrap: anywhere;
+}
+.bon-date-button .ui-icon { width: 16px; height: 16px; }
+.bon-date-button .icon-pencil { width: 13px; height: 13px; margin-left: auto; }
+#voucher-date-button { justify-self: start; max-width: 100%; }
+#voucher-date-button:disabled { padding: 0; color: var(--text-muted); background: transparent; cursor: default; min-height: 20px; }
+#voucher-date-button:disabled .ui-icon { display: none; }
+#voucherDateModal { width: min(400px, calc(100% - 24px)); }
+#voucherDateModal .stack { grid-template-columns: minmax(0,1fr); }
+#voucher-date-scope { font-size: .87rem; color: var(--text-muted); }
+#voucher-days button { flex: 1; flex-direction: column; gap: 0; padding-inline: 4px; font-size: .85rem; }
+#voucher-days small { font-size: .76rem; font-weight: 600; }
+#voucher-days [aria-pressed=true] { background: var(--soft-accent); color: var(--accent); border-color: var(--accent); }
+#voucher-date-error { color: var(--danger); }
+#voucher-date-apply { white-space: normal; }
 #voucher-kinds { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 #recent-title { min-width: 0; flex: 1; align-self: center; overflow-wrap: anywhere; font-size: 1rem; }
-#trip-date { color: var(--accent); background: var(--soft-accent); padding: 8px 12px; border-radius: 9px; font-weight: 800; }
 .recent-bons { background: var(--card-raised); border: 1px solid var(--border); border-radius: 13px; padding: 10px 12px 2px; }
 .recent-bons h3, #new-voucher-label { font-size: .9rem; line-height: 1.35; }
 #new-voucher-label { margin-top: 5px; }

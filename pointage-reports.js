@@ -87,7 +87,7 @@ async function saveCanvas(canvas, filename) {
     await downloadFile(blob, filename);
 }
 
-async function identifyExport(data, date, current = false) {
+async function identifyExport(data, date, current = false, entryDate = date) {
     const identity = reportIdentity(data.raw, data.stats);
     if (identity.farm && identity.signature) return data;
     const dialog = document.getElementById('identityModal');
@@ -114,7 +114,7 @@ async function identifyExport(data, date, current = false) {
     const next = { ...header, domaine: reportDomain({ domaine: fields.farm }),
         farmName: fields.farmName.trim(), controllerName: fields.controllerName.trim(), controllerCode: fields.controllerCode.trim() };
     if (current) {
-        if (!ensureWorkingDay() || date !== workingDate) return null;
+        if (!ensureWorkingDay() || entryDate !== workingDate) return null;
         appData.headerInfo = next;
         renderHeaderInfo();
         if (!saveAndCalc()) return null;

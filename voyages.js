@@ -1,4 +1,4 @@
-// A voucher is a series of trips for one product and one unit on a working day.
+// A voucher has one delivery date for all trips, independent of the data-entry day.
 // Quantities are stored as integer thousandths. Empty and explicit zero differ.
 const voucherKinds = {
     shipment: { title: 'Myrtilles', unit: 'kg', amount: 'Export' },
@@ -40,6 +40,7 @@ function validateVouchers(vouchers) {
     if (!Array.isArray(vouchers)) throw new Error('Liste de bons invalide.');
     for (const series of vouchers) {
         if (!isRecord(series) || !Object.hasOwn(voucherKinds, series.kind) || !text(series.title, 80) || !series.title.trim()
+            || (series.deliveryDate !== undefined && !validDate(series.deliveryDate))
             || !text(series.unit, 16) || (series.kind === 'shipment' && series.unit !== 'kg')
             || (series.kind === 'transfer' && !series.unit.trim()) || !Array.isArray(series.trips) || !series.trips.length
             || !isRecord(series.hidden) || ['one', 'all'].some(mode => !Array.isArray(series.hidden[mode])
@@ -62,6 +63,16 @@ function validateVouchers(vouchers) {
             numbers.add(trip.no);
         }
     }
+}
+
+// Legacy vouchers inherit the date of their draft or archive, never the export time.
+function voucherDate(series, entryDate) {
+    return series?.deliveryDate ?? entryDate;
+}
+
+function voucherTitleTaken(vouchers, current, title, deliveryDate, entryDate) {
+    return vouchers.some(item => item !== current && nameKey(item.title) === nameKey(title)
+        && voucherDate(item, entryDate) === deliveryDate);
 }
 
 function tripNumber(no) { return String(no).padStart(2, '0'); }

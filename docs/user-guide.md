@@ -1,6 +1,6 @@
 # Guide Pointage Pro sur Android
 
-**Pointage Terrain 2.2.3** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
+**Pointage Terrain 2.2.4** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
 
 ## Bons de voyage
 
@@ -11,6 +11,12 @@ Dans **Menu → Réglages → Format des bons de voyage**, touchez **Portrait** 
 3. **Récap.** reprend les voyages par numéro. Le total export additionne uniquement les quantités exportées. Un écart saisi à zéro reste visible. Les champs vides sont omis et une quantité manquante masque le total. Pour les milliers, saisissez 5320 ou 5 320.
 4. **Personnaliser** règle séparément les champs des voyages individuels et ceux du récapitulatif. Vérifiez la carte ou le message, puis choisissez **PNG**, **Copier** ou **Partager**. Sélectionnez le destinataire dans votre application de messagerie et vérifiez le texte avant l’envoi.
 5. Les bons sont conservés dans la sauvegarde JSON. Après clôture, ouvrez la journée dans **Archives**, choisissez la version puis **Bons de voyage**. Les modifications d’affichage dans les archives sont temporaires.
+
+### Corriger la date d’un bon
+
+Dans **Fiches → Bons de voyage**, ouvrez le bon ou son **Récap.** Touchez la date sous le titre, choisissez **Hier**, **Aujourd’hui** ou une date dans le calendrier, puis **Appliquer**. Les voyages, le récapitulatif, la carte PNG et le texte WhatsApp reprennent tous cette date. Les quantités et la date du pointage restent inchangées.
+
+La date est aussi modifiable pendant la saisie. Elle est alors enregistrée avec le voyage. **+ Voyage** conserve la date du bon. **+ Bon** propose la date du jour pour une nouvelle livraison. Les anciens bons utilisent la date de saisie jusqu’à correction. Pour corriger un bon clôturé, ouvrez-le depuis **Bons récents**. Il reste classé dans le rapport de saisie d’origine.
 
 ### Réutiliser les informations du dernier voyage
 
@@ -33,6 +39,8 @@ Ouvrez l’application installée et vérifiez qu’elle fonctionne en mode avio
 Gardez une sauvegarde JSON dans un emplacement extérieur à l’application. Les données ne sont pas automatiquement synchronisées vers un autre téléphone.
 
 ### البداية بالدارجة
+
+باش تصحّح تاريخ البون، ضغط على التاريخ تحت **Bons de voyage**، اختار **Hier** للبارح أو نهار آخر من التقويم، ومن بعد **Appliquer**. التاريخ كيتبدّل فالفوياجات ديال هاد البون والريكاب والصورة والرسالة. تاريخ البوانتاج كيبقى كيف كان.
 
 ملي كتضغط على **+ Voyage** غتلقى اسم البون والماتريكول وساعة الديبار و**Variété** والخانات الإضافية معمّرين. بدّل اللي بغيتي ودخل الكميات الجديدة. الاسم كيتطبّق على البون كامل. حتى مع **+ Bon** فنهار جديد، كترجع معلومات آخر بون من نفس النوع فنفس الضيعة.
 

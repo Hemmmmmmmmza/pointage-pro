@@ -17,6 +17,77 @@ function openVouchers(archived = false) {
 
 function activeVoucher() { return voucherDesk.raw.vouchers[voucherDesk.index]; }
 
+function showVoucherDate(label, editable) {
+    const button = bonElement('voucher-date-button');
+    button.disabled = !editable;
+    button.setAttribute('aria-label', (editable ? 'Modifier la date du bon · ' : '') + label);
+    bonElement('voucher-date').textContent = label;
+}
+
+function showTripDate() {
+    const farm = voucherDesk.recent?.farm;
+    bonElement('trip-date').textContent = 'Bon du ' + [atlasDate(tripEdit.deliveryDate), farm].filter(Boolean).join(' · ');
+    bonElement('trip-form').elements.title.oninput();
+}
+
+function openVoucherDate(inTrip = false) {
+    const series = inTrip ? tripEdit.series : activeVoucher();
+    const value = inTrip ? tripEdit.deliveryDate : voucherDate(series, voucherDesk.date);
+    const modal = bonElement('voucherDateModal');
+    modal.dataset.inTrip = String(inTrip);
+    const count = (series?.trips.length || 0) + (inTrip && !tripEdit.trip ? 1 : 0);
+    bonElement('voucher-date-scope').textContent = count > 1
+        ? 'Cette date s’applique aux ' + count + ' voyages de ce bon et au récapitulatif.'
+        : 'Cette date s’applique à ce bon et à son récapitulatif.';
+    const input = bonElement('voucher-date-input');
+    input.value = value.split('/').reverse().join('-');
+    const buttons = [bonElement('voucher-yesterday'), bonElement('voucher-now')];
+    const today = new Date();
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1, 12);
+    const dates = [yesterday, today];
+    input.oninput = input.onchange = () => {
+        bonElement('voucher-date-error').hidden = true;
+        buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(input.value === isoLocalDate(dates[i]))));
+        const formatted = input.value.split('-').reverse().join('/');
+        bonElement('voucher-date-apply').textContent = validDate(formatted)
+            ? 'Appliquer · ' + atlasDate(formatted) : 'Appliquer';
+    };
+    buttons.forEach((button, i) => {
+        const day = document.createElement('small');
+        day.textContent = dates[i].toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+        button.replaceChildren(i ? 'Aujourd’hui' : 'Hier', day);
+        button.onclick = () => { input.value = isoLocalDate(dates[i]); input.oninput(); };
+    });
+    input.oninput();
+    modal.showModal();
+}
+
+function applyVoucherDate() {
+    const modal = bonElement('voucherDateModal');
+    const date = bonElement('voucher-date-input').value.split('-').reverse().join('/');
+    const error = bonElement('voucher-date-error');
+    if (!validDate(date)) {
+        error.textContent = 'Vérifiez la date du bon.';
+        error.hidden = false;
+        return;
+    }
+    if (modal.dataset.inTrip === 'true') {
+        // Cancelling the trip form must also discard this provisional date.
+        tripEdit.deliveryDate = date;
+        showTripDate();
+        modal.close();
+        return;
+    }
+    const series = activeVoucher();
+    if (date === voucherDate(series, voucherDesk.date)) return modal.close();
+    if (voucherTitleTaken(voucherDesk.raw.vouchers, series, series.title, date, voucherDesk.date)) {
+        error.textContent = 'Un bon du même titre existe déjà à cette date. Modifiez le titre pour les distinguer.';
+        error.hidden = false;
+        return;
+    }
+    replaceVoucher(series, { ...series, deliveryDate: date }, voucherDesk.no, true);
+}
+
 function selectVoucher(index) {
     voucherDesk.index = index;
     const trips = activeVoucher()?.trips;
@@ -26,6 +97,7 @@ function selectVoucher(index) {
 }
 
 function startVoucher() {
+    showVoucherDate(atlasDate(voucherDesk.date), false);
     bonElement('voucher-kinds').hidden = false;
     bonElement('voucher-cancel').hidden = !activeVoucher();
     bonElement('voucher-content').hidden = bonElement('voucher-bar').hidden = true;
@@ -47,7 +119,7 @@ function findRecentBons(series) {
 }
 
 function recentDate(target) {
-    return [atlasDate(target.date), target.farm].filter(Boolean).join(' · ');
+    return [atlasDate(voucherDate(target.series, target.date)), target.farm].filter(Boolean).join(' · ');
 }
 
 function openRecentBon(target, no = 0) {
@@ -144,7 +216,7 @@ function confirmVoucherMove(target, move, plan) {
     const total = voucherTotal(plan.updated);
     const duplicate = target.series.trips.some(t => stableData({ ...t, no: move.trip.no }) === stableData(move.trip));
     const question = [
-        'Déplacer « ' + target.series.title + ' » du ' + move.date + ' vers le ' + recentDate(target) + ' ?',
+        'Déplacer « ' + target.series.title + ' » du ' + voucherDate(move.series, move.date) + ' vers le ' + recentDate(target) + ' ?',
         'Voyage ' + tripNumber(move.trip.no) + (move.trip.amountMilli === null ? '' : ' · ' +
             voucherAmount(move.trip.amountMilli, move.series.unit)) + ' → Voyage ' + tripNumber(plan.no),
         total && 'Nouveau total : ' + total,
@@ -161,9 +233,10 @@ function confirmVoucherMove(target, move, plan) {
 
 function renderVoucher() {
     const { date, archived, raw, index, no, recent } = voucherDesk;
-    bonElement('voucher-date').textContent = recent ? recentDate(recent) : atlasDate(date) + (archived ? ' · Archives' : '');
     const series = activeVoucher();
     if (!series) return startVoucher();
+    const label = atlasDate(voucherDate(series, date)) + (archived ? ' · Archives' : '');
+    showVoucherDate(recent ? recentDate(recent) : label, !archived || recent);
     bonElement('voucher-kinds').hidden = true;
     bonElement('voucher-content').hidden = bonElement('voucher-bar').hidden = false;
     bonElement('recent-list').replaceChildren();
@@ -173,7 +246,11 @@ function renderVoucher() {
     bonElement('recent-title').hidden = bonElement('voucher-today').hidden = !recent;
     bonElement('recent-title').textContent = series.title;
     bonElement('trip-add').hidden = !nextTripNumber(series);
-    bonElement('voucher-series').replaceChildren(...raw.vouchers.map((item, i) => new Option(item.title, String(i))));
+    bonElement('voucher-series').replaceChildren(...raw.vouchers.map((item, i) => {
+        const day = voucherDate(item, date);
+        const needsDate = raw.vouchers.some(other => item !== other && nameKey(other.title) === nameKey(item.title));
+        return new Option((needsDate ? day + ' · ' : '') + item.title, String(i));
+    }));
     bonElement('voucher-series').value = String(index);
     const buttons = [[0, 'Récap.'], ...series.trips.map(trip => [trip.no, 'Voyage ' + tripNumber(trip.no)])];
     bonElement('voucher-trips').replaceChildren(...buttons.map(([value, label]) => {
@@ -312,7 +389,8 @@ function chooseVoucherFormat(button) {
 }
 
 function updateVoucherPreview() {
-    const { no, raw, stats, date } = voucherDesk;
+    const { no, raw, stats } = voucherDesk;
+    const date = voucherDate(activeVoucher(), voucherDesk.date);
     const identity = reportIdentity(raw, stats);
     const content = voucherContent(activeVoucher(), no);
     const host = bonElement('voucher-preview');
@@ -356,19 +434,17 @@ function editTrip(newKind = null, edit = false) {
     const trip = edit ? series.trips.find(row => row.no === voucherDesk.no) : null;
     const template = series ?? voucherDesk.templates?.get(kind);
     const details = trip ?? lastVoucherTrip(template);
-    tripEdit = { series, kind, trip };
+    tripEdit = { series, kind, trip, deliveryDate: voucherDate(series, voucherDesk.date) };
     const form = bonElement('trip-form');
     form.reset();
     const fields = form.elements;
     bonElement('trip-heading').textContent = edit ? 'Modifier le voyage' : !series ? 'Nouveau bon' : 'Ajouter un voyage';
-    bonElement('trip-date').hidden = !recent;
-    bonElement('trip-date').textContent = recent ? 'Bon du ' + recentDate(recent) : '';
     fields.title.value = template?.title ?? voucherKinds[kind].title;
     fields.title.oninput = () => {
-        bonElement('trip-title-hint').hidden = !newKind || !voucherDesk.raw.vouchers.some(
-            item => nameKey(item.title) === nameKey(fields.title.value));
+        bonElement('trip-title-hint').hidden = !newKind || !voucherTitleTaken(
+            voucherDesk.raw.vouchers, series, fields.title.value, tripEdit.deliveryDate, voucherDesk.date);
     };
-    fields.title.oninput();
+    showTripDate();
     fields.unit.value = template?.unit ?? voucherKinds[kind].unit;
     fields.unit.readOnly = kind === 'shipment' || Boolean(series?.trips.some(item => item !== trip && item.amountMilli !== null));
     fields.unit.required = kind !== 'custom';
@@ -403,7 +479,7 @@ function addTripField(row = {}) {
 }
 
 function saveTrip(form) {
-    const { series, kind, trip } = tripEdit;
+    const { series, kind, trip, deliveryDate } = tripEdit;
     const fields = form.elements;
     const number = Number(fields.no.value);
     const title = fields.title.value.trim();
@@ -411,7 +487,7 @@ function saveTrip(form) {
     const error = bonElement('trip-error');
     try {
         if (!title) throw new Error('Indiquez un titre.');
-        if (voucherDesk.raw.vouchers.some(v => v !== series && nameKey(v.title) === nameKey(title))) {
+        if (voucherTitleTaken(voucherDesk.raw.vouchers, series, title, deliveryDate, voucherDesk.date)) {
             throw new Error('Ce bon existe déjà. Ajoutez un voyage au bon existant ou précisez le titre.');
         }
         if (series?.trips.some(item => item !== trip && item.no === number)) throw new Error('Ce numéro existe déjà dans ce bon.');
@@ -433,7 +509,7 @@ function saveTrip(form) {
             throw new Error('Ajoutez au moins une information au voyage.');
         }
         const trips = [...(series?.trips || []).filter(item => item !== trip), entry].sort((a, b) => a.no - b.no);
-        const updated = { kind, title, unit, trips, hidden: series?.hidden || voucherDefaults(kind) };
+        const updated = { kind, title, unit, deliveryDate, trips, hidden: series?.hidden || voucherDefaults(kind) };
         validateVouchers([updated]);
         if (series && title !== series.title && trips.length > 1
             && !confirm('Renommer « ' + series.title + ' » en « ' + title + ' » pour les ' + trips.length + ' voyages de ce bon ?')) return;
@@ -452,17 +528,23 @@ function deleteTrip() {
     replaceVoucher(series, trips.length ? { ...series, trips } : null, 0);
 }
 
-function replaceVoucher(series, updated, no) {
+function replaceVoucher(series, updated, no, dateOnly = false) {
+    const dialog = bonElement(dateOnly ? 'voucherDateModal' : 'tripModal');
     if (voucherDesk.recent) {
         let saved;
         try { saved = saveRecentVoucher(voucherDesk.recent, updated); }
         catch (error) {
-            bonElement('trip-error').textContent = error.message;
-            bonElement('trip-error').hidden = false;
+            const warning = bonElement(dateOnly ? 'voucher-date-error' : 'trip-error');
+            warning.textContent = error.message;
+            warning.hidden = false;
             return;
         }
-        bonElement('tripModal').close();
-        if (saved) openRecentBon(saved, no);
+        dialog.close();
+        if (dateOnly) {
+            voucherDesk.recent = saved;
+            voucherDesk.raw.vouchers[voucherDesk.index] = updated;
+            renderVoucher();
+        } else if (saved) openRecentBon(saved, no);
         else openVouchers();
         renderArchiveList();
         return;
@@ -476,7 +558,7 @@ function replaceVoucher(series, updated, no) {
         voucherDesk.raw.vouchers = previous;
         return;
     }
-    bonElement('tripModal').close();
+    dialog.close();
     voucherDesk.index = Math.max(0, Math.min(index, next.length - 1));
     voucherDesk.no = no;
     renderVoucher();
@@ -503,12 +585,13 @@ async function copyVoucherText(text) {
 
 async function exportVoucher(action, button) {
     const desk = voucherDesk;
-    const { no, date, raw, stats, archived } = desk;
+    const { no, raw, stats, archived } = desk;
+    const date = voucherDate(activeVoucher(), desk.date);
     const content = voucherContent(activeVoucher(), no);
     if (content.emptyItem) return;
     button.disabled = true;
     try {
-        const data = await identifyExport({ raw, stats }, date, !archived);
+        const data = await identifyExport({ raw, stats }, date, !archived, desk.date);
         if (!data || desk !== voucherDesk) return;
         const identity = reportIdentity(data.raw, stats);
         const text = voucherMessage(content, date, identity.farm);

@@ -22,7 +22,7 @@ await Promise.all([
     copyFile(new URL('node_modules/html2canvas/LICENSE', root), new URL('vendor/html2canvas-LICENSE.txt', dist))
 ]);
 
-const iconNames = ['archive', 'arrow-down-to-line', 'chevron-right', 'clipboard-list', 'files',
+const iconNames = ['archive', 'arrow-down-to-line', 'calendar-days', 'chevron-right', 'clipboard-list', 'files',
     'layout-dashboard', 'leaf', 'list-checks', 'menu', 'plus', 'search', 'settings',
     'copy', 'file-pen-line', 'message-circle', 'pencil', 'package', 'boxes', 'timer', 'tractor', 'truck', 'users', 'x'];
 const icons = await Promise.all(iconNames.map(async name => {

@@ -237,7 +237,7 @@ function saveRecentVoucher(target, updated, move = null) {
         appData.vouchers = remaining;
         unsavedChanges = false;
     }
-    savedStatus('Bon du ' + date + ' enregistré.');
+    savedStatus('Bon du ' + voucherDate(updated || series, date) + ' enregistré.');
     return updated ? voucherTarget(next, date, index) : null;
 }
 

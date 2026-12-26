@@ -250,6 +250,126 @@ async function run() {
   browser = await chromium.launch({ headless: true,
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 
+  await scenario('correct a legacy two-trip voucher once for its recap, individual trips, share and PNG', async () => {
+    const first = { no: 1, variety: 'E.S', plate: '12345-A-34', departure: '12:10', amountMilli: 339000, rejectMilli: 0, extra: [] };
+    const trips = [first, { ...first, no: 2, departure: '16:20', amountMilli: 936000, rejectMilli: 80000 }];
+    const bon = { kind: 'shipment', title: 'Myrtilles', unit: 'kg', trips, hidden: { one: [], all: ['plate', 'departure', 'count'] } };
+    const s = await session(seed({ headerInfo: { domaine: 'Q15' }, vouchers: [bon], inputs: { GARDIENS: 3 } }));
+    try {
+      const p = s.page;
+      p.setDefaultTimeout(7000);
+      await p.setViewportSize({ width: 320, height: 650 });
+      await view(p, 'fiches');
+      await p.click('#open-bons');
+      await p.click('#voucher-trips button:last-child');
+      await p.click('#voucher-trips button:first-child');
+      const before = await stored(p);
+      const initialDraft = await p.evaluate(() => cloneData(appData));
+      await p.click('#voucher-date-button');
+      await p.click('#voucher-yesterday');
+      assert.match(await p.innerText('#voucher-date-scope'), /2 voyages/);
+      assert.equal(await p.inputValue('#voucher-date-input'), '2026-11-30');
+      assert.ok(await p.locator('#voucherDateModal').evaluate(el => el.scrollWidth <= el.clientWidth));
+      await p.click('#voucherDateModal .icon-button');
+      assert.deepEqual(await stored(p), before);
+      await p.click('#voucher-date-button');
+      await p.click('#voucher-yesterday');
+      await p.click('#voucher-date-apply');
+      assert.equal(await p.innerText('#voucher-date'), '30 novembre 2026');
+      assert.match(await p.textContent('#voucher-preview'), /30 novembre 2026[\s\S]*1 275 kg/);
+      const recap = await p.textContent('#voucher-message');
+      assert.match(recap, /30 nov. 2026.*Q15[\s\S]*Voyage 01[\s\S]*Voyage 02[\s\S]*Total : 1 275 kg/);
+      await p.evaluate(() => {
+        window.PointageAndroid.copyText = text => window.__copied = text;
+        window.PointageAndroid.shareText = text => window.__shared = text;
+      });
+      await p.click('#voucher-exports button:nth-child(2)');
+      await p.click('#voucher-exports button:last-child');
+      assert.deepEqual(await p.evaluate(() => [window.__copied, window.__shared]), [recap, recap]);
+      const png = await nativeFile(p, () => p.click('#voucher-exports button:first-child'));
+      assert.match(png.filename, /recap-30-11-2026-/);
+      const after = await stored(p);
+      assert.deepEqual(after, { ...before, draft: { ...initialDraft, vouchers: [{ ...bon, deliveryDate: YESTERDAY_KEY }] } });
+      await p.reload();
+      await p.click('#open-bons');
+      assert.equal(await p.textContent('#voucher-message'), recap);
+      for (const child of [2, 3]) {
+        await p.click('#voucher-trips button:nth-child(' + child + ')');
+        assert.match(await p.textContent('#voucher-message'), /30 nov. 2026/);
+      }
+      await p.click('#trip-add');
+      assert.match(await p.innerText('#trip-date'), /30 novembre 2026/);
+      await p.click('#trip-date-button');
+      await p.click('#voucher-now');
+      await p.click('#voucher-date-apply');
+      await p.click('#tripModal .icon-button');
+      assert.deepEqual(await stored(p), after);
+      await p.click('#voucher-new');
+      await p.click('#voucher-kinds [onclick*=shipment]');
+      assert.match(await p.innerText('#trip-date'), /1 décembre 2026/);
+      await p.fill('#trip-form [name=amount]', '50');
+      await p.click('#trip-form [type=submit]');
+      assert.match(await p.textContent('#voucher-message'), /1 déc. 2026[\s\S]*50 kg/);
+      await p.click('#voucher-date-button');
+      await p.click('#voucher-yesterday');
+      await p.click('#voucher-date-apply');
+      assert.ok(await p.isVisible('#voucher-date-error'));
+      await p.click('#voucherDateModal .icon-button');
+      await p.selectOption('#voucher-series', '0');
+      assert.equal(await p.textContent('#voucher-message'), recap);
+      assert.equal((await stored(p)).draft.vouchers.length, 2);
+    } finally { await s.close(); }
+  });
+
+  await scenario('a chosen delivery date survives identity entry, rollover, late trips and archive corrections', async () => {
+    const s = await session(seed({}));
+    try {
+      const p = s.page;
+      p.setDefaultTimeout(7000);
+      await view(p, 'fiches');
+      await p.click('#open-bons');
+      await p.click('#voucher-kinds [onclick*=shipment]');
+      await p.click('#trip-date-button');
+      await p.fill('#voucher-date-input', '2026-11-28');
+      await p.click('#voucher-date-apply');
+      await p.fill('#trip-form [name=amount]', '123');
+      await p.click('#trip-form [type=submit]');
+      const png = await nativeFile(p, async () => {
+        await p.click('#voucher-exports button:first-child');
+        assert.equal(await p.innerText('#identity-date'), '28 novembre 2026');
+        await p.fill('#identityModal [name=farm]', 'Q07');
+        await p.click('#identityModal [value=save]');
+      });
+      assert.match(png.filename, /voyage-01-28-11-2026-/);
+      await p.clock.setFixedTime(new Date(TOMORROW));
+      await p.reload();
+      await p.click('#open-bons');
+      assert.match(await p.innerText('#recent-list'), /28 novembre 2026 · Q07/);
+      await p.click('#recent-list .btn-add');
+      assert.match(await p.innerText('#trip-date'), /28 novembre 2026/);
+      await p.fill('#trip-form [name=amount]', '44');
+      await p.click('#trip-form [type=submit]');
+      await p.click('#voucher-trips button:first-child');
+      assert.match(await p.textContent('#voucher-message'), /28 nov. 2026[\s\S]*167 kg/);
+      await p.click('#voucher-date-button');
+      await p.fill('#voucher-date-input', '2026-11-29');
+      await p.click('#voucher-date-apply');
+      assert.match(await p.textContent('#voucher-message'), /29 nov. 2026[\s\S]*167 kg/);
+      const result = await stored(p);
+      assert.equal(result.active, TOMORROW_KEY);
+      assert.equal(result.draft.vouchers.length, 0);
+      assert.deepEqual(Object.keys(result.history), [TODAY_KEY]);
+      assert.equal(result.history[TODAY_KEY].raw.vouchers[0].deliveryDate, '29/11/2026');
+      assert.equal(result.history[TODAY_KEY].revisions[0].raw.vouchers[0].deliveryDate, '28/11/2026');
+      await p.reload();
+      await view(p, 'archives');
+      await p.click('#archive-list button');
+      await p.click('#archive-bons');
+      assert.match(await p.innerText('#voucher-date'), /29 novembre 2026 · Archives/);
+      assert.match(await p.textContent('#voucher-message'), /29 nov. 2026[\s\S]*167 kg/);
+    } finally { await s.close(); }
+  });
+
   await scenario('late delivery reopens the original day, shares the new trip then the full export total', async () => {
     const s = await session(seed({ headerInfo: { domaine: 'Q15' } }));
     try {

@@ -383,8 +383,12 @@
 
     <dialog id="voucherModal" class="modal" aria-labelledby="voucher-heading">
         <div class="modal-heading">
-            <div><h2 id="voucher-heading">Bons de voyage</h2><small id="voucher-date"></small></div>
+            <h2 id="voucher-heading">Bons de voyage</h2>
             <button type="button" class="icon-button" aria-label="Fermer les bons" onclick="this.closest('dialog').close()"><i class="ui-icon icon-x" aria-hidden="true"></i></button>
+            <button type="button" id="voucher-date-button" class="bon-date-button" aria-haspopup="dialog" onclick="openVoucherDate()">
+                <i class="ui-icon icon-calendar-days" aria-hidden="true"></i>
+                <span id="voucher-date"></span><i class="ui-icon icon-pencil" aria-hidden="true"></i>
+            </button>
         </div>
         <div id="voucher-bar" class="bon-bar">
             <select id="voucher-series" aria-label="Bon" onchange="selectVoucher(Number(this.value))"></select>
@@ -438,12 +442,15 @@
             <button type="button" class="icon-button" aria-label="Fermer le voyage" onclick="this.closest('dialog').close()"><i class="ui-icon icon-x" aria-hidden="true"></i></button>
         </div>
         <form class="stack" id="trip-form" onsubmit="event.preventDefault(); saveTrip(this)">
-            <p id="trip-date" hidden></p>
+            <button type="button" class="bon-date-button" id="trip-date-button" aria-haspopup="dialog" onclick="openVoucherDate(true)">
+                <i class="ui-icon icon-calendar-days" aria-hidden="true"></i>
+                <span id="trip-date"></span><i class="ui-icon icon-pencil" aria-hidden="true"></i>
+            </button>
             <div class="trip-title-grid">
                 <label>Titre du bon<input name="title" maxlength="80" required placeholder="Nom du produit"></label>
                 <label>Unité<input name="unit" maxlength="16" placeholder="Unité"></label>
             </div>
-            <small id="trip-title-hint" hidden>Changez le titre pour créer un autre bon aujourd’hui.</small>
+            <small id="trip-title-hint" hidden>Ce titre est déjà utilisé à cette date.</small>
             <div class="inputs-grid">
                 <label>N° de voyage<input name="no" type="number" min="1" max="999" required inputmode="numeric"></label>
                 <label>Départ<input name="departure" type="time"></label>
@@ -459,6 +466,22 @@
                 <button type="button" id="trip-delete" class="btn btn-danger" onclick="deleteTrip()">Supprimer</button>
                 <button type="submit" class="btn btn-primary">Enregistrer</button>
             </div>
+        </form>
+    </dialog>
+    <dialog id="voucherDateModal" class="modal" aria-labelledby="voucher-date-heading">
+        <div class="modal-heading">
+            <h2 id="voucher-date-heading">Date du bon</h2>
+            <button type="button" class="icon-button" aria-label="Annuler" onclick="this.closest('dialog').close()"><i class="ui-icon icon-x" aria-hidden="true"></i></button>
+        </div>
+        <form class="stack" onsubmit="event.preventDefault(); applyVoucherDate()">
+            <p id="voucher-date-scope"></p>
+            <div class="bon-bar" id="voucher-days">
+                <button type="button" class="btn btn-secondary" id="voucher-yesterday">Hier</button>
+                <button type="button" class="btn btn-secondary" id="voucher-now">Aujourd’hui</button>
+            </div>
+            <input type="date" id="voucher-date-input" aria-label="Date du bon" required>
+            <p id="voucher-date-error" role="alert" hidden></p>
+            <button type="submit" class="btn btn-primary" id="voucher-date-apply">Appliquer</button>
         </form>
     </dialog>
 
