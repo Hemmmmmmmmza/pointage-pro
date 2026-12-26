@@ -1,6 +1,6 @@
 # Guide Pointage Pro sur Android
 
-**Pointage Terrain 2.2.2** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
+**Pointage Terrain 2.2.3** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
 
 ## Bons de voyage
 
@@ -11,6 +11,12 @@ Dans **Menu → Réglages → Format des bons de voyage**, touchez **Portrait** 
 3. **Récap.** reprend les voyages par numéro. Le total export additionne uniquement les quantités exportées. Un écart saisi à zéro reste visible. Les champs vides sont omis et une quantité manquante masque le total. Pour les milliers, saisissez 5320 ou 5 320.
 4. **Personnaliser** règle séparément les champs des voyages individuels et ceux du récapitulatif. Vérifiez la carte ou le message, puis choisissez **PNG**, **Copier** ou **Partager**. Sélectionnez le destinataire dans votre application de messagerie et vérifiez le texte avant l’envoi.
 5. Les bons sont conservés dans la sauvegarde JSON. Après clôture, ouvrez la journée dans **Archives**, choisissez la version puis **Bons de voyage**. Les modifications d’affichage dans les archives sont temporaires.
+
+### Réutiliser les informations du dernier voyage
+
+**+ Voyage** reprend le titre du bon, l’immatriculation, l’heure de départ, la variété et les champs libres du dernier voyage. Vérifiez ces informations et modifiez-les si nécessaire. Renommer un bon de plusieurs voyages demande confirmation, car tous partagent le même titre. Les quantités et les écarts restent vides à chaque ajout.
+
+**+ Bon** reprend les informations d’un bon du même type et de la même ferme, même le lendemain. Le premier voyage du nouveau bon porte le numéro 01. Si le titre est déjà utilisé aujourd’hui, changez-le ou ajoutez le voyage au bon existant.
 
 ### Compléter une livraison le lendemain
 
@@ -27,6 +33,8 @@ Ouvrez l’application installée et vérifiez qu’elle fonctionne en mode avio
 Gardez une sauvegarde JSON dans un emplacement extérieur à l’application. Les données ne sont pas automatiquement synchronisées vers un autre téléphone.
 
 ### البداية بالدارجة
+
+ملي كتضغط على **+ Voyage** غتلقى اسم البون والماتريكول وساعة الديبار و**Variété** والخانات الإضافية معمّرين. بدّل اللي بغيتي ودخل الكميات الجديدة. الاسم كيتطبّق على البون كامل. حتى مع **+ Bon** فنهار جديد، كترجع معلومات آخر بون من نفس النوع فنفس الضيعة.
 
 من **Menu → Réglages → Format des bons de voyage** اختار شكل الصورة وشوف المعاينة. الاختيار كيتحفظ حتى تبدّلو.
 

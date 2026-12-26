@@ -541,3 +541,29 @@ test('adding, editing and removing a third trip leaves earlier trips, unrelated 
     assert.equal(restore(other, backup), true);
     assert.equal(other.run('voucherTotal(recentVouchers(readHistory(),workingDate)[0].series)'), '708 kg');
 });
+
+test('voucher templates stay with the farm and kind, ignoring snapshots and future days', () => {
+    const env = lateTripFixture();
+    env.run(`
+        const closed = readHistory()['01/12/2026'];
+        const reportWith = (title, domaine = 'Q15') => {
+            const copy = cloneData(closed);
+            copy.raw.vouchers[0].title = title;
+            copy.raw.headerInfo.domaine = domaine;
+            return copy;
+        };
+        const older = reportWith('Ancien bon');
+        const newest = reportWith('Bon retenu');
+        newest.revisions = [reportWith('Version remplacée')];
+        const otherFarm = reportWith('Autre ferme', 'Q16');
+        otherFarm.raw.vouchers = Array.from({length:10}, (_, i) => ({...otherFarm.raw.vouchers[0], title:'Autre ' + i}));
+        const historyForForms = {'28/11/2026':older, '01/12/2026':otherFarm, '30/11/2026':newest, '05/12/2026':reportWith('Futur')};
+        const emptyDay = clearedDraft(appData);
+        const suggested = voucherTemplates(historyForForms, workingDate, emptyDay);
+    `);
+    assert.equal(env.run("suggested.get('shipment').title"), 'Bon retenu');
+    assert.equal(env.run("suggested.has('transfer') || suggested.has('custom')"), false);
+    assert.equal(env.run("voucherTemplates(historyForForms, workingDate, appData).get('shipment').title"), 'Myrtilles');
+    assert.equal(env.run("voucherTemplates(historyForForms, workingDate, {...emptyDay,headerInfo:{domaine:'Q17'}}).size"), 0);
+    assert.equal(env.run("lastVoucherTrip({trips:[{no:2, departure:'00:00'},{no:1, departure:'13:04'}]}).departure"), '00:00');
+});

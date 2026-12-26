@@ -261,6 +261,9 @@ async function run() {
       await p.click('#voucher-kinds [onclick*=shipment]');
       const field = (key, value) => p.fill('#trip-form [name=' + key + ']', value);
       const submit = () => p.click('#trip-form [type=submit]');
+      await field('plate', '12345-A-34');
+      await field('departure', '12:10');
+      await field('variety', 'E.S');
       await field('amount', '339');
       await field('reject', '0');
       await submit();
@@ -274,6 +277,12 @@ async function run() {
       const before = await stored(p);
       await p.click('#recent-list .btn-add');
       assert.match(await p.innerText('#trip-date'), /1 décembre 2026 · Q15/);
+      assert.equal(await p.inputValue('#trip-form [name=plate]'), '12345-A-34');
+      assert.equal(await p.inputValue('#trip-form [name=departure]'), '12:10');
+      assert.equal(await p.inputValue('#trip-form [name=title]'), 'Myrtilles');
+      assert.equal(await p.inputValue('#trip-form [name=variety]'), 'E.S');
+      assert.ok(await p.isEditable('#trip-form [name=title]'));
+      assert.equal(await p.inputValue('#trip-form [name=reject]'), '');
       assert.equal(await p.inputValue('#trip-form [name=no]'), '2');
       assert.equal(await p.inputValue('#trip-form [name=amount]'), '');
       await field('amount', '369');
@@ -299,6 +308,7 @@ async function run() {
       assert.deepEqual(after.draft, before.draft);
       assert.equal(after.active, TOMORROW_KEY);
       assert.deepEqual(after.history[TODAY_KEY].stats, before.history[TODAY_KEY].stats);
+      assert.deepEqual(after.history[TODAY_KEY].raw.vouchers[0].trips[0], before.history[TODAY_KEY].raw.vouchers[0].trips[0]);
       assert.equal(after.history[TODAY_KEY].revisions[0].raw.vouchers[0].trips.length, 1);
       await p.click('#voucher-today');
       assert.ok(await p.isVisible('#recent-list'));
@@ -307,6 +317,81 @@ async function run() {
       assert.equal(await p.locator('#recent-list .recent-row').count(), 1);
       await p.click('#recent-list .recent-info');
       assert.equal(await p.textContent('#voucher-message'), recap);
+    } finally { await s.close(); }
+  });
+
+  await scenario('editable trip details follow the last saved trip across forms, reload and a new day', async () => {
+    const s = await session(seed({ headerInfo: { domaine: 'Q15' } }));
+    try {
+      const p = s.page;
+      p.setDefaultTimeout(6000);
+      const field = (key, value) => p.fill('#trip-form [name=' + key + ']', value);
+      const submit = () => p.click('#trip-form [type=submit]');
+      const check = async values => {
+        for (const [key, expected] of Object.entries(values)) {
+          assert.equal(await p.inputValue('#trip-form [name=' + key + ']'), expected, key);
+        }
+      };
+      const closeForm = () => p.click('#tripModal .modal-heading button');
+      const shipment = '#voucher-kinds [onclick*=shipment]';
+      await view(p, 'fiches');
+      await p.click('#open-bons');
+      await p.click(shipment);
+      const original = { title: 'Myrtilles fraîches', plate: '72798-A-34', variety: 'E.S', departure: '16:02' };
+      for (const [key, value] of Object.entries(original)) await field(key, value);
+      await field('amount', '339');
+      await field('reject', '80');
+      await p.click('#trip-form .btn-add');
+      await p.fill('#trip-extra [aria-label=Libellé]', 'Dépôt');
+      await p.fill('#trip-extra [aria-label=Valeur]', 'Nord');
+      await submit();
+      const before = await stored(p);
+      await p.click('#trip-add');
+      await check({ ...original, no: '2', amount: '', reject: '' });
+      assert.equal(await p.inputValue('#trip-extra [aria-label=Valeur]'), 'Nord');
+      await field('departure', '00:01');
+      await field('title', 'Sans suite');
+      await closeForm();
+      assert.deepEqual(await stored(p), before);
+      await p.click('#trip-add');
+      await check(original);
+      const next = { title: 'Myrtilles E.S', plate: '99999-B-12', departure: '17:08' };
+      for (const [key, value] of Object.entries(next)) await field(key, value);
+      await field('amount', '100');
+      await submit();
+      assert.match(s.dialogs.at(-1), /Renommer.*Myrtilles E.S.*2 voyages/);
+      await p.reload();
+      await p.click('#open-bons');
+      assert.match(await p.textContent('#voucher-message'), /Total : 439 kg/);
+      await p.click('#voucher-trips button:nth-child(2)');
+      await p.click('#trip-edit');
+      await check({ ...original, title: next.title, no: '1', amount: '339', reject: '80' });
+      await closeForm();
+      await p.click('#trip-add');
+      await check({ ...next, no: '3', amount: '', reject: '' });
+      await closeForm();
+      await p.click('#voucher-new');
+      await p.click(shipment);
+      await check({ ...next, no: '1', amount: '', reject: '' });
+      assert.ok(await p.isVisible('#trip-title-hint'));
+      await field('title', 'Autre bon');
+      assert.ok(!await p.isVisible('#trip-title-hint'));
+      await closeForm();
+      await p.click('#voucher-kinds [onclick*=transfer]');
+      await check({ plate: '', departure: '', unit: 'pots' });
+      await closeForm();
+      await p.clock.setFixedTime(new Date(TOMORROW));
+      await p.reload();
+      await p.click('#open-bons');
+      await p.click(shipment);
+      await check({ ...next, no: '1', amount: '', reject: '', variety: 'E.S' });
+      assert.equal(await p.inputValue('#trip-extra [aria-label=Valeur]'), 'Nord');
+      assert.equal((await stored(p)).draft.vouchers.length, 0);
+      await field('amount', '12');
+      await submit();
+      await p.click('#voucher-trips button:first-child');
+      assert.match(await p.textContent('#voucher-message'), /2 déc. 2026[\s\S]*Total : 12 kg/);
+      assert.equal((await stored(p)).history[TODAY_KEY].raw.vouchers[0].trips.length, 2);
     } finally { await s.close(); }
   });
 

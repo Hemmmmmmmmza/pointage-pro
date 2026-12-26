@@ -608,6 +608,7 @@ button:disabled { opacity: .65; cursor: wait; }
 #voucher-exports button:disabled { opacity: .45; }
 #voucher-hint:not(:empty), #trip-error { color: var(--amber); font-size: .83rem; margin-top: 7px; }
 .trip-title-grid { display: grid; grid-template-columns: minmax(0,1fr) 26%; gap: 9px; }
+#trip-title-hint { margin-top: -10px; color: var(--text-muted); }
 #trip-form input[readonly] { color: var(--text-muted); background: var(--card-raised); }
 #trip-extra:empty { display: none; }
 .trip-line { display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }

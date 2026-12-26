@@ -37,7 +37,9 @@ function startVoucher() {
 
 function findRecentBons(series) {
     try {
-        return recentVouchers(readHistory(), workingDate, series, reportIdentity(appData).farm);
+        const history = readHistory();
+        if (!series) voucherDesk.templates = voucherTemplates(history, workingDate, appData, activeVoucher());
+        return recentVouchers(history, workingDate, series, reportIdentity(appData).farm);
     } catch (error) {
         storageError(error);
         return [];
@@ -352,7 +354,8 @@ function editTrip(newKind = null, edit = false) {
     const series = newKind ? null : activeVoucher();
     const kind = newKind || series.kind;
     const trip = edit ? series.trips.find(row => row.no === voucherDesk.no) : null;
-    const last = series?.trips.at(-1);
+    const template = series ?? voucherDesk.templates?.get(kind);
+    const details = trip ?? lastVoucherTrip(template);
     tripEdit = { series, kind, trip };
     const form = bonElement('trip-form');
     form.reset();
@@ -360,15 +363,19 @@ function editTrip(newKind = null, edit = false) {
     bonElement('trip-heading').textContent = edit ? 'Modifier le voyage' : !series ? 'Nouveau bon' : 'Ajouter un voyage';
     bonElement('trip-date').hidden = !recent;
     bonElement('trip-date').textContent = recent ? 'Bon du ' + recentDate(recent) : '';
-    fields.title.value = series?.title ?? voucherKinds[kind].title;
-    fields.unit.value = series?.unit ?? voucherKinds[kind].unit;
+    fields.title.value = template?.title ?? voucherKinds[kind].title;
+    fields.title.oninput = () => {
+        bonElement('trip-title-hint').hidden = !newKind || !voucherDesk.raw.vouchers.some(
+            item => nameKey(item.title) === nameKey(fields.title.value));
+    };
+    fields.title.oninput();
+    fields.unit.value = template?.unit ?? voucherKinds[kind].unit;
     fields.unit.readOnly = kind === 'shipment' || Boolean(series?.trips.some(item => item !== trip && item.amountMilli !== null));
-    fields.title.readOnly = Boolean(series && !edit);
     fields.unit.required = kind !== 'custom';
     fields.no.value = trip?.no ?? (series ? nextTripNumber(series) : 1);
-    fields.plate.value = trip?.plate || '';
-    fields.departure.value = trip?.departure || '';
-    fields.variety.value = trip?.variety ?? '';
+    fields.plate.value = details?.plate ?? '';
+    fields.departure.value = details?.departure ?? '';
+    fields.variety.value = details?.variety ?? '';
     fields.variety.placeholder = 'Facultatif';
     bonElement('trip-variety').hidden = bonElement('trip-reject').hidden = kind !== 'shipment';
     bonElement('trip-amount-label').textContent = kind === 'shipment' ? 'Export (kg)' : 'Qté';
@@ -376,8 +383,7 @@ function editTrip(newKind = null, edit = false) {
     fields.amount.value = trip?.amountMilli == null ? '' : voucherAmount(trip.amountMilli);
     fields.reject.value = trip?.rejectMilli == null ? '' : voucherAmount(trip.rejectMilli);
     bonElement('trip-extra').replaceChildren();
-    if (trip) trip.extra.forEach(addTripField);
-    else if (last?.extra.length) last.extra.forEach(row => addTripField({ label: row.label }));
+    if (details?.extra.length) details.extra.forEach(addTripField);
     else if (kind === 'custom') addTripField();
     bonElement('trip-delete').hidden = !edit;
     bonElement('trip-error').hidden = true;
@@ -429,6 +435,8 @@ function saveTrip(form) {
         const trips = [...(series?.trips || []).filter(item => item !== trip), entry].sort((a, b) => a.no - b.no);
         const updated = { kind, title, unit, trips, hidden: series?.hidden || voucherDefaults(kind) };
         validateVouchers([updated]);
+        if (series && title !== series.title && trips.length > 1
+            && !confirm('Renommer « ' + series.title + ' » en « ' + title + ' » pour les ' + trips.length + ' voyages de ce bon ?')) return;
         replaceVoucher(series, updated, number);
     } catch (exception) {
         error.textContent = exception.message;

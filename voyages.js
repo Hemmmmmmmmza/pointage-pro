@@ -90,23 +90,48 @@ function voucherTarget(report, date, index) {
     return { date, index, raw, stats, series: raw.vouchers[index], farm: reportIdentity(raw, stats).farm };
 }
 
-// Only the current version of each closed day is eligible. Earlier versions are
-// snapshots, never additional trips. Filter before limiting the suggestions.
-function recentVouchers(history, today, source = null, farm = '') {
+// Earlier versions are snapshots, never additional trips or templates.
+function* closedVouchers(history, today) {
     const key = date => date.split('/').reverse().join('');
     const dates = Object.keys(history).filter(date => key(date) <= key(today))
         .sort((a, b) => key(b).localeCompare(key(a)));
-    const results = [];
     for (const date of dates) {
         const report = history[date];
         for (let i = report.raw.vouchers.length - 1; i >= 0; i--) {
-            const target = voucherTarget(report, date, i);
-            if (source && (!compatibleVoucher(target, source, farm) || !nextTripNumber(target.series))) continue;
-            results.push(target);
-            if (results.length === 8) return results;
+            yield voucherTarget(report, date, i);
         }
     }
+}
+
+function recentVouchers(history, today, source = null, farm = '') {
+    const results = [];
+    for (const target of closedVouchers(history, today)) {
+        if (source && (!compatibleVoucher(target, source, farm) || !nextTripNumber(target.series))) continue;
+        results.push(target);
+        if (results.length === 8) break;
+    }
     return results;
+}
+
+// Pre-fill a new form from the same farm and kind, even after a day rollover.
+// Keep the draft and archives unchanged until the user saves the new trip.
+function voucherTemplates(history, today, draft, selected) {
+    const templates = new Map();
+    const kindCount = Object.keys(voucherKinds).length;
+    const farm = nameKey(reportIdentity(draft).farm);
+    for (const series of draft.vouchers) templates.set(series.kind, series);
+    if (selected) templates.set(selected.kind, selected);
+    for (const target of closedVouchers(history, today)) {
+        if (templates.size === kindCount) break;
+        if (!templates.has(target.series.kind) && nameKey(target.farm) === farm) {
+            templates.set(target.series.kind, target.series);
+        }
+    }
+    return templates;
+}
+
+function lastVoucherTrip(series) {
+    return series?.trips.reduce((previous, trip) => trip.no > previous.no ? trip : previous);
 }
 
 function planVoucherMove(target, trip) {
