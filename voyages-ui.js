@@ -85,7 +85,48 @@ function applyVoucherDate() {
         error.hidden = false;
         return;
     }
-    replaceVoucher(series, { ...series, deliveryDate: date }, voucherDesk.no, true);
+    replaceVoucher(series, { ...series, deliveryDate: date }, voucherDesk.no, 'voucherDateModal');
+}
+
+function openRecapTitle() {
+    const series = activeVoucher();
+    const temporary = voucherDesk.archived && !voucherDesk.recent;
+    const input = bonElement('recap-title-input');
+    input.placeholder = voucherKinds[series.kind].recapTitle;
+    input.value = voucherRecapTitle(series);
+    bonElement('recap-title-note').textContent = temporary
+        ? 'Pour cet export uniquement. La version archivée reste inchangée.'
+        : 'Ce titre apparaît sur la carte et dans le message WhatsApp. Les voyages gardent leur titre.';
+    bonElement('recap-title-save').textContent = temporary ? 'Appliquer' : 'Enregistrer';
+    bonElement('recap-title-error').hidden = true;
+    bonElement('recapTitleModal').showModal();
+    input.focus();
+    input.select();
+}
+
+function resetRecapTitle() {
+    const input = bonElement('recap-title-input');
+    input.value = input.placeholder;
+    input.focus();
+    input.select();
+}
+
+function saveRecapTitle() {
+    const series = activeVoucher();
+    const title = bonElement('recap-title-input').value.trim();
+    const updated = { ...series };
+    if (title && title !== voucherKinds[series.kind].recapTitle) updated.recapTitle = title;
+    else delete updated.recapTitle;
+    const modal = bonElement('recapTitleModal');
+    if (series.recapTitle === updated.recapTitle) return modal.close();
+    if (voucherDesk.archived && !voucherDesk.recent) {
+        // The archive viewer holds a private copy of the selected revision.
+        voucherDesk.raw.vouchers[voucherDesk.index] = updated;
+        modal.close();
+        updateVoucherPreview();
+        return;
+    }
+    replaceVoucher(series, updated, 0, 'recapTitleModal');
 }
 
 function selectVoucher(index) {
@@ -241,11 +282,13 @@ function renderVoucher() {
     bonElement('voucher-content').hidden = bonElement('voucher-bar').hidden = false;
     bonElement('recent-list').replaceChildren();
     bonElement('voucher-new').hidden = archived;
-    bonElement('voucher-actions').hidden = archived && !recent;
+    const readOnly = archived && !recent;
+    bonElement('voucher-actions').hidden = readOnly && Boolean(no);
     bonElement('voucher-series').hidden = Boolean(recent);
     bonElement('recent-title').hidden = bonElement('voucher-today').hidden = !recent;
     bonElement('recent-title').textContent = series.title;
-    bonElement('trip-add').hidden = !nextTripNumber(series);
+    bonElement('trip-add').hidden = readOnly || !nextTripNumber(series);
+    bonElement('recap-title-edit').hidden = Boolean(no);
     bonElement('voucher-series').replaceChildren(...raw.vouchers.map((item, i) => {
         const day = voucherDate(item, date);
         const needsDate = raw.vouchers.some(other => item !== other && nameKey(other.title) === nameKey(item.title));
@@ -510,6 +553,11 @@ function saveTrip(form) {
         }
         const trips = [...(series?.trips || []).filter(item => item !== trip), entry].sort((a, b) => a.no - b.no);
         const updated = { kind, title, unit, deliveryDate, trips, hidden: series?.hidden || voucherDefaults(kind) };
+        // Keep the recap when editing a trip, or reusing this same voucher on another day.
+        const source = series ?? voucherDesk.templates?.get(kind);
+        if (source?.recapTitle && (series || nameKey(source.title) === nameKey(title))) {
+            updated.recapTitle = source.recapTitle;
+        }
         validateVouchers([updated]);
         if (series && title !== series.title && trips.length > 1
             && !confirm('Renommer « ' + series.title + ' » en « ' + title + ' » pour les ' + trips.length + ' voyages de ce bon ?')) return;
@@ -528,19 +576,19 @@ function deleteTrip() {
     replaceVoucher(series, trips.length ? { ...series, trips } : null, 0);
 }
 
-function replaceVoucher(series, updated, no, dateOnly = false) {
-    const dialog = bonElement(dateOnly ? 'voucherDateModal' : 'tripModal');
+function replaceVoucher(series, updated, no, editor = 'tripModal') {
+    const dialog = bonElement(editor);
     if (voucherDesk.recent) {
         let saved;
         try { saved = saveRecentVoucher(voucherDesk.recent, updated); }
         catch (error) {
-            const warning = bonElement(dateOnly ? 'voucher-date-error' : 'trip-error');
+            const warning = dialog.querySelector('[role="alert"]');
             warning.textContent = error.message;
             warning.hidden = false;
             return;
         }
         dialog.close();
-        if (dateOnly) {
+        if (editor !== 'tripModal') {
             voucherDesk.recent = saved;
             voucherDesk.raw.vouchers[voucherDesk.index] = updated;
             renderVoucher();

@@ -1,10 +1,15 @@
 // A voucher has one delivery date for all trips, independent of the data-entry day.
 // Quantities are stored as integer thousandths. Empty and explicit zero differ.
 const voucherKinds = {
-    shipment: { title: 'Myrtilles', unit: 'kg', amount: 'Export' },
-    transfer: { title: 'Transfert de pots vides', unit: 'pots', amount: 'Qté' },
-    custom: { title: '', unit: '', amount: 'Qté' }
+    shipment: { title: 'Myrtilles', unit: 'kg', amount: 'Export', recapTitle: 'Récapitulatif des livraisons' },
+    transfer: { title: 'Transfert de pots vides', unit: 'pots', amount: 'Qté', recapTitle: 'Récapitulatif des transferts' },
+    custom: { title: '', unit: '', amount: 'Qté', recapTitle: 'Récapitulatif des voyages' }
 };
+
+function voucherRecapTitle(series) {
+    return series.recapTitle?.trim() || voucherKinds[series.kind].recapTitle;
+}
+
 const voucherFields = { number: 'N° de voyage', variety: 'Variété', plate: 'Immat.', departure: 'Départ',
     amount: 'Qté', reject: 'Écart', extra: 'Autres champs', count: 'Nbre de voyages', total: 'Total' };
 
@@ -40,6 +45,7 @@ function validateVouchers(vouchers) {
     if (!Array.isArray(vouchers)) throw new Error('Liste de bons invalide.');
     for (const series of vouchers) {
         if (!isRecord(series) || !Object.hasOwn(voucherKinds, series.kind) || !text(series.title, 80) || !series.title.trim()
+            || (series.recapTitle !== undefined && !text(series.recapTitle, 80))
             || (series.deliveryDate !== undefined && !validDate(series.deliveryDate))
             || !text(series.unit, 16) || (series.kind === 'shipment' && series.unit !== 'kg')
             || (series.kind === 'transfer' && !series.unit.trim()) || !Array.isArray(series.trips) || !series.trips.length
@@ -182,7 +188,7 @@ function voucherContent(series, selectedNo = 0) {
     const wantsTotal = summary && show('total') && show('amount');
     const total = wantsTotal ? voucherTotal(series) : '';
     return {
-        title: series.title, shipment, items, total,
+        title: summary ? voucherRecapTitle(series) : series.title, summary, shipment, items, total,
         totalLabel: shipment ? 'Total export' : 'Qté totale',
         count: summary && show('count') ? tripNumber(trips.length) : '',
         missingTotal: wantsTotal && !total && trips.some(trip => trip.amountMilli !== null),
@@ -194,13 +200,13 @@ function voucherMessage(content, date, farm) {
     const [day, month, year] = date.split('/').map(Number);
     const shortDate = new Date(year, month - 1, day).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
     const lines = ['```Le ' + shortDate + '```' + (farm ? ' • `' + farm + '`' : '')];
-    const repeatTitle = content.shipment && content.items.every(item => item.heading);
-    if (!repeatTitle) lines.push('*' + content.title + '*');
+    const tripTitle = !content.summary && content.shipment && content.items[0].heading;
+    if (!tripTitle) lines.push('*' + content.title + '*');
     if (content.count) lines.push('*Nbre de voyages : ' + content.count + '*');
     for (const item of content.items) {
         const rows = item.rows.map(([label, value, field]) =>
             label + ' : ' + (!content.shipment && ['plate', 'amount'].includes(field) ? '`' + value + '`' : value));
-        if (item.heading) rows.unshift('*' + (repeatTitle ? content.title + ' – ' : '') + item.heading + '*');
+        if (item.heading) rows.unshift('*' + (tripTitle ? content.title + ' – ' : '') + item.heading + '*');
         else if (content.items.length > 1 && rows.length) rows[0] = '• ' + rows[0];
         lines.push(rows.join('\n'));
     }

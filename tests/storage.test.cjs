@@ -589,3 +589,35 @@ test('delivery date is independent from the archive key and survives backups and
     assert.equal(restore(restored, backup), false);
     assert.deepEqual(restored.json("readHistory()['01/12/2026']"), current);
 });
+
+test('each recap has one independent, escaped heading across voucher kinds', () => {
+    const env = harness();
+    env.run(`
+        const one = {no:1, plate:'12345-A-34', variety:'', departure:'12:10', amountMilli:1000, rejectMilli:null, extra:[]};
+        const example = kind => ({kind, title:'Titre individuel', unit:kind === 'shipment' ? 'kg' : 'pots',
+            hidden:voucherDefaults(kind), trips:[one,{...one,no:2}]});
+    `);
+    for (const [kind, label] of [['shipment', 'livraisons'], ['transfer', 'transferts'], ['custom', 'voyages']]) {
+        const base = env.json("example('" + kind + "')");
+        const custom = {...base, recapTitle:'Bilan <nord> & sud'};
+        assert.equal(env.run('voucherContent(' + JSON.stringify(base) + ').title'), 'Récapitulatif des ' + label);
+        env.run('appData.vouchers = [' + JSON.stringify(custom) + ']; validateVouchers(appData.vouchers)');
+        assert.equal(env.run('voucherContent(appData.vouchers[0], 1).title'), base.title);
+        const recap = env.run("voucherMessage(voucherContent(appData.vouchers[0]), workingDate, 'Q07')");
+        assert.equal(recap.split(custom.recapTitle).length, 2);
+        assert.doesNotMatch(recap, /Titre individuel/);
+        const card = env.run('voucherCard(voucherContent(appData.vouchers[0]), workingDate, reportIdentity(appData))');
+        assert.match(card, /<h2>Bilan &lt;nord&gt; &amp; sud<\/h2>/);
+        assert.doesNotMatch(card, /Titre individuel|<nord>/);
+    }
+    env.run('saveAndCalc()');
+    const backup = env.json('createBackup()');
+    const other = harness();
+    assert.equal(restore(other, backup), true);
+    assert.equal(other.run('voucherContent(appData.vouchers[0]).title'), 'Bilan <nord> & sud');
+    for (const value of ['a'.repeat(81), 'Invalid\ntitle', 42]) {
+        backup.draft.vouchers[0].recapTitle = value;
+        assert.equal(restore(other, backup), false);
+        assert.equal(other.run('voucherContent(appData.vouchers[0]).title'), 'Bilan <nord> & sud');
+    }
+});

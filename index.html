@@ -412,6 +412,7 @@
             <div id="voucher-actions" class="bon-bar">
                 <button type="button" class="btn btn-add" id="trip-add" onclick="editTrip()">+ Voyage</button>
                 <button type="button" class="btn btn-secondary" id="trip-edit" onclick="editTrip(null, true)"><i class="ui-icon icon-pencil" aria-hidden="true"></i> Modifier</button>
+                <button type="button" class="btn btn-secondary" id="recap-title-edit" hidden aria-haspopup="dialog" onclick="openRecapTitle()"><i class="ui-icon icon-pencil" aria-hidden="true"></i> Titre du récap.</button>
             </div>
             <section id="recap-recent" class="recent-bons" hidden>
                 <h3 id="recap-link-heading"></h3>
@@ -465,6 +466,21 @@
             <div class="modal-actions">
                 <button type="button" id="trip-delete" class="btn btn-danger" onclick="deleteTrip()">Supprimer</button>
                 <button type="submit" class="btn btn-primary">Enregistrer</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="recapTitleModal" class="modal" aria-labelledby="recap-title-heading">
+        <div class="modal-heading">
+            <h2 id="recap-title-heading">Titre du récapitulatif</h2>
+            <button type="button" class="icon-button" aria-label="Annuler" onclick="this.closest('dialog').close()"><i class="ui-icon icon-x" aria-hidden="true"></i></button>
+        </div>
+        <form class="stack" onsubmit="event.preventDefault(); saveRecapTitle()">
+            <input id="recap-title-input" aria-labelledby="recap-title-heading" aria-describedby="recap-title-note" type="text" dir="auto" maxlength="80" enterkeyhint="done">
+            <p id="recap-title-note"></p>
+            <p id="recap-title-error" role="alert" hidden></p>
+            <div class="bon-bar">
+                <button type="button" class="btn btn-secondary" id="recap-title-reset" onclick="resetRecapTitle()">Par défaut</button>
+                <button type="submit" class="btn btn-primary" id="recap-title-save">Enregistrer</button>
             </div>
         </form>
     </dialog>

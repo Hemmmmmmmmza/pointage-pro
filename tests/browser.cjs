@@ -250,6 +250,91 @@ async function run() {
   browser = await chromium.launch({ headless: true,
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 
+  await scenario('recap titles are independent in the card, WhatsApp, reopened drafts and recent vouchers', async () => {
+    const trip = { no: 1, variety: 'E.S', plate: '12345-A-34', departure: '12:10', amountMilli: 339000, rejectMilli: 0, extra: [] };
+    const bon = { kind: 'shipment', title: 'Bon de livraison', unit: 'kg', deliveryDate: YESTERDAY_KEY, trips: [trip],
+      hidden: { one: [], all: ['plate', 'departure', 'count'] } };
+    const s = await session(seed({ headerInfo: { domaine: 'Q15' }, vouchers: [bon] }));
+    try {
+      const p = s.page;
+      p.setDefaultTimeout(7000);
+      await p.setViewportSize({ width: 320, height: 660 });
+      const heading = () => p.textContent('#voucher-preview .mast h2');
+      const summary = () => p.click('#voucher-trips button:first-child');
+      const rename = async title => {
+        await p.click('#recap-title-edit');
+        await p.fill('#recap-title-input', title);
+        await p.click('#recap-title-save');
+      };
+      await view(p, 'fiches');
+      await p.click('#open-bons');
+      assert.equal(await heading(), bon.title);
+      assert.ok(!await p.isVisible('#recap-title-edit'));
+      await summary();
+      assert.equal(await heading(), 'Récapitulatif des livraisons');
+      await p.click('#recap-title-edit');
+      assert.ok(await p.locator('#recapTitleModal').evaluate(el => el.scrollWidth <= el.clientWidth));
+      await p.fill('#recap-title-input', 'Essai');
+      await p.click('#recapTitleModal .icon-button');
+      assert.deepEqual((await stored(p)).draft.vouchers, [bon]);
+      const title = 'Récolte du jour – Myrtilles';
+      await rename(title);
+      assert.equal(await heading(), title);
+      assert.deepEqual((await stored(p)).draft.vouchers, [{ ...bon, recapTitle: title }]);
+      await p.click('#trip-add');
+      assert.equal(await p.inputValue('#trip-form [name=title]'), bon.title);
+      await p.fill('#trip-form [name=amount]', '369');
+      await p.click('#trip-form [type=submit]');
+      assert.equal(await heading(), bon.title);
+      await p.click('#trip-edit');
+      await p.fill('#trip-form [name=title]', 'Bon corrigé');
+      await p.click('#trip-form [type=submit]');
+      await p.reload();
+      await p.click('#open-bons');
+      assert.equal(await heading(), title);
+      const message = await p.textContent('#voucher-message');
+      assert.equal(message.split(title).length, 2);
+      assert.match(message, /30 nov. 2026[\s\S]*\*Voyage 01\*[\s\S]*\*Voyage 02\*[\s\S]*Total : 708 kg/);
+      assert.doesNotMatch(message, /Bon corrigé|Bon de livraison/);
+      await p.evaluate(() => { window.PointageAndroid.shareText = text => window.__shared = text; });
+      await p.click('#voucher-exports button:last-child');
+      assert.equal(await p.evaluate(() => window.__shared), message);
+      const file = await nativeFile(p, () => p.click('#voucher-exports button:first-child'));
+      assert.match(file.filename, /recap-30-11-2026-/);
+      await p.click('#voucher-trips button:last-child');
+      assert.match(await p.textContent('#voucher-message'), /Bon corrigé – Voyage 02/);
+      assert.equal(await heading(), 'Bon corrigé');
+      await p.clock.setFixedTime(new Date(TOMORROW));
+      await p.reload();
+      await p.click('#open-bons');
+      await p.click('#recent-list .recent-info');
+      assert.equal(await heading(), title);
+      await rename('Bilan de récolte');
+      const report = (await stored(p)).history[TODAY_KEY];
+      assert.equal(report.raw.vouchers[0].recapTitle, 'Bilan de récolte');
+      assert.equal(report.raw.vouchers[0].title, 'Bon corrigé');
+      assert.equal(report.revisions[0].raw.vouchers[0].recapTitle, title);
+      await p.click('#voucher-today');
+      await p.click('#voucher-kinds [onclick*=shipment]');
+      await p.fill('#trip-form [name=amount]', '77');
+      await p.click('#trip-form [type=submit]');
+      await summary();
+      assert.equal(await heading(), 'Bilan de récolte');
+      await p.click('#recap-title-edit');
+      await p.click('#recap-title-reset');
+      await p.click('#recap-title-save');
+      assert.equal(await heading(), 'Récapitulatif des livraisons');
+      await p.click('#voucherModal .modal-heading .icon-button');
+      await view(p, 'archives');
+      await p.click('#archive-list button');
+      await p.click('#archive-bons');
+      assert.equal(await heading(), 'Bilan de récolte');
+      await rename('Pour cet export');
+      assert.equal(await heading(), 'Pour cet export');
+      assert.deepEqual((await stored(p)).history[TODAY_KEY], report);
+    } finally { await s.close(); }
+  });
+
   await scenario('correct a legacy two-trip voucher once for its recap, individual trips, share and PNG', async () => {
     const first = { no: 1, variety: 'E.S', plate: '12345-A-34', departure: '12:10', amountMilli: 339000, rejectMilli: 0, extra: [] };
     const trips = [first, { ...first, no: 2, departure: '16:20', amountMilli: 936000, rejectMilli: 80000 }];

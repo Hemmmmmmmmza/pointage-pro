@@ -1,6 +1,6 @@
 # Guide Pointage Pro sur Android
 
-**Pointage Terrain 2.2.4** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
+**Pointage Terrain 2.2.5** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
 
 ## Bons de voyage
 
@@ -11,6 +11,12 @@ Dans **Menu → Réglages → Format des bons de voyage**, touchez **Portrait** 
 3. **Récap.** reprend les voyages par numéro. Le total export additionne uniquement les quantités exportées. Un écart saisi à zéro reste visible. Les champs vides sont omis et une quantité manquante masque le total. Pour les milliers, saisissez 5320 ou 5 320.
 4. **Personnaliser** règle séparément les champs des voyages individuels et ceux du récapitulatif. Vérifiez la carte ou le message, puis choisissez **PNG**, **Copier** ou **Partager**. Sélectionnez le destinataire dans votre application de messagerie et vérifiez le texte avant l’envoi.
 5. Les bons sont conservés dans la sauvegarde JSON. Après clôture, ouvrez la journée dans **Archives**, choisissez la version puis **Bons de voyage**. Les modifications d’affichage dans les archives sont temporaires.
+
+### Nommer le récapitulatif
+
+Dans **Récap. → Titre du récap.**, saisissez par exemple **Récolte du jour – Myrtilles**, puis touchez **Enregistrer**. Ce titre figure en haut du PNG et une seule fois au début du message WhatsApp. Chaque voyage individuel garde le titre du bon. **Par défaut** rétablit le titre proposé pour les livraisons, les transferts ou les voyages.
+
+Pour un bon clôturé, ouvrez **Bons récents** pour enregistrer le titre. Depuis **Archives**, le changement s’applique uniquement à l’export en cours.
 
 ### Corriger la date d’un bon
 
@@ -39,6 +45,8 @@ Ouvrez l’application installée et vérifiez qu’elle fonctionne en mode avio
 Gardez une sauvegarde JSON dans un emplacement extérieur à l’application. Les données ne sont pas automatiquement synchronisées vers un autre téléphone.
 
 ### البداية بالدارجة
+
+باش تعطي للريكاب عنوان بوحدو، دخل لـ **Récap.** وضغط على **Titre du récap.** كتب العنوان وضغط على **Enregistrer**. سميات الفوياجات كيبقاو كيف كانو. إلا كان البون مسدود، بدّل العنوان من **Bons récents** باش يتحفظ. من **Archives** التغيير كيبقى غير للتصدير الحالي.
 
 باش تصحّح تاريخ البون، ضغط على التاريخ تحت **Bons de voyage**، اختار **Hier** للبارح أو نهار آخر من التقويم، ومن بعد **Appliquer**. التاريخ كيتبدّل فالفوياجات ديال هاد البون والريكاب والصورة والرسالة. تاريخ البوانتاج كيبقى كيف كان.
 

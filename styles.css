@@ -577,13 +577,16 @@ button:disabled { opacity: .65; cursor: wait; }
 #voucher-date-button { justify-self: start; max-width: 100%; }
 #voucher-date-button:disabled { padding: 0; color: var(--text-muted); background: transparent; cursor: default; min-height: 20px; }
 #voucher-date-button:disabled .ui-icon { display: none; }
-#voucherDateModal { width: min(400px, calc(100% - 24px)); }
-#voucherDateModal .stack { grid-template-columns: minmax(0,1fr); }
-#voucher-date-scope { font-size: .87rem; color: var(--text-muted); }
+#voucherDateModal, #recapTitleModal { width: min(400px, calc(100% - 24px)); }
+#voucherDateModal .stack, #recapTitleModal .stack { grid-template-columns: minmax(0,1fr); }
+#voucher-date-scope, #recap-title-note { font-size: .87rem; color: var(--text-muted); }
+#recapTitleModal .btn { flex: 1; padding-inline: 6px; }
+#recap-title-edit { padding-inline: 7px; font-size: .81rem; }
+#recap-title-edit .ui-icon { width: 15px; height: 15px; }
 #voucher-days button { flex: 1; flex-direction: column; gap: 0; padding-inline: 4px; font-size: .85rem; }
 #voucher-days small { font-size: .76rem; font-weight: 600; }
 #voucher-days [aria-pressed=true] { background: var(--soft-accent); color: var(--accent); border-color: var(--accent); }
-#voucher-date-error { color: var(--danger); }
+#voucher-date-error, #recap-title-error { color: var(--danger); }
 #voucher-date-apply { white-space: normal; }
 #voucher-kinds { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 #recent-title { min-width: 0; flex: 1; align-self: center; overflow-wrap: anywhere; font-size: 1rem; }
