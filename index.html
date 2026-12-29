@@ -564,8 +564,11 @@
         <form class="stack" onsubmit="event.preventDefault(); confirmMovement()">
             <label>Type<select id="mov-type" onchange="updateMovementFields()"><option value="OUVRIER">Ouvrier(s)</option><option value="ÉQUIPE">Équipe(s)</option><option value="CAPORAL">Caporal(s)</option><option value="TRACTORISTE">Tractoriste</option><option value="Autre">Autre…</option></select></label>
             <input type="text" id="mov-type-custom" placeholder="Préciser le type" aria-label="Type personnalisé" hidden>
-            <label><span id="mov-qty-label">Nombre</span><input type="number" id="input-mov-qty" min="1" step="1" inputmode="numeric" placeholder="0" required autofocus></label>
-            <label id="mov-team-field"><span id="mov-team-label">Nom de l’équipe</span><input type="text" id="mov-team-name" maxlength="120"></label>
+            <div id="mov-quantities">
+                <label><span id="mov-qty-label">Nombre</span><input type="number" id="input-mov-qty" min="1" step="1" inputmode="numeric" placeholder="0" oninput="updateMovementFields()" required autofocus></label>
+                <label id="mov-effectif-field" hidden>Effectif total<input type="number" id="input-mov-effectif" min="1" step="1" inputmode="numeric" placeholder="Facultatif" disabled></label>
+            </div>
+            <label id="mov-team-field"><span id="mov-team-label">Nom de l’équipe</span><input type="text" id="mov-team-name" maxlength="120" placeholder="Facultatif"></label>
             <label id="mov-loc-field"><span id="mov-label-loc">Destination / source</span><select id="mov-loc"></select></label>
             <input type="text" id="mov-loc-custom" placeholder="Préciser le lieu" aria-label="Lieu personnalisé" hidden>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="closeMovModal()">Annuler</button><button type="submit" class="btn btn-primary">Confirmer</button></div>

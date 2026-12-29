@@ -162,10 +162,18 @@ function renderExtraInfoInputs() {
     document.getElementById('inp-emb-nouveau').value = appData.extraInfo.hires.nouveau || '';
     document.getElementById('inp-emb-af').value = appData.extraInfo.hires.af || '';
     const container = document.getElementById('movements-input-list');
-    const rows = (entries, type, label) => entries.map((text, index) =>
-        `<div class="mov-item"><span>${label} : ${escapeHTML(text.replace(/^.*? : /, ''))}</span>
-        <button type="button" class="icon-button mov-remove" aria-label="Supprimer le mouvement" onclick="removeMovement('${type}', ${index})">×</button></div>`
-    ).join('');
+    const rows = (entries, type, label) => entries.map((entry, index) => {
+        const group = teamMovement(entry);
+        const direction = type === 'transfert' ? 'Vers' : 'De';
+        const text = group
+            ? escapeHTML([group.team, direction + ' ' + group.location].filter(Boolean).join(' · '))
+                + '<small>' + escapeHTML(teamMovementAmount(group)) + '</small>'
+            : escapeHTML(entry.replace(/^.*? : /, ''));
+        const edit = group ? `<button type="button" class="icon-button mov-edit" aria-label="Modifier le mouvement"
+            onclick="openMovementModal('${type}', ${index})"><i class="ui-icon icon-pencil" aria-hidden="true"></i></button>` : '';
+        return `<div class="mov-item"><span>${label} : ${text}</span>${edit}
+            <button type="button" class="icon-button mov-remove" aria-label="Supprimer le mouvement" onclick="removeMovement('${type}', ${index})">×</button></div>`;
+    }).join('');
     const hires = appData.extraInfo.hireEntries.map(entry =>
         `Embauche : ${entry.count} prs · ${entry.type === 'ÉQUIPE' ? 'Équipe complète' : 'Renfort'}${entry.team ? ' · ' + entry.team : ''}`);
     container.innerHTML = rows(appData.extraInfo.transfers, 'transfert', 'Transfert')
@@ -173,12 +181,12 @@ function renderExtraInfoInputs() {
         + rows(hires, 'hire', 'Embauche');
 }
 function renderExtraInfoSummary() {
-    for (const [id, entries, fallback] of [
-        ['summary-transfers', appData.extraInfo.transfers, 'Aucun transfert sortant'],
-        ['summary-strangers', appData.extraInfo.strangers, 'Aucune arrivée externe']
+    for (const [id, entries, fallback, direction] of [
+        ['summary-transfers', appData.extraInfo.transfers, 'Aucun transfert sortant', 'Vers'],
+        ['summary-strangers', appData.extraInfo.strangers, 'Aucune arrivée externe', 'De']
     ]) {
         document.getElementById(id).innerHTML = entries.length
-            ? entries.map(text => `<div>${escapeHTML(text)}</div>`).join('')
+            ? entries.map(entry => `<div>${escapeHTML(movementText(entry, direction))}</div>`).join('')
             : `<div class="muted">${fallback}</div>`;
     }
     document.getElementById('sum-emb-ancien').innerText = appData.extraInfo.hires.ancien || 0;
@@ -409,16 +417,30 @@ function updateProductionData(serre, val) { appData.productionData[serre] = pars
 function updateIndividualInput(label, val) { appData.inputs[label] = parseInt(val) || 0; saveAndCalc(); }
 function updateEmbauche(type, val) { appData.extraInfo.hires[type] = parseInt(val) || 0; saveAndCalc(); }
 
+let movementEdit = null;
+const movementKeys = { transfert: 'transfers', etranger: 'strangers', hire: 'hireEntries' };
+
 function updateMovementFields() {
     const hiring = movMode === 'hire';
     const type = document.getElementById('mov-type').value;
+    const group = !hiring && type === 'ÉQUIPE';
+    document.getElementById('mov-quantities').classList.toggle('inputs-grid', group);
+    document.getElementById('mov-effectif-field').hidden = !group;
+    document.getElementById('input-mov-effectif').disabled = !group;
     document.getElementById('mov-team-field').hidden = !hiring && type !== 'ÉQUIPE';
-    document.getElementById('mov-team-label').textContent = hiring && type !== 'ÉQUIPE' ? 'Équipe existante' : 'Nom de l’équipe';
-    document.getElementById('mov-qty-label').textContent = !hiring && type === 'ÉQUIPE' ? 'Nombre d’équipes' : 'Nombre de personnes';
+    const multiple = group && countPeople(document.getElementById('input-mov-qty').value) > 1;
+    document.getElementById('mov-team-label').textContent = hiring && type !== 'ÉQUIPE' ? 'Équipe existante'
+        : multiple ? 'Noms des équipes' : 'Nom de l’équipe';
+    document.getElementById('mov-qty-label').textContent = group ? 'Nb d’équipes' : 'Nombre de personnes';
     document.getElementById('mov-loc-field').hidden = hiring;
 }
 
-function openMovementModal(mode) {
+function openMovementModal(mode, index = null) {
+    if (!ensureWorkingDay()) return;
+    const entries = appData.extraInfo[movementKeys[mode]];
+    const existing = index === null ? null : teamMovement(entries[index]);
+    if (index !== null && !existing) return;
+    movementEdit = existing ? { index, entries, original: entries[index] } : null;
     movMode = mode;
     const dialog = document.getElementById('movementModal');
     dialog.querySelector('form').reset();
@@ -430,8 +452,23 @@ function openMovementModal(mode) {
     for (const option of type.options) option.hidden = mode === 'hire' && !['OUVRIER', 'ÉQUIPE'].includes(option.value);
     type.options[0].textContent = mode === 'hire' ? 'Personnes dans une équipe existante' : 'Personne(s)';
     type.options[1].textContent = mode === 'hire' ? 'Équipe complète' : 'Équipe(s)';
+    if (existing) {
+        type.value = 'ÉQUIPE';
+        document.getElementById('input-mov-qty').value = existing.count;
+        document.getElementById('input-mov-effectif').value = existing.headcount ?? '';
+        document.getElementById('mov-team-name').value = existing.team;
+        const locations = document.getElementById('mov-loc');
+        locations.value = existing.location;
+        if (!locations.value || locations.value === 'Autre') {
+            locations.value = 'Autre';
+            const custom = document.getElementById('mov-loc-custom');
+            custom.hidden = false;
+            custom.value = existing.location;
+        }
+    }
     updateMovementFields();
     dialog.showModal();
+    if (existing) document.getElementById('input-mov-effectif').focus();
 }
 
 function closeMovModal() { document.getElementById('movementModal').close(); }
@@ -442,8 +479,15 @@ function confirmMovement() {
     const count = countPeople(document.getElementById('input-mov-qty').value);
     const team = document.getElementById('mov-team-name').value.trim();
     if (!type || !count) return;
+    const entries = appData.extraInfo[movementKeys[movMode]];
+    if (movementEdit && (movementEdit.entries !== entries || entries[movementEdit.index] !== movementEdit.original)) {
+        closeMovModal();
+        alert('La journée ou le mouvement a changé. Rouvrez la saisie.');
+        return;
+    }
+    let entry;
     if (movMode === 'hire') {
-        appData.extraInfo.hireEntries.push({ type, count, team });
+        entry = { type, count, team };
     } else {
         const selectedLoc = document.getElementById('mov-loc').value;
         const loc = selectedLoc === 'Autre' ? document.getElementById('mov-loc-custom').value.trim() : selectedLoc;
@@ -451,19 +495,36 @@ function confirmMovement() {
             document.getElementById('mov-loc-custom').focus();
             return;
         }
-        const unit = count > 1 && !type.endsWith('S') ? type + 'S' : type;
-        const note = selectedType === 'ÉQUIPE' && team ? ' · ' + team : '';
-        if (movMode === 'transfert') appData.extraInfo.transfers.push(`Transféré : ${count} ${unit} Vers ${loc}${note}`);
-        else appData.extraInfo.strangers.push(`Étrangers : ${count} ${unit} De ${loc}${note}`);
+        if (selectedType === 'ÉQUIPE') {
+            const field = document.getElementById('input-mov-effectif');
+            const headcount = field.value === '' ? null : countPeople(field.value);
+            if (headcount === 0) {
+                alert('Indiquez un effectif entier positif ou laissez la case vide.');
+                field.focus();
+                return;
+            }
+            entry = { type, count, headcount, location: loc, team };
+        } else {
+            const unit = count > 1 && !type.endsWith('S') ? type + 'S' : type;
+            entry = movMode === 'transfert' ? `Transféré : ${count} ${unit} Vers ${loc}` : `Étrangers : ${count} ${unit} De ${loc}`;
+        }
+    }
+    if (movementEdit) entries[movementEdit.index] = entry;
+    else entries.push(entry);
+    if (!saveAndCalc()) {
+        if (movementEdit) entries[movementEdit.index] = movementEdit.original;
+        else entries.pop();
+        renderExtraInfoSummary();
+        alert('Mouvement non enregistré. Vérifiez le stockage avant de réessayer.');
+        return;
     }
     closeMovModal();
     renderExtraInfoInputs();
-    saveAndCalc();
 }
 
 function removeMovement(type, index) {
     if (!confirm('Supprimer ce mouvement ?')) return;
-    const key = { transfert: 'transfers', etranger: 'strangers', hire: 'hireEntries' }[type];
+    const key = movementKeys[type];
     appData.extraInfo[key].splice(index, 1);
     renderExtraInfoInputs();
     saveAndCalc();

@@ -183,6 +183,11 @@ function atlasMovementAmount(count, unit = 'prs') {
 
 function atlasMovementRows(values, direction) {
     return (Array.isArray(values) ? values : []).map(value => {
+        const group = teamMovement(value);
+        if (group) {
+            const location = direction + ' ' + group.location;
+            return [group.team || location, group.team ? location : '', teamMovementAmount(group)];
+        }
         if (typeof value !== 'string') return null;
         const label = value.trim().replace(/^(?:transf[ée]r[ée]s?|transferts?|[ée]trangers?)\s*:\s*/i, '');
         if (!label || /^(?:r\.?a\.?s\.?|[-—])$/i.test(label)) return null;

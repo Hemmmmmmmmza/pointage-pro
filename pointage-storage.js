@@ -112,8 +112,13 @@ function normaliseDraft(value) {
     if (!isRecord(draft.extraInfo)) throw new Error('Mouvements invalides.');
     draft.extraInfo = { ...defaults.extraInfo, ...draft.extraInfo };
     draft.extraInfo.hires = { ...defaults.extraInfo.hires, ...draft.extraInfo.hires };
-    stringList(draft.extraInfo.transfers);
-    stringList(draft.extraInfo.strangers);
+    for (const entries of [draft.extraInfo.transfers, draft.extraInfo.strangers]) {
+        if (!Array.isArray(entries) || entries.some(entry => typeof entry !== 'string' && (
+            !isRecord(entry) || entry.type !== 'ÉQUIPE' || !Number.isSafeInteger(entry.count) || entry.count < 1
+            || (entry.headcount != null && (!Number.isSafeInteger(entry.headcount) || entry.headcount < 1))
+            || typeof entry.location !== 'string' || !entry.location.trim() || typeof entry.team !== 'string'
+        ))) throw new Error('Mouvement d’équipes invalide.');
+    }
     numberMap(draft.extraInfo.hires);
     if (!Array.isArray(draft.transports) || draft.transports.some(vehicle => !isRecord(vehicle)
         || typeof vehicle.id !== 'string' || typeof vehicle.name !== 'string' || typeof vehicle.matricule !== 'string'

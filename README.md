@@ -4,7 +4,9 @@
 
 An offline Android application for agricultural team attendance, production and daily reports. It is maintained from real field use, with separate screens for the day, data entry, daily cards and archives. Interface assets and report libraries are bundled in the app. Records stay on the phone; there is no account, backend or automatic synchronization.
 
-**Android source version 2.2.5.** Pointage Terrain installs separately with its own package, certificate and local records. The original Pointage Pro build still requires the original signing certificate.
+**Android source version 2.2.6.** Pointage Terrain installs separately with its own package, certificate and local records. The original Pointage Pro build still requires the original signing certificate.
+
+In **Saisie → Mouvements**, choose **Équipe(s)** for incoming or outgoing teams. Enter the number of teams and optionally their combined headcount. The pencil lets you fill it in later. The movement card shows both figures together, for example **2 Éq · 37 prs**. Daily attendance is unchanged.
 
 New trips reuse the voucher title, plate, departure time, variety and custom fields. The next day's first voucher can reuse details from the same farm and voucher type. Enter fresh quantities and rejects for each trip.
 

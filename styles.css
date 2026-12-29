@@ -210,7 +210,7 @@ p { overflow-wrap: anywhere; }
 .hd-sum-group-title { margin: 9px 0 1px; color: var(--text-muted); font-size: .73rem; font-weight: 800; }
 .hd-footer-stats { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 12px; color: var(--text-muted); font-size: .74rem; }
 .hd-footer-stats b { color: var(--text); }
-.movement-summary { font-size: .84rem; }
+.movement-summary { font-size: .84rem; overflow-wrap: anywhere; }
 .card-absence { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .82rem; }
 .card-absence label { display: flex; gap: 6px; align-items: center; min-height: 44px; color: var(--text-muted); }
 .card-absence strong { text-align: right; font-weight: 800; }
@@ -243,6 +243,10 @@ input.rendement-input { max-width: 115px; text-align: right; }
 .time-inputs { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .delete-icon, .op-delete, .mov-remove { color: var(--danger); }
 .mov-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+#mov-quantities { align-items: end; }
+.mov-item > span { flex: 1; min-width: 0; }
+.mov-item small { display: block; color: var(--accent); font-size: .81rem; font-weight: 800; }
+.mov-item .mov-edit { color: var(--accent); }
 #movements-input-list:not(:empty) { margin-top: 8px; }
 
 .archive-head { align-items: center; flex-wrap: wrap; }
@@ -491,7 +495,7 @@ button:disabled { opacity: .65; cursor: wait; }
 .segmented [aria-current] { background: var(--soft-accent); color: var(--accent); font-weight: 800; }
 .field-tabs {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: .9fr 1fr 1fr 1.24fr;
     gap: 4px;
     padding: 4px;
     border: 1px solid var(--border);
@@ -501,6 +505,9 @@ button:disabled { opacity: .65; cursor: wait; }
 }
 .field-tabs button { display: grid; place-items: center; align-content: center; gap: 3px; min-height: 51px; padding: 4px 2px; border: 0; border-radius: 9px; color: var(--text-muted); background: transparent; font-size: .76rem; overflow-wrap: anywhere; }
 .field-tabs button[aria-pressed="true"] { background: var(--soft-accent); color: var(--accent); font-weight: 800; }
+@media (max-width: 360px) {
+    .field-tabs button { font-size: .69rem; padding-inline: 0; }
+}
 .field-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; margin-bottom: 12px; }
 .team-search { min-width: min(210px, 100%); position: relative; flex: 1 1 230px; color: var(--text-muted); }
 .team-search .ui-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); pointer-events: none; }

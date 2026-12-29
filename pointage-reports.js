@@ -10,8 +10,10 @@ function generateReportHTML(date, data) {
     const operations = operationReportRows(data.stats);
     const total = (s.m_mo||0)+(s.m_ff||0)+(s.m_pf||0)+(s.m_gard||0)+(s.a_mo||0)+(s.a_enc||0)+(s.pending||0);
 
-    let transList = ex.transfers && ex.transfers.length ? ex.transfers.map(t=>`<li>${escapeHTML(t)}</li>`).join('') : '<li>-</li>';
-    let stranList = ex.strangers && ex.strangers.length ? ex.strangers.map(t=>`<li>${escapeHTML(t)}</li>`).join('') : '<li>-</li>';
+    const movementList = (entries, direction) => entries?.length
+        ? entries.map(entry => `<li>${escapeHTML(movementText(entry, direction))}</li>`).join('') : '<li>-</li>';
+    const transList = movementList(ex.transfers, 'Vers');
+    const stranList = movementList(ex.strangers, 'De');
 
     let opsGrid = ""; let opsTotal = 0; for (const [key, val] of operations) { opsTotal += val; opsGrid += `<div class="rep-ops-item"><span>${escapeHTML(key)}</span><span>${val}</span></div>`; }
 

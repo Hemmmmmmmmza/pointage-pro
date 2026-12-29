@@ -1,5 +1,26 @@
 const unknownOriginLabel = 'À préciser';
 
+// Movement figures describe the whole group. They never add to attendance.
+// Older versions saved the direction, location and optional team in one string.
+function teamMovement(entry) {
+    if (entry?.type === 'ÉQUIPE') return entry;
+    if (typeof entry !== 'string') return null;
+    const match = entry.trim().match(/^(?:(?:transf[ée]r[ée]s?|transferts?|[ée]trangers?)\s*:\s*)?(\d+)\s+(?:[ée]quipes?|[ée]q)\.?\s+(?:vers|du|de)\s+(.+?)(?: · (.*))?$/i);
+    if (!match || !countPeople(match[1])) return null;
+    return { type: 'ÉQUIPE', count: Number(match[1]), headcount: null, location: match[2], team: match[3] || '' };
+}
+
+function teamMovementAmount(entry) {
+    return entry.count + ' Éq' + (entry.headcount ? ' · ' + entry.headcount + ' prs' : '');
+}
+
+function movementText(entry, direction) {
+    const group = teamMovement(entry);
+    if (!group) return entry;
+    const label = direction === 'Vers' ? 'Transféré' : 'Étrangers';
+    return label + ' : ' + [group.team, direction + ' ' + group.location, teamMovementAmount(group)].filter(Boolean).join(' · ');
+}
+
 function operationGroups(operations) {
     const groups = new Map();
     operations.forEach((operation, index) => {

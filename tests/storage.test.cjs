@@ -621,3 +621,59 @@ test('each recap has one independent, escaped heading across voucher kinds', () 
         assert.equal(other.run('voucherContent(appData.vouchers[0]).title'), 'Bilan <nord> & sud');
     }
 });
+
+test('movement headcounts survive backup and rollover, with older movements still readable', () => {
+    const env = harness();
+    env.run(`appData.extraInfo.transfers = [
+        {type:'ÉQUIPE', count:2, headcount:37, location:'Q18', team:'A <B>'},
+        'Transféré : 1 OUVRIER Vers Q03'
+    ];
+    appData.extraInfo.strangers = [
+        'Étrangers : 02 Éq Du Q29',
+        {type:'ÉQUIPE', count:3, headcount:46, location:'Q11', team:''}
+    ]; saveAndCalc()`);
+    const backup = env.json('createBackup()');
+    const target = harness();
+    assert.equal(restore(target, backup), true);
+    assert.deepEqual(target.json('appData.extraInfo'), backup.draft.extraInfo);
+    assert.deepEqual(target.json("teamMovement('Transféré : 2 ÉQUIPES Vers Q18 · Groupe A')"),
+        {type:'ÉQUIPE', count:2, headcount:null, location:'Q18', team:'Groupe A'});
+    target.setNow('2026-12-02T12:00:00Z');
+    assert.equal(target.run('ensureWorkingDay()'), true);
+    assert.deepEqual(target.json('appData.extraInfo.transfers'), []);
+    const date = "'01/12/2026'";
+    const args = date + ', readHistory()[' + date + ']';
+    for (const html of ['buildAtlasCard("embauche-transfert", ' + args + ')',
+        'buildAtlasCard("rapport-journalier", ' + args + ')', 'generateReportHTML(' + args + ')']) {
+        const text = target.run(html);
+        assert.match(text, /A &lt;B&gt;/);
+        assert.match(text, /2 Éq · 37 prs/);
+        assert.match(text, /3 Éq · 46 prs/);
+        assert.match(text, /De Q29/);
+        assert.doesNotMatch(text, /\[object Object\]|· 0 prs/);
+    }
+    for (const bad of [-1, 1.5, 0, '37']) {
+        backup.draft.extraInfo.transfers[0].headcount = bad;
+        const recipient = harness();
+        seed(recipient, 4);
+        const before = recipient.json('appData');
+        assert.equal(restore(recipient, backup), false);
+        assert.deepEqual(recipient.json('appData'), before);
+    }
+});
+
+test('retrying a team transfer after a failed save does not duplicate the movement', () => {
+    const env = harness();
+    env.run(`movMode='transfert';
+        document.getElementById('mov-type').value='ÉQUIPE';
+        document.getElementById('input-mov-qty').value='2';
+        document.getElementById('input-mov-effectif').value='37';
+        document.getElementById('mov-loc').value='Q18'`);
+    env.failOnce('agri_draft_v12');
+    env.run('confirmMovement()');
+    assert.deepEqual(env.json('appData.extraInfo.transfers'), []);
+    env.run('confirmMovement()');
+    assert.deepEqual(env.json('appData.extraInfo.transfers'), [
+        {type:'ÉQUIPE', count:2, headcount:37, location:'Q18', team:''}
+    ]);
+});

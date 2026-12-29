@@ -1,6 +1,6 @@
 # Guide Pointage Pro sur Android
 
-**Pointage Terrain 2.2.5** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
+**Pointage Terrain 2.2.6** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
 
 ## Bons de voyage
 
@@ -46,6 +46,8 @@ Gardez une sauvegarde JSON dans un emplacement extérieur à l’application. Le
 
 ### البداية بالدارجة
 
+فـ **Saisie → Mouvements** اختار **+ Transfert** أو **+ Étrangers**، ومن **Type** اختار **Équipe(s)**. دخل عدد الفرق فـ **Nb d’équipes**. إلا عرفتي المجموع ديال الناس ديال هاد الفرق كاملين، كتبو فـ **Effectif total**. إلا ما عرفتيهش خليه خاوي، وتقدر تزيدو من بعد بالقلم. فالبطاقة غادي يبان مثلاً **2 Éq · 37 prs** بلا ما يتزاد العدد مرة أخرى فالإفيكتيف ديال النهار.
+
 باش تعطي للريكاب عنوان بوحدو، دخل لـ **Récap.** وضغط على **Titre du récap.** كتب العنوان وضغط على **Enregistrer**. سميات الفوياجات كيبقاو كيف كانو. إلا كان البون مسدود، بدّل العنوان من **Bons récents** باش يتحفظ. من **Archives** التغيير كيبقى غير للتصدير الحالي.
 
 باش تصحّح تاريخ البون، ضغط على التاريخ تحت **Bons de voyage**، اختار **Hier** للبارح أو نهار آخر من التقويم، ومن بعد **Appliquer**. التاريخ كيتبدّل فالفوياجات ديال هاد البون والريكاب والصورة والرسالة. تاريخ البوانتاج كيبقى كيف كان.
@@ -64,6 +66,8 @@ Gardez une sauvegarde JSON dans un emplacement extérieur à l’application. Le
 2. Ouvrez **Pointage**, puis **Ajouter une équipe**. Renseignez son nom, sa catégorie, son lieu de travail et son transport.
 3. Ajoutez les opérations et les effectifs correspondants. Utilisez les postes individuels lorsqu’ils s’appliquent à votre organisation.
 4. Saisissez les mouvements et les embauches utiles, puis contrôlez le tableau de bord.
+
+Dans **Saisie → Mouvements**, choisissez **+ Transfert** ou **+ Étrangers**, puis **Équipe(s)**. Indiquez le nombre d’équipes et, si vous le connaissez, l’**Effectif total** de ces équipes réunies. Pour deux équipes de 20 et 17 personnes, la fiche affiche **2 Éq · 37 prs**. Si vous laissez l’effectif vide, seule la mention **2 Éq** apparaît. Le crayon permet de compléter ou de corriger le mouvement en cours de journée. Ces chiffres ne s’ajoutent pas à l’effectif du jour.
 
 Pour une démonstration sur une installation vide, utilisez des noms fictifs : « Équipe Démo », 12 personnes en « Récolte », dans « S01 ». Les effectifs des opérations sont additionnés ; l’application ne reconnaît pas une personne comptée deux fois.
 

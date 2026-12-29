@@ -250,6 +250,85 @@ async function run() {
   browser = await chromium.launch({ headless: true,
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 
+  await scenario('team movements can include an optional total without changing daily attendance', async () => {
+    const data = draft();
+    data.extraInfo.strangers = ['Étrangers : 1 ÉQUIPE De Q07 · Équipe Démo'];
+    const s = await session(seed(data));
+    try {
+      const p = s.page;
+      p.setDefaultTimeout(8000);
+      await p.setViewportSize({width: 320, height: 660});
+      const attendance = () => p.textContent('#s-grand-total');
+      const movements = () => p.click('[data-work-panel="movements"]');
+      const headcount = p.locator('#input-mov-effectif');
+      const save = () => p.click('#movementModal [type=submit]');
+      const edit = i => p.locator('#movements-input-list .mov-edit').nth(i).click();
+      const amounts = () => p.evaluate(() => {
+        const template = document.createElement('template');
+        template.innerHTML = buildAtlasCard('embauche-transfert', workingDate, currentReport());
+        return [...template.content.querySelectorAll('.movement .amount')].map(n => n.textContent);
+      });
+      const before = await attendance();
+      await view(p, 'main');
+      await movements();
+      await p.click('#field-movements [onclick*=transfert]');
+      assert.equal(await headcount.isVisible(), false);
+      await p.selectOption('#mov-type', 'ÉQUIPE');
+      await p.fill('#input-mov-qty', '2');
+      for (const value of ['-1', '0', '1.5']) {
+        await headcount.fill(value);
+        assert.equal(await headcount.evaluate(el => el.checkValidity()), false);
+      }
+      await headcount.fill('37');
+      await p.selectOption('#mov-loc', 'Q18');
+      assert.ok(await p.locator('#movementModal').evaluate(el => el.scrollWidth <= el.clientWidth));
+      await save();
+      await p.click('#field-movements [onclick*=etranger]');
+      await p.selectOption('#mov-type', 'ÉQUIPE');
+      assert.equal(await headcount.inputValue(), '');
+      await p.fill('#input-mov-qty', '3');
+      await p.selectOption('#mov-loc', 'Autre');
+      await p.fill('#mov-loc-custom', 'Nord');
+      await save();
+      assert.deepEqual(await amounts(), ['R.A.S', '1 Éq', '3 Éq', '2 Éq · 37 prs']);
+      assert.equal((await stored(p)).draft.extraInfo.strangers[1].headcount, null);
+      await p.reload();
+      await view(p, 'main');
+      await movements();
+      await edit(2);
+      assert.equal(await p.inputValue('#mov-loc-custom'), 'Nord');
+      await headcount.fill('46');
+      await save();
+      await edit(1);
+      assert.equal(await p.inputValue('#mov-team-name'), 'Équipe Démo');
+      assert.equal(await p.inputValue('#mov-loc'), 'Q07');
+      await headcount.fill('12');
+      await save();
+      assert.deepEqual(await amounts(), ['R.A.S', '1 Éq · 12 prs', '3 Éq · 46 prs', '2 Éq · 37 prs']);
+      await edit(1);
+      await headcount.fill('');
+      await save();
+      await p.click('#field-movements [onclick*=hire]');
+      await p.selectOption('#mov-type', 'ÉQUIPE');
+      assert.equal(await headcount.isDisabled(), true);
+      await p.click('#movementModal .modal-heading button');
+      assert.equal(await attendance(), before);
+      assert.match(await p.textContent('#summary-transfers'), /Vers Q18 · 2 Éq · 37 prs/);
+      assert.match(await p.textContent('#summary-strangers'), /De Nord · 3 Éq · 46 prs/);
+      assert.deepEqual(await amounts(), ['R.A.S', '1 Éq', '3 Éq · 46 prs', '2 Éq · 37 prs']);
+      await view(p, 'fiches');
+      const file = await nativeFile(p, () => p.getByRole('button', { name: 'Exporter les mouvements en PNG' }).click());
+      assert.match(file.filename, /^embauche-transfert-/);
+      assert.ok(file.bytes.length > 1000);
+      await p.click('button[onclick="saveDay()"]');
+      await view(p, 'archives');
+      await p.click('#archive-list button');
+      const reportText = await p.textContent('#modal-body-container');
+      assert.match(reportText, /2 Éq · 37 prs/);
+      assert.match(reportText, /3 Éq · 46 prs/);
+    } finally { await s.close(); }
+  });
+
   await scenario('recap titles are independent in the card, WhatsApp, reopened drafts and recent vouchers', async () => {
     const trip = { no: 1, variety: 'E.S', plate: '12345-A-34', departure: '12:10', amountMilli: 339000, rejectMilli: 0, extra: [] };
     const bon = { kind: 'shipment', title: 'Bon de livraison', unit: 'kg', deliveryDate: YESTERDAY_KEY, trips: [trip],
