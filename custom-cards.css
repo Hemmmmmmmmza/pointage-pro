@@ -1,0 +1,97 @@
+#open-bons { margin-bottom: 8px; }
+#open-custom { margin-bottom: 14px; }
+#customModal {
+  width: min(540px, 100% - 18px); padding: 0 15px 14px;
+  scroll-padding: 170px 0 55px;
+}
+.custom-top { position: sticky; z-index: 2; top: 0; background: var(--card); padding: 15px 0 9px; }
+.custom-top .modal-heading { margin-bottom: 11px; }
+#custom-scope, .custom-tip, #custom-status { color: var(--text-muted); font-size: .78rem; line-height: 1.45; }
+.custom-switch, .custom-line { display: flex; align-items: center; gap: 8px; }
+.custom-switch select, .custom-fields { flex: 1; min-width: 0; }
+#customModal select, #customModal input, #customModal textarea { font-size: .94rem; }
+#customModal select, #customModal input:not([type="checkbox"]) { min-height: 44px; }
+#customModal select:disabled { opacity: 1; color: var(--text-muted); }
+#customModal .btn { min-height: 44px; font-size: .83rem; padding-inline: 8px; }
+#customModal button:disabled { opacity: .45; }
+#customModal .icon-button { min-width: 40px; min-height: 42px; }
+.custom-tabs, .custom-insert, .custom-exports {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px;
+}
+.custom-tabs {
+  gap: 0; padding: 3px; border-radius: 12px; background: var(--input-bg);
+  border: 1px solid var(--border); margin-top: 12px;
+}
+.custom-tabs button { color: var(--text-muted); background: transparent; font-size: .85rem; font-weight: 800; min-height: 40px; border: 0; border-radius: 9px; padding: 0; }
+.custom-tabs button[aria-pressed="true"] { background: var(--soft-accent); color: var(--accent); }
+#custom-editor { display: grid; gap: 10px; padding-top: 4px; }
+#custom-rows { display: grid; gap: 7px; min-width: 0; }
+#custom-rows:empty { display: none; }
+.custom-row { min-width: 0; }
+.custom-row[data-hidden="true"] .custom-fields { opacity: .56; }
+.custom-row[data-hidden="true"] [data-action="tools"] { color: var(--accent); }
+.custom-line .icon-button { font: 700 .75rem Manrope, sans-serif; }
+.custom-line .icon-button[aria-expanded="true"] { color: var(--accent); background: var(--soft-accent); }
+.custom-fields { display: flex; gap: 6px; }
+.custom-fields input { flex: 1; }
+.custom-row[data-kind="heading"] input { background: var(--soft-accent); color: var(--accent); font-weight: 800; }
+.custom-live { width: 100%; color: var(--accent); font-weight: 750; }
+.custom-live small { display: block; margin: 3px 0 4px; font-size: .75rem; overflow-wrap: anywhere; }
+.custom-fields textarea {
+  font: inherit; resize: vertical; min-height: 60px; width: 100%; border: 1px solid var(--border); border-radius: 9px;
+  background: var(--input-bg); color: var(--text); padding: 9px 10px;
+}
+.custom-tools { display: flex; gap: 6px; justify-content: flex-end; padding-top: 6px; }
+.custom-tools .icon-button[data-action="remove"] { color: var(--danger); }
+.custom-import { position: relative; min-width: 0; }
+.custom-import .ui-icon { position: absolute; top: 13px; left: 10px; color: var(--accent); pointer-events: none; }
+#custom-source { margin-top: 0; padding-left: 36px; color: var(--accent); background: var(--soft-accent); font-size: .85rem; }
+#custom-settings { border-block: 1px solid var(--border); padding: 0 0 2px; }
+#custom-settings[open] { padding-bottom: 10px; }
+#custom-settings summary { padding: 11px 0; font-size: .85rem; font-weight: 800; cursor: pointer; }
+.custom-options, .custom-options label { display: flex; align-items: center; flex-wrap: wrap; }
+.custom-options { margin: 4px 0; justify-content: space-between; gap: 4px; }
+.custom-options label { gap: 6px; min-height: 42px; }
+#custom-preview { overflow: hidden; margin: 4px auto 0; }
+#custom-preview .atlas-export { transform-origin: top left; }
+#custom-message { font: inherit; font-size: .91rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--input-bg); user-select: text; }
+.custom-exports { position: sticky; bottom: 0; padding: 12px 0 6px; background: var(--card); }
+#custom-status:not(:empty) { margin-top: 8px; }
+#custom-status.save-error { color: var(--danger); background: var(--card); position: sticky; bottom: 0; padding-block: 6px; }
+@media (max-width: 368px) {
+  #customModal { padding-inline: 10px; }
+  #customModal .btn { padding-inline: 4px; font-size: .79rem; }
+  #customModal .btn .ui-icon { width: 15px; height: 15px; }
+  #customModal .custom-exports .ui-icon { display: none; }
+}
+@media (max-height: 550px) {
+  #customModal { scroll-padding-top: 10px; }
+  .custom-top { position: static; }
+}
+/* The on-device preview and saved image use the same sheet. */
+.atlas-export .fiche[data-fiche="personal"] {
+  --gutter: 16px; max-width: none; display: flex; flex-direction: column;
+  overflow-wrap: anywhere; transition: none;
+}
+.atlas-export [data-fiche="personal"] .mast { min-height: 102px; }
+.atlas-export [data-fiche="personal"] .mast-copy { padding: 12px 9px 12px var(--gutter); }
+.atlas-export [data-fiche="personal"] .mast h2 { font-size: 2.05rem; line-height: 1.06; margin: 4px 0 7px; unicode-bidi: plaintext; }
+.atlas-export [data-fiche="personal"] .mast time, .atlas-export [data-fiche="personal"] .company { font-size: .7rem; }
+.atlas-export [data-fiche="personal"] .sector { border-radius: 28px 0 0; min-width: 0; }
+.atlas-export [data-fiche="personal"] .sector b { font-size: 2.32rem; text-align: center; }
+.atlas-export [data-fiche="personal"] .body { flex: 1; padding-block: 14px; }
+.atlas-export [data-fiche="personal"] h3 {
+  margin: 12px 0 1px; border-left: 3px solid #799180; padding: 6px 9px;
+  font: 800 .9rem/1.35 Manrope, sans-serif; color: var(--green); background: var(--sage);
+}
+.atlas-export [data-fiche="personal"] h3:first-child { margin-top: 0; }
+.atlas-export [data-fiche="personal"] .body p {
+  padding: 8px 2px; white-space: pre-wrap; color: var(--quiet); font-size: .84rem;
+}
+.atlas-export .personal-pair { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--rule); font-size: .86rem; }
+.atlas-export .personal-pair span { min-width: 0; color: var(--quiet); }
+.atlas-export .personal-pair b { text-align: right; min-width: 0; font-weight: 800; }
+.atlas-export .personal-pair span:empty { display: none; }
+.atlas-export .personal-total { border: 0; padding: 8px 10px; background: var(--green); color: var(--paper); border-radius: 5px; margin-top: 6px; }
+.atlas-export .personal-total span { color: inherit; font-weight: 800; }
+.atlas-export [data-fiche="personal"] .foot { font-size: .67rem; }

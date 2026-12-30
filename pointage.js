@@ -205,7 +205,7 @@ function teamsFor(mode) {
 function renderTeams(mode) {
     const container = document.getElementById(mode === 'full' ? 'teams-container' : 'half-teams-container');
     const teams = teamsFor(mode);
-    const groups = [['domaine', 'Domaine'], ['maroc', 'Équipes marocaines'], ['africain', 'Équipes africaines']];
+    const groups = [['domaine', 'Domaine'], ['maroc', 'Équipes marocaines'], ['africain', 'Équipes subsahariennes']];
     container.innerHTML = groups.map(([group, label]) => {
         const cards = teams.map((team, index) => team.type === group ? renderTeam(team, mode, index) : '').join('');
         return cards ? `<section class="crew-section"><h3 class="team-group-separator">${label}</h3>${cards}</section>` : '';
@@ -856,7 +856,7 @@ function calculateStats(render = true) {
 
     document.querySelectorAll('#africain-summary-list').forEach(afList => {
         afList.innerHTML = '';
-        if(africainTeamsList.length === 0) afList.innerHTML = '<li style="text-align:center; color:var(--text-muted);">Aucune équipe africaine</li>';
+        if(africainTeamsList.length === 0) afList.innerHTML = '<li style="text-align:center; color:var(--text-muted);">Aucune équipe subsaharienne</li>';
         else afList.innerHTML = africainTeamsList.map(t => `<li class="hd-sum-item"><span>${escapeHTML(t.name)}</span><span class="hd-sum-data">${t.count} prs</span></li>`).join('');
     });
     safeText('africain-sum-total', africainSum + ' prs');
@@ -889,11 +889,11 @@ function calculateStats(render = true) {
         recList.innerHTML = '';
         if(recTeamsAfricain.length === 0 && recTeamsMaroc.length === 0) { recList.innerHTML = '<li style="text-align:center; color:var(--text-muted);">Aucune équipe de récolte</li>'; }
         else {
-            if(recTeamsAfricain.length > 0) { recList.innerHTML += `<div class="hd-sum-group-title">🌍 AFRICAINS</div>`; recTeamsAfricain.forEach(t => { recList.innerHTML += `<li class="hd-sum-item"><span>ÉQ : ${escapeHTML(t.name)}</span> <span class="hd-sum-data">CAP:${t.cap} | RÉC:${t.rec} | DÉG:${t.deg}</span></li>`; }); }
+            if(recTeamsAfricain.length > 0) { recList.innerHTML += `<div class="hd-sum-group-title">Équipes subsahariennes</div>`; recTeamsAfricain.forEach(t => { recList.innerHTML += `<li class="hd-sum-item"><span>ÉQ : ${escapeHTML(t.name)}</span> <span class="hd-sum-data">CAP:${t.cap} | RÉC:${t.rec} | DÉG:${t.deg}</span></li>`; }); }
             if(recTeamsMaroc.length > 0) { recList.innerHTML += `<div class="hd-sum-group-title">${regularTeamTitle}</div>`; recTeamsMaroc.forEach(t => { recList.innerHTML += `<li class="hd-sum-item"><span>ÉQ : ${escapeHTML(t.name)}</span> <span class="hd-sum-data">CAP:${t.cap} | RÉC:${t.rec} | DÉG:${t.deg}</span></li>`; }); }
         }
     });
-    safeHTML('rec-card-footer', `<div style="width:100%; border-bottom:1px dashed var(--text-muted); margin-bottom:5px; padding-bottom:5px; font-size:0.9em; font-weight:600;"><strong>${regularTeamTitle}</strong><br>Encadrement : ${recStats.mar.enc} | Récolte : ${recStats.mar.rec} | Dégagement : ${recStats.mar.deg}</div><div style="width:100%; font-size:0.9em; font-weight:600;"><strong>AFRICAINS</strong><br>Encadrement : ${recStats.afr.enc} | Récolte : ${recStats.afr.rec} | Dégagement : ${recStats.afr.deg}</div>`);
+    safeHTML('rec-card-footer', `<div style="width:100%; border-bottom:1px dashed var(--text-muted); margin-bottom:5px; padding-bottom:5px; font-size:0.9em; font-weight:600;"><strong>${regularTeamTitle}</strong><br>Encadrement : ${recStats.mar.enc} | Récolte : ${recStats.mar.rec} | Dégagement : ${recStats.mar.deg}</div><div style="width:100%; font-size:0.9em; font-weight:600;"><strong>Équipes subsahariennes</strong><br>Encadrement : ${recStats.afr.enc} | Récolte : ${recStats.afr.rec} | Dégagement : ${recStats.afr.deg}</div>`);
     safeHTML('rec-total-bar', `TOTAL GLOBAL :<br>Encadrement : ${recStats.mar.enc + recStats.afr.enc} | Récolte : ${recStats.mar.rec + recStats.afr.rec} | Dégagement : ${recStats.mar.deg + recStats.afr.deg}`);
 
     const activeSerresCount = Object.keys(rendementData).length;

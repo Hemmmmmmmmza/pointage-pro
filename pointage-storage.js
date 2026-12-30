@@ -12,7 +12,7 @@ const backupSizeLimit = 8 * 1024 * 1024; // Also enforced by the Android documen
 function newDraft() {
     return {
         headerInfo: {}, inputs: {}, teams: [], halfTeams: [], transports: [], localPeople: [], sourceWorkforce: null,
-        confirmedEmptyCards: [], vouchers: [],
+        confirmedEmptyCards: [], vouchers: [], customCards: [],
         extraInfo: { transfers: [], strangers: [], hireEntries: [], hires: { ancien: 0, nouveau: 0, af: 0 } },
         customOps: [], copyrightText: '', globalProduction: 0, productionData: {},
         customLocations: [], includeHalfDayInRecap: true
@@ -99,6 +99,7 @@ function normaliseDraft(value) {
         || !Number.isSafeInteger(draft.sourceWorkforce.fixed) || draft.sourceWorkforce.fixed < 0
         || typeof draft.sourceWorkforce.date !== 'string')) throw new Error('Statut du relevé invalide.');
     validateVouchers(draft.vouchers);
+    validateCustomCards(draft.customCards);
     numberMap(draft.inputs);
     numberMap(draft.productionData);
     numberMap({ globalProduction: draft.globalProduction });
@@ -326,7 +327,7 @@ function combineReports(current, incoming, keepCurrent = false) {
 
 function hasDraftInformation(draft) {
     const defaults = newDraft();
-    return hasDailyEntries(draft) || draft.teams.length > 0 || draft.halfTeams.length > 0
+    return hasDailyEntries(draft) || draft.teams.length > 0 || draft.halfTeams.length > 0 || draft.customCards.length > 0
         || Object.values(draft.headerInfo).some(text => text.trim()) || draft.customOps.length > 0
         || draft.customLocations.length > 0 || draft.transports.length > 0 || draft.localPeople.length > 0
         || draft.confirmedEmptyCards.length > 0
@@ -345,6 +346,7 @@ function clearedDraft(draft) {
     next.sourceWorkforce = null;
     next.confirmedEmptyCards = [];
     next.vouchers = [];
+    next.customCards = next.customCards.map(customTemplate);
     for (const vehicle of next.transports) vehicle.count = null;
     for (const person of next.localPeople) person.present = false;
     for (const team of [...next.teams, ...next.halfTeams]) for (const operation of team.ops) {
@@ -435,7 +437,8 @@ function localDate() {
 }
 
 function hasDailyEntries(draft = appData) {
-    return draft.vouchers.length > 0 || Object.values(draft.inputs).some(Number) || Number(draft.globalProduction) !== 0
+    return draft.vouchers.length > 0 || draft.customCards.some(customCardHasValues)
+        || Object.values(draft.inputs).some(Number) || Number(draft.globalProduction) !== 0
         || Object.values(draft.productionData).some(Number)
         || [...draft.teams, ...draft.halfTeams].some(team => team.ops.some(operation => Number(operation.count)))
         || draft.halfTeams.some(team => team.startT || team.endT)

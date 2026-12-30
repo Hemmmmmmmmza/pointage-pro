@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 
 const root = new URL('../', import.meta.url);
 const dist = new URL('dist/web/', root);
-const files = ['index.html', 'pointage.js', 'pointage-model.js', 'voyages.js', 'voyages-ui.js', 'pointage-storage.js', 'pointage-reports.js', 'dashboard.js', 'styles.css', 'pointage-catalog.js', 'atlas-cards.js', 'atlas-cards.css'];
+const files = ['index.html', 'pointage.js', 'pointage-model.js', 'voyages.js', 'voyages-ui.js', 'pointage-storage.js', 'pointage-reports.js', 'dashboard.js', 'styles.css', 'pointage-catalog.js', 'atlas-cards.js', 'atlas-cards.css', 'custom-cards.js', 'custom-cards-ui.js', 'custom-cards.css'];
 
 await rm(dist, { recursive: true, force: true });
 await mkdir(new URL('vendor/', dist), { recursive: true });
@@ -24,7 +24,7 @@ await Promise.all([
 
 const iconNames = ['archive', 'arrow-down-to-line', 'calendar-days', 'chevron-right', 'clipboard-list', 'files',
     'layout-dashboard', 'leaf', 'list-checks', 'menu', 'plus', 'search', 'settings',
-    'copy', 'file-pen-line', 'message-circle', 'pencil', 'package', 'boxes', 'timer', 'tractor', 'truck', 'users', 'x'];
+    'copy', 'file-pen-line', 'message-circle', 'pencil', 'package', 'boxes', 'arrow-up', 'arrow-down', 'eye', 'eye-off', 'trash-2', 'type', 'list-plus', 'sticky-note', 'layout-template', 'timer', 'tractor', 'truck', 'users', 'x'];
 const icons = await Promise.all(iconNames.map(async name => {
     const source = await readFile(new URL('node_modules/lucide-static/icons/' + name + '.svg', root), 'utf8');
     return '.icon-' + name + '{--icon:url("data:image/svg+xml;base64,' + Buffer.from(source).toString('base64') + '")}';

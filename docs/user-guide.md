@@ -1,6 +1,15 @@
 # Guide Pointage Pro sur Android
 
-**Pointage Terrain 2.2.7** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
+**Pointage Terrain 2.3.0** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
+
+## Fiches personnalisées
+
+1. Ouvrez **Fiches → Fiches personnalisées**. Donnez un titre à votre première fiche. **+ Nouvelle** permet de créer d’autres modèles.
+2. Utilisez **Champ** pour un libellé et une valeur, **Section** pour un sous-titre et **Note** pour un texte libre. Sous **Ajouter des données du jour**, choisissez un chiffre, une liste ou une opération. Par exemple, **Équipes subsahariennes** ajoute une ligne par équipe et le total. Le pointage d’origine reste intact.
+3. Touchez **•••** pour déplacer, masquer, dupliquer ou supprimer une ligne. Les champs vides et les listes sans données sont omis. Une valeur saisie à zéro reste visible.
+4. Dans **Présentation et modèle**, réglez le format de l’image et la visibilité de la ferme, de la date et de la signature. **Dupliquer** reprend aussi les valeurs de la fiche en cours. Vérifiez **Aperçu** pour l’image et **WhatsApp** pour le texte. **PNG** enregistre l’image, **Copier** et **Partager** utilisent le texte.
+
+La saisie est enregistrée sur le téléphone. À la clôture, les fiches du jour sont consultables dans **Archives** avec les chiffres de cette journée. Le modèle conserve ses libellés, ses sections et ses réglages. Les valeurs manuelles et les notes se vident pour éviter de reprendre les chiffres de la veille. Les données liées se remplissent avec le nouveau pointage. La sauvegarde JSON inclut les modèles et les fiches archivées.
 
 ## Bons de voyage
 
@@ -46,9 +55,13 @@ Gardez une sauvegarde JSON dans un emplacement extérieur à l’application. Le
 
 ### البداية بالدارجة
 
+فـ **Fiches → Fiches personnalisées** سمّي البطاقة، وزيد السطور اللي بغيتي بـ **Champ** والعناوين بـ **Section** والملاحظات بـ **Note**. من **Ajouter des données du jour** تقدر تجيب مثلاً **Équipes subsahariennes** بكل فرقة والعدد ديالها والمجموع. من **•••** كتقدر ترتّب السطور أو تخبّي شي سطر. شوف البطاقة فـ **Aperçu** والرسالة فـ **WhatsApp**.
+
+ملي كتسدّ النهار، كتلقى البطاقة القديمة فـ **Archives**. القالب كيبقى واجد، والقيم اللي كتبتي بيدك والملاحظات كيفرغو. الأرقام المربوطة بالبوانتاج كتتحدّث مع معطيات النهار الجديد.
+
 فـ **Saisie → Mouvements**، دخل لـ **+ Embauche détaillée** أو **+ Transfert**. فاللائحة **Type** اختار **Équipe marocaine** أو **Équipe subsaharienne** أو **Équipe** بلا وصف. فالأومبوش دخل عدد الناس ديال الفرقة، وفالترونسفير دخل عدد الفرق والمجموع ديال الناس إلا عرفتيه. تقدر تبدّل الوصف والعدد من بعد بالقلم.
 
-فـ **Fiches → Équipes africaines** كتلقى كل فرقة بالاسم والعدد والمجموع فالآخر. باش تدخل فرقة فهاد البطاقة، سير لـ **Saisie → Équipes**، اختار **Groupe → Équipe africaine** وعمّر أعداد العمليات. إلا كانت الفرقة مسجّلة، بدّل المجموعة بالقلم. الأومبوش والترونسفير بوحدهم ما كيزيدوش الحضور.
+فـ **Fiches → Équipes subsahariennes** كتلقى كل فرقة بالاسم والعدد والمجموع فالآخر. باش تدخل فرقة فهاد البطاقة، سير لـ **Saisie → Équipes**، اختار **Groupe → Équipe subsaharienne** وعمّر أعداد العمليات. إلا كانت الفرقة مسجّلة، بدّل المجموعة بالقلم. الأومبوش والترونسفير بوحدهم ما كيزيدوش الحضور.
 
 باش تعطي للريكاب عنوان بوحدو، دخل لـ **Récap.** وضغط على **Titre du récap.** كتب العنوان وضغط على **Enregistrer**. سميات الفوياجات كيبقاو كيف كانو. إلا كان البون مسدود، بدّل العنوان من **Bons récents** باش يتحفظ. من **Archives** التغيير كيبقى غير للتصدير الحالي.
 
@@ -71,7 +84,7 @@ Gardez une sauvegarde JSON dans un emplacement extérieur à l’application. Le
 
 Dans **Saisie → Mouvements**, ouvrez **+ Embauche détaillée** ou **+ Transfert**. Sous **Type**, choisissez **Équipe**, **Équipe marocaine** ou **Équipe subsaharienne**. Le choix **Équipe** laisse la description vide, y compris pour les anciennes saisies. Pour une embauche, indiquez l’effectif de cette équipe. Pour un transfert, saisissez le nombre d’équipes, puis leur effectif cumulé si vous le connaissez. Exemple pour trois équipes marocaines de 44 personnes au total — **3 Éq marocaines · 44 prs**. Le crayon permet de modifier ces informations. Les arrivées **+ Étrangers → Équipe(s)** conservent l’effectif facultatif.
 
-La fiche **Équipes africaines** liste chaque équipe pointée avec son effectif et le total en bas. Dans **Saisie → Équipes**, choisissez **Groupe → Équipe africaine**, à la création ou avec le crayon. Les opérations déjà saisies sont conservées. Les demi-journées suivent le réglage d’inclusion dans le récapitulatif. Les embauches et transferts seuls n’ajoutent aucune présence.
+La fiche **Équipes subsahariennes** liste chaque équipe pointée avec son effectif et le total en bas. Dans **Saisie → Équipes**, choisissez **Groupe → Équipe subsaharienne**, à la création ou avec le crayon. Les opérations déjà saisies sont conservées. Les demi-journées suivent le réglage d’inclusion dans le récapitulatif. Les embauches et transferts seuls n’ajoutent aucune présence.
 
 Pour une démonstration sur une installation vide, utilisez des noms fictifs : « Équipe Démo », 12 personnes en « Récolte », dans « S01 ». Les effectifs des opérations sont additionnés ; l’application ne reconnaît pas une personne comptée deux fois.
 

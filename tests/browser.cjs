@@ -250,6 +250,78 @@ async function run() {
   browser = await chromium.launch({ headless: true,
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 
+  await scenario('custom cards combine daily teams and free fields, save templates and reopen original exports offline', async () => {
+    const data = draft(18);
+    data.headerInfo = { domaine: 'Q15' };
+    data.copyrightText = '';
+    data.teams[0].type = 'africain';
+    data.teams[0].name = 'Nord';
+    data.teams.push({ ...data.teams[0], name: 'Sud', ops: [{name:'Récolte', count:12, customCat:'MO'}] });
+    const s = await session(seed(data));
+    try {
+      const p = s.page;
+      p.setDefaultTimeout(7500);
+      await p.setViewportSize({width: 320, height: 660});
+      await view(p, 'fiches');
+      await p.click('#open-custom');
+      await p.click('[data-custom-tab=preview]');
+      assert.equal(await p.isDisabled('.custom-exports button:first-child'), true);
+      await p.click('[data-custom-tab=edit]');
+      await p.fill('#custom-title', 'Suivi');
+      await p.fill('#custom-rows [data-field=label]', 'Lot');
+      await p.fill('#custom-rows [data-field=value]', 'B-13');
+      await p.selectOption('#custom-source', 'subTeams');
+      await p.click('.custom-insert button:last-child');
+      await p.fill('#custom-rows textarea', 'Note interne');
+      await p.click('.custom-row:last-child [data-action=tools]');
+      await p.click('.custom-row:last-child [data-action=toggle]');
+      await p.click('.custom-row:first-child [data-action=tools]');
+      await p.click('.custom-row:first-child [data-action=down]');
+      await p.click('#custom-settings summary');
+      await p.selectOption('#custom-format', 'square');
+      await p.uncheck('#custom-signature');
+      await p.reload();
+      await view(p, 'fiches');
+      await p.click('#open-custom');
+      await p.click('#custom-settings summary');
+      await p.click('#custom-clone');
+      assert.equal(await p.locator('#custom-choice option').count(), 2);
+      await p.click('#custom-settings summary');
+      await p.click('#custom-delete');
+      assert.equal(await p.inputValue('#custom-title'), 'Suivi');
+      await p.click('[data-custom-tab=preview]');
+      const preview = await p.textContent('#custom-preview');
+      assert.match(preview, /Équipes subsahariennesNord18 prsSud12 prsTotal30 prsLotB-13/);
+      assert.doesNotMatch(preview, /Note interne|CFQ15|africain/i);
+      assert.ok(await p.locator('#customModal').evaluate(el => el.scrollWidth <= el.clientWidth));
+      const file = await nativeFile(p, () => p.click('.custom-exports button:first-child'));
+      assert.match(file.filename, /^fiche-Suivi-01-12-2026-/);
+      assert.deepEqual([file.bytes.readUInt32BE(16), file.bytes.readUInt32BE(20)], [1080,1080]);
+      await p.click('[data-custom-tab=text]');
+      const text = await p.textContent('#custom-message');
+      assert.match(text, /1 décembre 2026 • Q15[\s\S]*Total : 30 prs[\s\S]*Lot : B-13/);
+      assert.doesNotMatch(text, /Note interne|CFQ15/);
+      await p.evaluate(() => {
+        window.PointageAndroid.copyText = text => window.__copied = text;
+        window.PointageAndroid.shareText = text => window.__shared = text;
+      });
+      await p.click('.custom-exports button:nth-child(2)');
+      await p.click('.custom-exports button:last-child');
+      assert.equal(await p.evaluate(() => window.__copied), text);
+      assert.equal(await p.evaluate(() => window.__shared), text);
+      await p.click('#customModal .modal-heading button');
+      await p.click('button[onclick="saveDay()"]');
+      assert.equal((await stored(p)).draft.customCards[0].rows[1].value, '');
+      await view(p, 'archives');
+      await p.click('#archive-list button');
+      await p.click('#archive-custom');
+      assert.equal(await p.isVisible('[data-custom-tab=edit]'), false);
+      assert.equal(await p.textContent('#custom-preview'), preview);
+      await p.click('[data-custom-tab=text]');
+      assert.equal(await p.textContent('#custom-message'), text);
+    } finally { await s.close(); }
+  });
+
   await scenario('optional descriptions survive edits of legacy hires, transfers, exports and archives', async () => {
     const data = draft();
     data.headerInfo = { domaine: 'Q15' };
@@ -315,7 +387,7 @@ async function run() {
     } finally { await s.close(); }
   });
 
-  await scenario('African teams card follows the group of each team, never counting movements twice', async () => {
+  await scenario('Sub-Saharan teams card follows the group of each team, never counting movements twice', async () => {
     const data = draft(11);
     data.headerInfo = { domaine: 'Q15' };
     data.extraInfo.hireEntries = [{type:'ÉQUIPE', teamKind:'subsaharienne', team:'Équipe Démonstration', count:11}];
@@ -340,8 +412,8 @@ async function run() {
         t.innerHTML = buildAtlasCard('equipes-africaines', workingDate, currentReport());
         return [...t.content.querySelectorAll('tbody tr, tfoot tr')].map(row => [...row.cells].map(c => c.textContent));
       }), [['Équipe Démonstration','11 prs'], ['Groupe B','9 prs'], ['Total effectif','20 prs']]);
-      const image = await nativeFile(p, () => p.getByRole('button', { name: 'Exporter les équipes africaines en PNG' }).click());
-      assert.match(image.filename, /^equipes-africaines-/);
+      const image = await nativeFile(p, () => p.getByRole('button', { name: 'Exporter les équipes subsahariennes en PNG' }).click());
+      assert.match(image.filename, /^equipes-subsahariennes-/);
       assert.ok(image.bytes.length > 1000);
     } finally { await s.close(); }
   });

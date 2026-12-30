@@ -1,5 +1,5 @@
 const residenceLabels = { secteur: 'Secteur', douar: 'Douar' };
-const teamGroupLabels = { maroc: 'Équipe marocaine', africain: 'Équipe africaine', domaine: 'Équipe du domaine' };
+const teamGroupLabels = { maroc: 'Équipe marocaine', africain: 'Équipe subsaharienne', domaine: 'Équipe du domaine' };
 const noVehicleLabels = { ...residenceLabels, autonome: 'Sans transport' };
 const teamNameLabels = {
     team: 'Nom de l’équipe', chef: 'Nom du chef d’équipe', driver: 'Nom du chauffeur',
@@ -461,7 +461,8 @@ function importDomainFile(bytes) {
             return;
         }
         if (replace && !confirm('Remplacer les équipes importées de ' + catalog.domaine + ' par celles du relevé ? Aucune archive ne sera créée.')) return;
-        if ((!rebuild && !replace || appData.vouchers.length && workingDate !== nextDate) && !ensureWorkingDay(false)) throw new Error('La saisie locale est indisponible.');
+        const previousDocuments = appData.vouchers.length || appData.customCards.some(customCardHasValues);
+        if ((!rebuild && !replace || previousDocuments && workingDate !== nextDate) && !ensureWorkingDay(false)) throw new Error('La saisie locale est indisponible.');
         const draft = workingDate === nextDate ? appData : clearedDraft(appData);
         const retainedTeams = rebuild ? [] : replace ? draft.teams.filter(team => team.importDomain !== catalog.domaine) : draft.teams;
         const removedTeams = rebuild ? appData.teams : replace ? matchingTeams : [];

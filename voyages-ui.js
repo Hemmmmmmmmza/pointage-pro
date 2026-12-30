@@ -613,7 +613,7 @@ function replaceVoucher(series, updated, no, editor = 'tripModal') {
     bonElement('voucherModal').scrollTop = 0;
 }
 
-async function copyVoucherText(text) {
+async function copyVoucherText(text, host = bonElement('voucherModal')) {
     if (window.PointageAndroid?.copyText) {
         window.PointageAndroid.copyText(text);
         return;
@@ -622,13 +622,13 @@ async function copyVoucherText(text) {
     catch {
         const field = document.createElement('textarea');
         field.value = text;
-        bonElement('voucherModal').append(field);
+        host.append(field);
         field.select();
         const copied = document.execCommand('copy');
         field.remove();
         if (!copied) throw new Error('Copiez le texte dans l’onglet Message WhatsApp.');
     }
-    bonElement('voucher-hint').textContent = 'Message copié.';
+    if (host.id === 'voucherModal') bonElement('voucher-hint').textContent = 'Message copié.';
 }
 
 async function exportVoucher(action, button) {

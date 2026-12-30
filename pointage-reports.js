@@ -26,7 +26,7 @@ function generateReportHTML(date, data) {
 
     const copyText = identity.signature;
 
-    return `<div class="report-wrapper"><div class="rep-header"><h2>${escapeHTML(identity.company || 'Ferme')}</h2><p>${escapeHTML(identity.farm)}</p><div class="rep-date">RAPPORT DU : ${escapeHTML(date)}</div></div><div class="rep-total-box">EFFECTIF TOTAL : ${total}</div><div class="rep-top-grid"><div class="rep-box"><div class="rep-box-title">RÉCAPITULATIF</div><div class="rep-box-content"><table class="rep-table"><tr><td>${mainGroup} (MO)</td><td class="rep-val">${s.m_mo||0}</td></tr><tr><td>${mainGroup} (FF)</td><td class="rep-val">${s.m_ff||0}</td></tr><tr><td>${mainGroup} (PF)</td><td class="rep-val">${s.m_pf||0}</td></tr><tr><td>${mainGroup} (Gardiens)</td><td class="rep-val">${s.m_gard||0}</td></tr>${s.pending ? `<tr><td>À classer</td><td class="rep-val">${countPeople(s.pending)}</td></tr>` : ''}<tr><td>AFRIQUE (MO)</td><td class="rep-val">${s.a_mo||0}</td></tr><tr><td>AFRIQUE (ENC)</td><td class="rep-val">${s.a_enc||0}</td></tr></table></div></div><div class="rep-box"><div class="rep-box-title">RH & MOUVEMENTS</div><div class="rep-box-content"><div class="rep-hr-group"><div class="rep-hr-label">EMBAUCHE</div><ul class="rep-hr-list">${hireList}<li>Anc: ${ex.hires?.ancien||0}, Nouv: ${ex.hires?.nouveau||0}, AF: ${ex.hires?.af||0}</li></ul></div><div class="rep-hr-group"><div class="rep-hr-label">TRANSFERTS</div><ul class="rep-hr-list">${transList}</ul></div><div class="rep-hr-group"><div class="rep-hr-label">ETRANGERS</div><ul class="rep-hr-list">${stranList}</ul></div></div></div><div class="rep-box"><div class="rep-box-title">DEMI-JOURNÉE</div><div class="rep-box-content"><table class="rep-table"><tr><td>Nbr Équipes</td><td class="rep-val">${h.count||0}</td></tr><tr><td>Main d'Oeuvre</td><td class="rep-val">${h.mo||0}</td></tr><tr><td>Encadrement</td><td class="rep-val">${h.enc||0}</td></tr><tr><td>Total Pers.</td><td class="rep-val">${(h.enc||0)+(h.mo||0)}</td></tr></table></div></div></div><div class="rep-trans-title">DÉTAILS DES OPÉRATIONS (GLOBAL)</div><div class="rep-ops-grid">${opsGrid || '<div style="grid-column:1/-1;text-align:center;">Aucune opération</div>'}</div><div style="text-align:right; font-weight:bold; font-size:12px; margin-bottom:15px; padding-right:10px;">TOTAL OPÉRATIONS : ${opsTotal}</div><div class="rep-trans-title">DÉTAILS TRANSPORT & ÉQUIPES</div><div class="rep-trans-grid">${transportGrid}</div><div class="rep-footer">${copyText ? `Établi par ${escapeHTML(copyText)}` : ""}</div></div>`;
+    return `<div class="report-wrapper"><div class="rep-header"><h2>${escapeHTML(identity.company || 'Ferme')}</h2><p>${escapeHTML(identity.farm)}</p><div class="rep-date">RAPPORT DU : ${escapeHTML(date)}</div></div><div class="rep-total-box">EFFECTIF TOTAL : ${total}</div><div class="rep-top-grid"><div class="rep-box"><div class="rep-box-title">RÉCAPITULATIF</div><div class="rep-box-content"><table class="rep-table"><tr><td>${mainGroup} (MO)</td><td class="rep-val">${s.m_mo||0}</td></tr><tr><td>${mainGroup} (FF)</td><td class="rep-val">${s.m_ff||0}</td></tr><tr><td>${mainGroup} (PF)</td><td class="rep-val">${s.m_pf||0}</td></tr><tr><td>${mainGroup} (Gardiens)</td><td class="rep-val">${s.m_gard||0}</td></tr>${s.pending ? `<tr><td>À classer</td><td class="rep-val">${countPeople(s.pending)}</td></tr>` : ''}<tr><td>Subsahariennes (MO)</td><td class="rep-val">${s.a_mo||0}</td></tr><tr><td>Subsahariennes (ENC)</td><td class="rep-val">${s.a_enc||0}</td></tr></table></div></div><div class="rep-box"><div class="rep-box-title">RH & MOUVEMENTS</div><div class="rep-box-content"><div class="rep-hr-group"><div class="rep-hr-label">EMBAUCHE</div><ul class="rep-hr-list">${hireList}<li>Anc: ${ex.hires?.ancien||0}, Nouv: ${ex.hires?.nouveau||0}, Subsahariennes : ${ex.hires?.af||0}</li></ul></div><div class="rep-hr-group"><div class="rep-hr-label">TRANSFERTS</div><ul class="rep-hr-list">${transList}</ul></div><div class="rep-hr-group"><div class="rep-hr-label">ETRANGERS</div><ul class="rep-hr-list">${stranList}</ul></div></div></div><div class="rep-box"><div class="rep-box-title">DEMI-JOURNÉE</div><div class="rep-box-content"><table class="rep-table"><tr><td>Nbr Équipes</td><td class="rep-val">${h.count||0}</td></tr><tr><td>Main d'Oeuvre</td><td class="rep-val">${h.mo||0}</td></tr><tr><td>Encadrement</td><td class="rep-val">${h.enc||0}</td></tr><tr><td>Total Pers.</td><td class="rep-val">${(h.enc||0)+(h.mo||0)}</td></tr></table></div></div></div><div class="rep-trans-title">DÉTAILS DES OPÉRATIONS (GLOBAL)</div><div class="rep-ops-grid">${opsGrid || '<div style="grid-column:1/-1;text-align:center;">Aucune opération</div>'}</div><div style="text-align:right; font-weight:bold; font-size:12px; margin-bottom:15px; padding-right:10px;">TOTAL OPÉRATIONS : ${opsTotal}</div><div class="rep-trans-title">DÉTAILS TRANSPORT & ÉQUIPES</div><div class="rep-trans-grid">${transportGrid}</div><div class="rep-footer">${copyText ? `Établi par ${escapeHTML(copyText)}` : ""}</div></div>`;
 }
 
 function showReport(date, data) {
@@ -47,6 +47,7 @@ function showReport(date, data) {
             if (label) label.hidden = select.hidden;
         }
         document.getElementById('archive-bons').hidden = !report.raw.vouchers.length;
+        document.getElementById('archive-custom').hidden = !report.raw.customCards.length;
         const html = generateReportHTML(date, report);
         document.getElementById('modal-title').innerText = "Rapport : " + date;
         document.getElementById('modal-body-container').innerHTML = html;
@@ -61,6 +62,7 @@ function selectArchiveVersion(index) {
     const number = Number(index);
     if (!Number.isInteger(number) || !archivedView?.versions[number]) return;
     document.getElementById('archive-bons').hidden = !archivedView.versions[number].raw.vouchers.length;
+    document.getElementById('archive-custom').hidden = !archivedView.versions[number].raw.customCards.length;
     document.getElementById('modal-body-container').innerHTML = generateReportHTML(archivedView.date, archivedView.versions[number]);
 }
 
@@ -213,11 +215,12 @@ async function downloadCard(key, button) {
     button.disabled = true;
     try {
         await document.fonts.ready;
+        const filename = key === 'equipes-africaines' ? 'equipes-subsahariennes' : key;
         const exportTime = key === 'embauche-transfert' || Object.hasOwn(atlasEmptyCards, key)
             ? '-' + new Date().toLocaleTimeString('fr-FR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replaceAll(':', '-')
             : '';
         await saveCanvas(await html2canvas(report, { scale: 2, backgroundColor: null, windowWidth: 500 }),
-            `${key}-${date.replaceAll('/', '-')}${exportTime}.png`);
+            `${filename}-${date.replaceAll('/', '-')}${exportTime}.png`);
     } catch (error) {
         console.error('Export de la carte impossible.', error);
         alert('Impossible de télécharger cette carte.');

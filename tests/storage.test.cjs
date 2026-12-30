@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 
-const sources = ['pointage-catalog.js', 'atlas-cards.js', 'pointage-model.js', 'voyages.js', 'pointage-storage.js', 'pointage-reports.js', 'pointage.js'].map(file =>
+const sources = ['pointage-catalog.js', 'atlas-cards.js', 'pointage-model.js', 'voyages.js', 'custom-cards.js', 'pointage-storage.js', 'pointage-reports.js', 'pointage.js'].map(file =>
     fs.readFileSync(path.join(__dirname, '..', file), 'utf8'));
 
 function harness(initial = {}, time = '2026-12-01T12:00:00Z') {
@@ -707,4 +707,76 @@ test('movement categories remain optional and independent of attendance in backu
         assert.equal(restore(restored, invalid), false);
         assert.deepEqual(restored.json('appData.extraInfo'), backup.draft.extraInfo);
     }
+});
+
+test('custom fields alone archive a day, with only the reusable layout carried into tomorrow', () => {
+    const env = harness();
+    env.run(`
+        const card = newCustomCard();
+        card.title = 'Départs';
+        card.format = 'portrait';
+        card.date = false;
+        card.rows = [
+            { ...customRow('heading'), label: 'Lots' },
+            { ...customRow('field'), label: 'Lot', value: 'B-13' },
+            { ...customRow('note'), value: 'Retard' },
+            { ...customRow('auto', 'total'), label: 'Présents', hidden: true }
+        ];
+        appData.customCards.push(card);
+        saveAndCalc();
+    `);
+    const backup = env.json('createBackup()');
+    const target = harness();
+    assert.equal(restore(target, backup), true);
+    assert.equal(target.run('hasDailyEntries()'), true);
+    target.setNow('2026-12-02T12:00:00Z');
+    assert.equal(target.run('ensureWorkingDay()'), true);
+    const archived = target.json("readHistory()['01/12/2026'].raw.customCards[0]");
+    assert.deepEqual(archived, backup.draft.customCards[0]);
+    assert.deepEqual(target.json('appData.customCards[0]'), {
+        ...archived, rows: archived.rows.map(row => ({ ...row, value: '' }))
+    });
+    assert.equal(target.run('hasDailyEntries()'), false);
+    assert.equal(target.run('customOutput(appData.customCards[0], new Map(), workingDate, {})'), null);
+    const invalid = structuredClone(backup);
+    invalid.draft.customCards[0].rows[3].source = '__proto__';
+    assert.equal(restore(target, invalid), false);
+    assert.deepEqual(target.json("readHistory()['01/12/2026'].raw.customCards[0]"), archived);
+    delete backup.draft.customCards;
+    const legacy = harness();
+    assert.equal(restore(legacy, backup), true);
+    assert.deepEqual(legacy.json('appData.customCards'), []);
+});
+
+test('custom text and PNG share the selected headcounts, omit hidden or empty fields and escape user text', () => {
+    const env = harness();
+    env.run(`
+        appData.headerInfo = { domaine: 'Q15' };
+        appData.teams = [{name:'Groupe', type:'africain', ops:[
+            {name:'Récolte', count:5}, {name:'Récolte', count:7}, {name:'Nettoyage', count:0}
+        ]}];
+        const card = { ...newCustomCard(), title:'<titre>', farm:false, signature:false, date:false,
+            rows:[
+                { ...customRow('heading'), label:'Bilan' },
+                { ...customRow('field'), label:'Écart', value:'0' },
+                { ...customRow('note'), value:'<img src=x>' },
+                { ...customRow('field'), label:'Secret', value:'XXX', hidden:true },
+                { ...customRow('field'), label:'Vide' },
+                customRow('auto','subTotal'),
+                { ...customRow('auto','operation:Récolte'), label:'Cueilleurs' },
+                { ...customRow('heading'), label:'Sans contenu' },
+                customRow('auto','operation:Nettoyage')
+            ] };
+        const render = () => customOutput(card, customDailyData(appData, summarizeDraft(appData)), workingDate, reportIdentity(appData));
+    `);
+    const out = env.json('render()');
+    assert.match(out.text, /Écart : 0/);
+    assert.match(out.text, /Effectif des équipes subsahariennes : 12 prs/);
+    assert.match(out.text, /Cueilleurs : 12 prs/);
+    assert.match(out.html, /&lt;titre&gt;/);
+    assert.match(out.html, /&lt;img src=x&gt;/);
+    assert.doesNotMatch(out.html + out.text, /XXX|Secret|Q15|<time|décembre|Vide|Sans contenu|Nettoyage/);
+    assert.doesNotMatch(out.html, /<img/);
+    env.run('appData.teams[0].ops[1].count = 8');
+    assert.match(env.run('render().text'), /Cueilleurs : 13 prs/);
 });

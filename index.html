@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="vendor/icons.css">
     <link rel="stylesheet" href="atlas-cards.css">
+    <link rel="stylesheet" href="custom-cards.css">
     <script defer src="vendor/html2pdf.bundle.min.js"></script>
     <script defer src="vendor/html2canvas.min.js"></script>
     <script defer src="vendor/fflate.js"></script>
@@ -18,6 +19,8 @@
     <script defer src="pointage-model.js"></script>
     <script defer src="voyages.js"></script>
     <script defer src="voyages-ui.js"></script>
+    <script defer src="custom-cards.js"></script>
+    <script defer src="custom-cards-ui.js"></script>
     <script defer src="pointage-storage.js"></script>
     <script defer src="pointage-reports.js"></script>
     <script defer src="atlas-cards.js"></script>
@@ -113,6 +116,11 @@
                 <i class="ui-icon icon-package" aria-hidden="true"></i><span>Bons de voyage<small>Expédition, transfert ou bon libre</small></span>
                 <i class="ui-icon icon-chevron-right" aria-hidden="true"></i>
             </button>
+            <button type="button" class="voucher-link" id="open-custom" onclick="openCustomCards()">
+                <i class="ui-icon icon-layout-template" aria-hidden="true"></i>
+                <span>Fiches personnalisées<small>Champs libres et données du jour</small></span>
+                <i class="ui-icon icon-chevron-right" aria-hidden="true"></i>
+            </button>
             <div class="summary-grid">
                 <article class="panel distribution-panel" id="staff-summary">
                     <header class="panel-heading">
@@ -126,7 +134,7 @@
                         <details><summary><i class="legend-dot legend-maroc"></i><span id="main-team-group-label">Équipes marocaines</span> <b id="s-m-total">0</b></summary>
                             <dl><dt>Main-d’œuvre</dt><dd id="s-m-mo">0</dd><dt>Faux fixes</dt><dd id="s-m-ff">0</dd><dt>Postes fixes</dt><dd id="s-m-pf">0</dd><dt>Gardiens</dt><dd id="s-m-gard">0</dd><dt id="s-pending-label" hidden>À classer</dt><dd id="s-pending" hidden>0</dd></dl>
                         </details>
-                        <details><summary><i class="legend-dot legend-africa"></i>Équipes africaines <b id="s-a-total">0</b></summary>
+                        <details><summary><i class="legend-dot legend-africa"></i>Équipes subsahariennes <b id="s-a-total">0</b></summary>
                             <dl><dt>Main-d’œuvre</dt><dd id="s-a-mo">0</dd><dt>Encadrement</dt><dd id="s-a-enc">0</dd></dl>
                         </details>
                     </div>
@@ -160,14 +168,14 @@
                 <article class="panel" id="extra-info-summary">
                     <header class="panel-heading"><h2>Embauche et transfert</h2><button type="button" class="icon-button" aria-label="Exporter les mouvements en PNG" onclick="downloadCard('embauche-transfert', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
                     <div id="summary-hires" class="movement-summary"></div><div id="summary-transfers" class="movement-summary"></div><div id="summary-strangers" class="movement-summary"></div>
-                    <dl class="stats-list"><dt>Embauches · anciennes équipes</dt><dd id="sum-emb-ancien">0</dd><dt>Embauches · nouvelles équipes</dt><dd id="sum-emb-nouveau">0</dd><dt>Embauches · équipes africaines</dt><dd id="sum-emb-af">0</dd></dl>
+                    <dl class="stats-list"><dt>Embauches · anciennes équipes</dt><dd id="sum-emb-ancien">0</dd><dt>Embauches · nouvelles équipes</dt><dd id="sum-emb-nouveau">0</dd><dt>Embauches · équipes subsahariennes</dt><dd id="sum-emb-af">0</dd></dl>
                 </article>
                 <article class="panel">
                     <header class="panel-heading"><h2>Détail par opération</h2><button type="button" class="icon-button" aria-label="Exporter les opérations en PNG" onclick="downloadCard('operations', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
                     <div id="main-ops-list" class="main-ops-list"></div>
                 </article>
                 <article class="panel" id="africain-summary-card" data-empty-card="equipes-africaines">
-                    <header class="panel-heading"><h2>Équipes africaines</h2><button type="button" class="icon-button" aria-label="Exporter les équipes africaines en PNG" onclick="downloadCard('equipes-africaines', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
+                    <header class="panel-heading"><h2>Équipes subsahariennes</h2><button type="button" class="icon-button" aria-label="Exporter les équipes subsahariennes en PNG" onclick="downloadCard('equipes-africaines', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
                     <div data-card-content><ul class="hd-sum-list" id="africain-summary-list"></ul><div class="panel-total">Total <b id="africain-sum-total">0 prs</b></div></div>
                 </article>
                 <article class="panel" id="half-day-summary-card-main" data-empty-card="demi-journee">
@@ -247,7 +255,7 @@
                         <div class="inputs-grid">
                             <label>Anciennes équipes<input type="number" inputmode="numeric" id="inp-emb-ancien" placeholder="0" onchange="updateEmbauche('ancien', this.value)"></label>
                             <label>Nouvelles équipes<input type="number" inputmode="numeric" id="inp-emb-nouveau" placeholder="0" onchange="updateEmbauche('nouveau', this.value)"></label>
-                            <label>Équipes africaines<input type="number" inputmode="numeric" id="inp-emb-af" placeholder="0" onchange="updateEmbauche('af', this.value)"></label>
+                            <label>Équipes subsahariennes<input type="number" inputmode="numeric" id="inp-emb-af" placeholder="0" onchange="updateEmbauche('af', this.value)"></label>
                         </div>
                     </article>
             </section>
@@ -377,8 +385,62 @@
         <div class="modal-heading"><h2 id="modal-title">Rapport</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer"><i class="ui-icon icon-x" aria-hidden="true"></i></button></div>
         <label id="archive-version-label" hidden>Version du rapport<select id="archive-version" onchange="selectArchiveVersion(this.value)"></select></label>
         <button type="button" id="archive-bons" class="btn btn-secondary" hidden onclick="openVouchers(true)">Bons de voyage</button>
+        <button type="button" id="archive-custom" class="btn btn-secondary" hidden onclick="openCustomCards(true)">Fiches personnalisées</button>
         <div id="modal-body-container"></div>
         <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="downloadArchiveImage()">↓ PNG</button><button type="button" class="btn btn-primary" onclick="downloadArchivePDF()">↓ PDF</button></div>
+    </dialog>
+
+    <dialog id="customModal" class="modal" aria-labelledby="custom-heading" onclose="if (!this.open) customDesk = null">
+        <div class="custom-top">
+            <div class="modal-heading">
+                <div><h2 id="custom-heading">Mes fiches</h2><div id="custom-scope"></div></div>
+                <button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer mes fiches"><i class="ui-icon icon-x"></i></button>
+            </div>
+            <div class="custom-switch">
+                <select id="custom-choice" aria-label="Choisir une fiche" onchange="chooseCustomCard(Number(this.value))"></select>
+                <button type="button" id="custom-new" class="btn btn-secondary" onclick="createCustomCard()"><i class="ui-icon icon-plus"></i>Nouvelle</button>
+            </div>
+            <nav class="custom-tabs" aria-label="Affichage de la fiche">
+                <button type="button" data-custom-tab="edit" onclick="customTab('edit')">Contenu</button>
+                <button type="button" data-custom-tab="preview" onclick="customTab('preview')">Aperçu</button>
+                <button type="button" data-custom-tab="text" onclick="customTab('text')">WhatsApp</button>
+            </nav>
+        </div>
+        <div id="custom-editor">
+            <label>Titre de la fiche<input id="custom-title" placeholder="Ex. Suivi de récolte" maxlength="150" dir="auto"></label>
+            <div id="custom-rows"></div>
+            <div class="custom-insert">
+                <button type="button" class="btn btn-add" onclick="addCustomRow('field')"><i class="ui-icon icon-plus"></i>Champ</button>
+                <button type="button" class="btn btn-add" onclick="addCustomRow('heading')"><i class="ui-icon icon-type"></i>Section</button>
+                <button type="button" class="btn btn-add" onclick="addCustomRow('note')"><i class="ui-icon icon-sticky-note"></i>Note</button>
+            </div>
+            <label class="custom-import"><i class="ui-icon icon-list-plus"></i><select id="custom-source" aria-label="Ajouter des données du jour" onchange="if (this.value) addCustomRow('auto', this.value)"></select></label>
+            <details id="custom-settings">
+                <summary>Présentation et modèle</summary>
+                <label>Format de l’image<select id="custom-format"><option value="auto">Adapté au contenu</option><option value="portrait">Portrait · 4:5</option><option value="square">Carré · 1:1</option></select></label>
+                <div class="custom-options">
+                    <label><input id="custom-farm" type="checkbox">Ferme</label>
+                    <label><input id="custom-date" type="checkbox">Date</label>
+                    <label><input id="custom-signature" type="checkbox">Signature</label>
+                </div>
+                <div class="inline-actions">
+                    <button type="button" id="custom-clone" class="btn btn-secondary" onclick="createCustomCard(true)">Dupliquer</button>
+                    <button type="button" id="custom-delete" class="btn btn-danger" onclick="deleteCustomCard()">Supprimer</button>
+                </div>
+            </details>
+            <p class="custom-tip">Le modèle reste disponible demain. Les valeurs et les notes se vident à la clôture.</p>
+        </div>
+        <div id="custom-output" hidden>
+            <div id="custom-preview"></div>
+            <pre id="custom-message" dir="auto" hidden></pre>
+            <p id="custom-empty" class="empty-state" hidden>Ajoutez une valeur, une note ou des données du jour pour voir la fiche.</p>
+            <div class="custom-exports">
+                <button type="button" class="btn btn-secondary" onclick="exportCustomCard('png',this)"><i class="ui-icon icon-arrow-down-to-line"></i>PNG</button>
+                <button type="button" class="btn btn-secondary" onclick="exportCustomCard('copy',this)"><i class="ui-icon icon-copy"></i>Copier</button>
+                <button type="button" class="btn btn-primary" onclick="exportCustomCard('share',this)">Partager</button>
+            </div>
+        </div>
+        <div id="custom-status" role="status"></div>
     </dialog>
 
     <dialog id="voucherModal" class="modal" aria-labelledby="voucher-heading">

@@ -6,7 +6,7 @@ const atlasTitles = {
     transport: 'Transport',
     'embauche-transfert': 'Embauche et transfert',
     recolte: 'Récolte',
-    'equipes-africaines': 'Équipes africaines',
+    'equipes-africaines': 'Équipes subsahariennes',
     'demi-journee': 'Demi-journée',
     operations: 'Détail par opération',
     rendement: 'Rendement par serre',
@@ -208,7 +208,7 @@ function atlasMovementRows(values, direction) {
 
 function atlasMovementGroups(extra) {
     const summary = [['Anciennes équipes', extra.hires?.ancien], ['Nouvelles équipes', extra.hires?.nouveau],
-        ['Équipes africaines', extra.hires?.af]];
+        ['Équipes subsahariennes', extra.hires?.af]];
     const hires = summary.filter(([, value]) => countPeople(value)).map(([label, count]) => [label, '', atlasMovementAmount(count)]);
     for (const entry of Array.isArray(extra.hireEntries) ? extra.hireEntries : []) {
         const isTeam = entry.type === 'ÉQUIPE';
@@ -249,7 +249,7 @@ function atlasHalfDay(stats, archive = false, emptyStatus) {
 function atlasHarvest(stats, emptyStatus) {
     const columns = ['Équipe', 'Encadr.', 'Récolte', 'Dégagem.'];
     const harvest = stats.harvest || {};
-    const groups = [[stats.hasDomainTeams ? 'Équipes du domaine' : 'Équipes marocaines', harvest.maroc], ['Équipes africaines', harvest.africain]].map(([title, teams]) => ({
+    const groups = [[stats.hasDomainTeams ? 'Équipes du domaine' : 'Équipes marocaines', harvest.maroc], ['Équipes subsahariennes', harvest.africain]].map(([title, teams]) => ({
         title, rows: (teams || []).map(team => [team.name, team.cap, team.rec, team.deg])
     })).filter(group => group.rows.length);
     const all = groups.flatMap(group => group.rows);
@@ -298,7 +298,7 @@ function buildAtlasCard(key, date, data) {
     const people = atlasRoster(raw);
     const firstGroup = displayWorkforce({ ...full, a_mo: 0, a_enc: 0 }, raw.sourceWorkforce, stats.guardsPending);
     const fixedNote = sourceFixedLabel(raw.sourceWorkforce) ? `<p class="source-fixes">${sourceFixedLabel(raw.sourceWorkforce)}</p>` : '';
-    const split = withTotals => `<div class="summary-columns">${[[firstGroup, stats.hasDomainTeams ? 'Équipes du domaine' : 'Équipes marocaines'], [africain, 'Équipes africaines']]
+    const split = withTotals => `<div class="summary-columns">${[[firstGroup, stats.hasDomainTeams ? 'Équipes du domaine' : 'Équipes marocaines'], [africain, 'Équipes subsahariennes']]
         .map(([rows, label]) => `<section><h3>${label}</h3>${atlasPairs(withTotals ? [...rows, ['Total', atlasTotal(rows), 'subtotal']] : rows)}</section>`).join('')}</div>${fixedNote}`;
     const reportSection = (label, body) => `<section><h3>${label}</h3>${body}</section>`;
     const bodies = {
@@ -338,7 +338,7 @@ function buildAtlasCard(key, date, data) {
 function atlasFrame(key, title, date, { farm, company, signature }, body) {
     return `<div class="atlas-export${key === 'bons' ? ' bon-sheet' : ''}" lang="fr" dir="ltr"><article class="fiche" data-fiche="${key}">
         <header class="mast${farm ? '' : ' no-domain'}"><div class="mast-copy">${company ? `<p class="company">${escapeHTML(company)}</p>` : ''}
-            <h2>${escapeHTML(title)}</h2><time class="with-icon">${atlasCalendar} ${escapeHTML(atlasDate(date))}</time></div>
+            <h2>${escapeHTML(title)}</h2>${date ? `<time class="with-icon">${atlasCalendar} ${escapeHTML(atlasDate(date))}</time>` : ''}</div>
             ${farm ? `<div class="sector"><b>${escapeHTML(farm)}</b></div>` : ''}</header>
         <div class="body${key === 'rapport-journalier' ? ' archive' : ''}">${body}</div>
         ${signature ? `<footer class="foot">Établi par ${escapeHTML(signature)}</footer>` : ''}

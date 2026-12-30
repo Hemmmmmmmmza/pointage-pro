@@ -4,11 +4,13 @@
 
 An offline Android application for agricultural team attendance, production and daily reports. It is maintained from real field use, with separate screens for the day, data entry, daily cards and archives. Interface assets and report libraries are bundled in the app. Records stay on the phone; there is no account, backend or automatic synchronization.
 
-**Android source version 2.2.7.** Pointage Terrain installs separately with its own package, certificate and local records. The original Pointage Pro build still requires the original signing certificate.
+**Android source version 2.3.0.** Pointage Terrain installs separately with its own package, certificate and local records. The original Pointage Pro build still requires the original signing certificate.
 
 In **Saisie → Mouvements**, choose **Équipe**, **Équipe marocaine** or **Équipe subsaharienne** for a team hire or transfer. **Équipe** leaves the description blank. For a hire, enter the people in that team. For transfers and incoming teams, enter the number of teams and optionally their combined headcount. The pencil lets you fill it in later. These movements leave daily attendance unchanged.
 
-**Fiches → Équipes africaines** shows the number of people per team and a total. In **Saisie → Équipes**, use the pencil to correct **Groupe** without re-entering operations.
+**Fiches → Équipes subsahariennes** shows the number of people per team and a total. In **Saisie → Équipes**, use the pencil to correct **Groupe** without re-entering operations.
+
+**Fiches → Fiches personnalisées** lets you combine free fields, section headings and notes with selected daily counts, operations and team lists. Reorder or hide rows and preview the PNG and WhatsApp message before sharing. Closing the day archives the original contents and keeps the template for reuse. Manual values and notes start blank, and linked data comes from the new day's records.
 
 New trips reuse the voucher title, plate, departure time, variety and custom fields. The next day's first voucher can reuse details from the same farm and voucher type. Enter fresh quantities and rejects for each trip.
 
