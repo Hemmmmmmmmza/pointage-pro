@@ -1,4 +1,5 @@
 const residenceLabels = { secteur: 'Secteur', douar: 'Douar' };
+const teamGroupLabels = { maroc: 'Équipe marocaine', africain: 'Équipe africaine', domaine: 'Équipe du domaine' };
 const noVehicleLabels = { ...residenceLabels, autonome: 'Sans transport' };
 const teamNameLabels = {
     team: 'Nom de l’équipe', chef: 'Nom du chef d’équipe', driver: 'Nom du chauffeur',

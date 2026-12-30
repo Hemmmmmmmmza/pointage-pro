@@ -250,6 +250,102 @@ async function run() {
   browser = await chromium.launch({ headless: true,
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 
+  await scenario('optional descriptions survive edits of legacy hires, transfers, exports and archives', async () => {
+    const data = draft();
+    data.headerInfo = { domaine: 'Q15' };
+    data.extraInfo.hireEntries = [{type: 'ÉQUIPE', count: 11, team: ''}];
+    data.extraInfo.transfers = [{type: 'ÉQUIPE', count: 3, headcount: 44, location: 'Q14', team: ''}];
+    const s = await session(seed(data));
+    try {
+      const p = s.page;
+      await p.setViewportSize({width: 320, height: 660});
+      const attendance = await p.textContent('#s-grand-total');
+      const edit = i => p.locator('#movements-input-list .mov-edit').nth(i).click();
+      const save = () => p.click('#movementModal [type=submit]');
+      const kind = label => p.selectOption('#mov-type', { label });
+      const summary = () => p.textContent('#summary-hires');
+      assert.equal(await summary(), 'Équipe · 11 prs');
+      await view(p, 'main');
+      await p.click('[data-work-panel="movements"]');
+      await edit(1);
+      await kind('Équipe subsaharienne');
+      assert.equal(await p.inputValue('#input-mov-qty'), '11');
+      assert.equal(await p.isVisible('#input-mov-effectif'), false);
+      assert.equal(await p.isVisible('#mov-loc'), false);
+      await save();
+      assert.equal(await summary(), 'Équipe subsaharienne · 11 prs');
+      await edit(0);
+      await kind('Équipe marocaine');
+      assert.equal(await p.inputValue('#input-mov-effectif'), '44');
+      await save();
+      assert.match(await p.textContent('#summary-transfers'), /Vers Q14 · 3 Éq marocaines · 44 prs/);
+      await p.reload();
+      await view(p, 'main');
+      await p.click('[data-work-panel="movements"]');
+      await edit(0);
+      assert.equal(await p.inputValue('#mov-type'), 'marocaine');
+      await kind('Équipe');
+      await save();
+      assert.equal(await p.textContent('#summary-transfers'), 'Transféré : Vers Q14 · 3 Éq · 44 prs');
+      assert.deepEqual((await stored(p)).draft.extraInfo.transfers, data.extraInfo.transfers);
+      await edit(0);
+      await kind('Équipe marocaine');
+      await save();
+      await p.getByRole('button', { name: '+ Embauche détaillée' }).click();
+      await kind('Équipe');
+      await p.fill('#input-mov-qty', '9');
+      await save();
+      assert.equal(await p.textContent('#s-grand-total'), attendance);
+      assert.deepEqual(await p.locator('#summary-hires div').allTextContents(), ['Équipe subsaharienne · 11 prs', 'Équipe · 9 prs']);
+      assert.deepEqual(await p.evaluate(() => {
+        const t = document.createElement('template');
+        t.innerHTML = buildAtlasCard('embauche-transfert', workingDate, currentReport());
+        return [...t.content.querySelectorAll('.movement li')].map(li => [li.querySelector('strong')?.textContent || '', li.querySelector('.amount').textContent]);
+      }), [['Équipe subsaharienne', '11 prs'], ['Équipe', '9 prs'], ['', 'R.A.S'], ['Vers Q14', '3 Éq marocaines · 44 prs']]);
+      await view(p, 'fiches');
+      const image = await nativeFile(p, () => p.getByRole('button', { name: 'Exporter les mouvements en PNG' }).click());
+      assert.equal(image.mime, 'image/png');
+      await p.click('button[onclick="saveDay()"]');
+      await view(p, 'archives');
+      await p.click('#archive-list button');
+      const archived = await p.textContent('#modal-body-container');
+      assert.match(archived, /Équipe subsaharienne · 11 prs/);
+      assert.match(archived, /3 Éq marocaines · 44 prs/);
+      assert.doesNotMatch(archived, /Équipe complète/);
+    } finally { await s.close(); }
+  });
+
+  await scenario('African teams card follows the group of each team, never counting movements twice', async () => {
+    const data = draft(11);
+    data.headerInfo = { domaine: 'Q15' };
+    data.extraInfo.hireEntries = [{type:'ÉQUIPE', teamKind:'subsaharienne', team:'Équipe Démonstration', count:11}];
+    data.teams.push({type: 'africain', name: 'Groupe B', ops: [{name:'Encadrement', count:1}, {name:'Couture', count:8}]},
+      {type: 'africain', name: 'Absents', ops: [{name:'Récolte', count:0}]});
+    const s = await session(seed(data));
+    try {
+      const p = s.page;
+      const total = await p.textContent('#s-grand-total');
+      assert.equal(await p.textContent('#africain-sum-total'), '9 prs');
+      await view(p, 'main');
+      await p.click('[aria-controls="team-edit-full-0"]');
+      await p.selectOption('#team-edit-full-0 [name=teamType]', 'africain');
+      await p.click('#team-edit-full-0 [type=submit]');
+      await p.reload();
+      await view(p, 'fiches');
+      assert.equal(await p.textContent('#s-grand-total'), total);
+      assert.equal(await p.textContent('#africain-sum-total'), '20 prs');
+      assert.deepEqual(await p.locator('#africain-summary-list .hd-sum-data').allTextContents(), ['11 prs','9 prs']);
+      assert.deepEqual(await p.evaluate(() => {
+        const t = document.createElement('template');
+        t.innerHTML = buildAtlasCard('equipes-africaines', workingDate, currentReport());
+        return [...t.content.querySelectorAll('tbody tr, tfoot tr')].map(row => [...row.cells].map(c => c.textContent));
+      }), [['Équipe Démonstration','11 prs'], ['Groupe B','9 prs'], ['Total effectif','20 prs']]);
+      const image = await nativeFile(p, () => p.getByRole('button', { name: 'Exporter les équipes africaines en PNG' }).click());
+      assert.match(image.filename, /^equipes-africaines-/);
+      assert.ok(image.bytes.length > 1000);
+    } finally { await s.close(); }
+  });
+
   await scenario('team movements can include an optional total without changing daily attendance', async () => {
     const data = draft();
     data.extraInfo.strangers = ['Étrangers : 1 ÉQUIPE De Q07 · Équipe Démo'];
@@ -308,7 +404,7 @@ async function run() {
       await edit(1);
       await headcount.fill('');
       await save();
-      await p.click('#field-movements [onclick*=hire]');
+      await p.getByRole('button', { name: '+ Embauche détaillée' }).click();
       await p.selectOption('#mov-type', 'ÉQUIPE');
       assert.equal(await headcount.isDisabled(), true);
       await p.click('#movementModal .modal-heading button');

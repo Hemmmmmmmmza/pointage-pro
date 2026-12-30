@@ -67,6 +67,9 @@ function init() {
         storageError(error);
     }
 
+    for (const [value, label] of Object.entries(teamGroupLabels)) {
+        document.getElementById('new-team-type').add(new Option(label, value));
+    }
     const locations = document.getElementById('mov-loc');
     for (let number = 1; number <= 36; number++) locations.add(new Option('Q' + String(number).padStart(2, '0')));
     locations.add(new Option('Autre…', 'Autre'));
@@ -163,9 +166,10 @@ function renderExtraInfoInputs() {
     document.getElementById('inp-emb-af').value = appData.extraInfo.hires.af || '';
     const container = document.getElementById('movements-input-list');
     const rows = (entries, type, label) => entries.map((entry, index) => {
+        const hiring = type === 'hire';
         const group = teamMovement(entry);
         const direction = type === 'transfert' ? 'Vers' : 'De';
-        const text = group
+        const text = hiring ? escapeHTML(hireText(entry)) : group
             ? escapeHTML([group.team, direction + ' ' + group.location].filter(Boolean).join(' · '))
                 + '<small>' + escapeHTML(teamMovementAmount(group)) + '</small>'
             : escapeHTML(entry.replace(/^.*? : /, ''));
@@ -174,11 +178,9 @@ function renderExtraInfoInputs() {
         return `<div class="mov-item"><span>${label} : ${text}</span>${edit}
             <button type="button" class="icon-button mov-remove" aria-label="Supprimer le mouvement" onclick="removeMovement('${type}', ${index})">×</button></div>`;
     }).join('');
-    const hires = appData.extraInfo.hireEntries.map(entry =>
-        `Embauche : ${entry.count} prs · ${entry.type === 'ÉQUIPE' ? 'Équipe complète' : 'Renfort'}${entry.team ? ' · ' + entry.team : ''}`);
     container.innerHTML = rows(appData.extraInfo.transfers, 'transfert', 'Transfert')
         + rows(appData.extraInfo.strangers, 'etranger', 'Étrangers')
-        + rows(hires, 'hire', 'Embauche');
+        + rows(appData.extraInfo.hireEntries, 'hire', 'Embauche');
 }
 function renderExtraInfoSummary() {
     for (const [id, entries, fallback, direction] of [
@@ -193,7 +195,7 @@ function renderExtraInfoSummary() {
     document.getElementById('sum-emb-nouveau').innerText = appData.extraInfo.hires.nouveau || 0;
     document.getElementById('sum-emb-af').innerText = appData.extraInfo.hires.af || 0;
     document.getElementById('summary-hires').innerHTML = appData.extraInfo.hireEntries.map(entry =>
-        `<div>${escapeHTML(entry.team || (entry.type === 'ÉQUIPE' ? 'Équipe complète' : 'Nouvelles recrues'))} · ${entry.count} prs</div>`).join('');
+        `<div>${escapeHTML(hireText(entry))}</div>`).join('');
 }
 
 function teamsFor(mode) {
@@ -298,6 +300,9 @@ function renderTeam(team, mode, index) {
                 ${Object.entries(teamNameLabels).map(([value, label]) => `<option value="${value}" ${team.nameKind === value ? 'selected' : ''}>${escapeHTML(label)}</option>`).join('')}
             </select></label>
             <label><span data-name-label>${teamNameLabels[team.nameKind] || teamNameLabels.team}</span><input name="name" type="text" value="${name}" required></label>
+            <label>Groupe<select name="teamType">
+                ${Object.entries(teamGroupLabels).map(([value, label]) => `<option value="${value}" ${team.type === value ? 'selected' : ''}>${label}</option>`).join('')}
+            </select></label>
             <label>Origine / transport<select name="transportMode" onchange="updateTeamTransportFields(this.form)">
                 ${Object.entries(transportLabels).map(([value, label]) => `<option value="${value}" ${transport === value ? 'selected' : ''}>${label}</option>`).join('')}
             </select></label>
@@ -348,6 +353,8 @@ function saveTeamDetails(mode, index, form) {
     team.matricule = formatTransportMatricule(values.get('matricule'));
     const previousName = team.name;
     team.name = name;
+    const teamType = values.get('teamType');
+    if (Object.hasOwn(teamGroupLabels, teamType)) team.type = teamType;
     team.id ||= crypto.randomUUID();
     team.nameKind = values.get('nameKind');
     team.caporals = values.get('caporals')?.trim() || '';
@@ -420,9 +427,14 @@ function updateEmbauche(type, val) { appData.extraInfo.hires[type] = parseInt(va
 let movementEdit = null;
 const movementKeys = { transfert: 'transfers', etranger: 'strangers', hire: 'hireEntries' };
 
+function selectedMovementType() {
+    const value = document.getElementById('mov-type').value;
+    return movementTeamKinds.includes(value) ? { type: 'ÉQUIPE', teamKind: value } : { type: value };
+}
+
 function updateMovementFields() {
     const hiring = movMode === 'hire';
-    const type = document.getElementById('mov-type').value;
+    const { type } = selectedMovementType();
     const group = !hiring && type === 'ÉQUIPE';
     document.getElementById('mov-quantities').classList.toggle('inputs-grid', group);
     document.getElementById('mov-effectif-field').hidden = !group;
@@ -431,7 +443,8 @@ function updateMovementFields() {
     const multiple = group && countPeople(document.getElementById('input-mov-qty').value) > 1;
     document.getElementById('mov-team-label').textContent = hiring && type !== 'ÉQUIPE' ? 'Équipe existante'
         : multiple ? 'Noms des équipes' : 'Nom de l’équipe';
-    document.getElementById('mov-qty-label').textContent = group ? 'Nb d’équipes' : 'Nombre de personnes';
+    document.getElementById('mov-qty-label').textContent = group ? 'Nb d’équipes'
+        : type === 'ÉQUIPE' ? 'Effectif de l’équipe' : 'Nombre de personnes';
     document.getElementById('mov-loc-field').hidden = hiring;
 }
 
@@ -449,14 +462,20 @@ function openMovementModal(mode, index = null) {
     document.getElementById('mov-type-custom').hidden = true;
     document.getElementById('mov-loc-custom').hidden = true;
     const type = document.getElementById('mov-type');
-    for (const option of type.options) option.hidden = mode === 'hire' && !['OUVRIER', 'ÉQUIPE'].includes(option.value);
+    for (const option of type.options) {
+        const hidden = mode === 'etranger' ? movementTeamKinds.includes(option.value)
+            : mode === 'hire' && !['OUVRIER', 'ÉQUIPE', ...movementTeamKinds].includes(option.value);
+        option.hidden = option.disabled = hidden;
+    }
     type.options[0].textContent = mode === 'hire' ? 'Personnes dans une équipe existante' : 'Personne(s)';
-    type.options[1].textContent = mode === 'hire' ? 'Équipe complète' : 'Équipe(s)';
+    type.options[1].textContent = mode === 'etranger' ? 'Équipe(s)' : 'Équipe';
     if (existing) {
-        type.value = 'ÉQUIPE';
+        type.value = existing.teamKind || 'ÉQUIPE';
         document.getElementById('input-mov-qty').value = existing.count;
         document.getElementById('input-mov-effectif').value = existing.headcount ?? '';
         document.getElementById('mov-team-name').value = existing.team;
+    }
+    if (existing && mode !== 'hire') {
         const locations = document.getElementById('mov-loc');
         locations.value = existing.location;
         if (!locations.value || locations.value === 'Autre') {
@@ -468,13 +487,14 @@ function openMovementModal(mode, index = null) {
     }
     updateMovementFields();
     dialog.showModal();
-    if (existing) document.getElementById('input-mov-effectif').focus();
+    if (existing && mode !== 'hire') document.getElementById('input-mov-effectif').focus();
 }
 
 function closeMovModal() { document.getElementById('movementModal').close(); }
 
 function confirmMovement() {
-    const selectedType = document.getElementById('mov-type').value;
+    const selection = selectedMovementType();
+    const selectedType = selection.type;
     const type = selectedType === 'Autre' ? document.getElementById('mov-type-custom').value.trim() : selectedType;
     const count = countPeople(document.getElementById('input-mov-qty').value);
     const team = document.getElementById('mov-team-name').value.trim();
@@ -487,7 +507,7 @@ function confirmMovement() {
     }
     let entry;
     if (movMode === 'hire') {
-        entry = { type, count, team };
+        entry = { ...selection, count, team };
     } else {
         const selectedLoc = document.getElementById('mov-loc').value;
         const loc = selectedLoc === 'Autre' ? document.getElementById('mov-loc-custom').value.trim() : selectedLoc;
@@ -503,7 +523,7 @@ function confirmMovement() {
                 field.focus();
                 return;
             }
-            entry = { type, count, headcount, location: loc, team };
+            entry = { ...selection, count, headcount, location: loc, team };
         } else {
             const unit = count > 1 && !type.endsWith('S') ? type + 'S' : type;
             entry = movMode === 'transfert' ? `Transféré : ${count} ${unit} Vers ${loc}` : `Étrangers : ${count} ${unit} De ${loc}`;
@@ -837,9 +857,9 @@ function calculateStats(render = true) {
     document.querySelectorAll('#africain-summary-list').forEach(afList => {
         afList.innerHTML = '';
         if(africainTeamsList.length === 0) afList.innerHTML = '<li style="text-align:center; color:var(--text-muted);">Aucune équipe africaine</li>';
-        else { africainTeamsList.forEach(t => { afList.innerHTML += `<li class="hd-sum-item"><span>${escapeHTML(t.name)}</span> <span class="hd-sum-data">${t.count}</span></li>`; }); }
+        else afList.innerHTML = africainTeamsList.map(t => `<li class="hd-sum-item"><span>${escapeHTML(t.name)}</span><span class="hd-sum-data">${t.count} prs</span></li>`).join('');
     });
-    safeText('africain-sum-total', africainSum);
+    safeText('africain-sum-total', africainSum + ' prs');
 
     const presentPeople = appData.localPeople.filter(person => person.present);
     const residenceRows = presentPeople.map(person => ({ ...person, mode: person.group }));

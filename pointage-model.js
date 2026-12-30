@@ -1,4 +1,15 @@
 const unknownOriginLabel = 'À préciser';
+const movementTeamKinds = ['marocaine', 'subsaharienne'];
+
+// A team hire records people. Transfers record teams, with a separate optional headcount.
+function hireTeamLabel(entry) {
+    return entry.teamKind ? 'Équipe ' + entry.teamKind : 'Équipe';
+}
+
+function hireText(entry) {
+    const label = entry.type === 'ÉQUIPE' ? hireTeamLabel(entry) : 'Nouvelles recrues';
+    return [label, entry.team, countPeople(entry.count) + ' prs'].filter(Boolean).join(' · ');
+}
 
 // Movement figures describe the whole group. They never add to attendance.
 // Older versions saved the direction, location and optional team in one string.
@@ -11,7 +22,8 @@ function teamMovement(entry) {
 }
 
 function teamMovementAmount(entry) {
-    return entry.count + ' Éq' + (entry.headcount ? ' · ' + entry.headcount + ' prs' : '');
+    const description = entry.teamKind ? ' ' + entry.teamKind + (entry.count > 1 ? 's' : '') : '';
+    return entry.count + ' Éq' + description + (entry.headcount ? ' · ' + entry.headcount + ' prs' : '');
 }
 
 function movementText(entry, direction) {

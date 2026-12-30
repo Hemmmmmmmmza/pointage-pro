@@ -1,6 +1,6 @@
 # Guide Pointage Pro sur Android
 
-**Pointage Terrain 2.2.6** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
+**Pointage Terrain 2.2.7** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
 
 ## Bons de voyage
 
@@ -46,7 +46,9 @@ Gardez une sauvegarde JSON dans un emplacement extérieur à l’application. Le
 
 ### البداية بالدارجة
 
-فـ **Saisie → Mouvements** اختار **+ Transfert** أو **+ Étrangers**، ومن **Type** اختار **Équipe(s)**. دخل عدد الفرق فـ **Nb d’équipes**. إلا عرفتي المجموع ديال الناس ديال هاد الفرق كاملين، كتبو فـ **Effectif total**. إلا ما عرفتيهش خليه خاوي، وتقدر تزيدو من بعد بالقلم. فالبطاقة غادي يبان مثلاً **2 Éq · 37 prs** بلا ما يتزاد العدد مرة أخرى فالإفيكتيف ديال النهار.
+فـ **Saisie → Mouvements**، دخل لـ **+ Embauche détaillée** أو **+ Transfert**. فاللائحة **Type** اختار **Équipe marocaine** أو **Équipe subsaharienne** أو **Équipe** بلا وصف. فالأومبوش دخل عدد الناس ديال الفرقة، وفالترونسفير دخل عدد الفرق والمجموع ديال الناس إلا عرفتيه. تقدر تبدّل الوصف والعدد من بعد بالقلم.
+
+فـ **Fiches → Équipes africaines** كتلقى كل فرقة بالاسم والعدد والمجموع فالآخر. باش تدخل فرقة فهاد البطاقة، سير لـ **Saisie → Équipes**، اختار **Groupe → Équipe africaine** وعمّر أعداد العمليات. إلا كانت الفرقة مسجّلة، بدّل المجموعة بالقلم. الأومبوش والترونسفير بوحدهم ما كيزيدوش الحضور.
 
 باش تعطي للريكاب عنوان بوحدو، دخل لـ **Récap.** وضغط على **Titre du récap.** كتب العنوان وضغط على **Enregistrer**. سميات الفوياجات كيبقاو كيف كانو. إلا كان البون مسدود، بدّل العنوان من **Bons récents** باش يتحفظ. من **Archives** التغيير كيبقى غير للتصدير الحالي.
 
@@ -67,7 +69,9 @@ Gardez une sauvegarde JSON dans un emplacement extérieur à l’application. Le
 3. Ajoutez les opérations et les effectifs correspondants. Utilisez les postes individuels lorsqu’ils s’appliquent à votre organisation.
 4. Saisissez les mouvements et les embauches utiles, puis contrôlez le tableau de bord.
 
-Dans **Saisie → Mouvements**, choisissez **+ Transfert** ou **+ Étrangers**, puis **Équipe(s)**. Indiquez le nombre d’équipes et, si vous le connaissez, l’**Effectif total** de ces équipes réunies. Pour deux équipes de 20 et 17 personnes, la fiche affiche **2 Éq · 37 prs**. Si vous laissez l’effectif vide, seule la mention **2 Éq** apparaît. Le crayon permet de compléter ou de corriger le mouvement en cours de journée. Ces chiffres ne s’ajoutent pas à l’effectif du jour.
+Dans **Saisie → Mouvements**, ouvrez **+ Embauche détaillée** ou **+ Transfert**. Sous **Type**, choisissez **Équipe**, **Équipe marocaine** ou **Équipe subsaharienne**. Le choix **Équipe** laisse la description vide, y compris pour les anciennes saisies. Pour une embauche, indiquez l’effectif de cette équipe. Pour un transfert, saisissez le nombre d’équipes, puis leur effectif cumulé si vous le connaissez. Exemple pour trois équipes marocaines de 44 personnes au total — **3 Éq marocaines · 44 prs**. Le crayon permet de modifier ces informations. Les arrivées **+ Étrangers → Équipe(s)** conservent l’effectif facultatif.
+
+La fiche **Équipes africaines** liste chaque équipe pointée avec son effectif et le total en bas. Dans **Saisie → Équipes**, choisissez **Groupe → Équipe africaine**, à la création ou avec le crayon. Les opérations déjà saisies sont conservées. Les demi-journées suivent le réglage d’inclusion dans le récapitulatif. Les embauches et transferts seuls n’ajoutent aucune présence.
 
 Pour une démonstration sur une installation vide, utilisez des noms fictifs : « Équipe Démo », 12 personnes en « Récolte », dans « S01 ». Les effectifs des opérations sont additionnés ; l’application ne reconnaît pas une personne comptée deux fois.
 

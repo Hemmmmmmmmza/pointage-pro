@@ -168,7 +168,7 @@
                 </article>
                 <article class="panel" id="africain-summary-card" data-empty-card="equipes-africaines">
                     <header class="panel-heading"><h2>Équipes africaines</h2><button type="button" class="icon-button" aria-label="Exporter les équipes africaines en PNG" onclick="downloadCard('equipes-africaines', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
-                    <div data-card-content><ul class="hd-sum-list" id="africain-summary-list"></ul><div class="panel-total">Total <b id="africain-sum-total">0</b></div></div>
+                    <div data-card-content><ul class="hd-sum-list" id="africain-summary-list"></ul><div class="panel-total">Total <b id="africain-sum-total">0 prs</b></div></div>
                 </article>
                 <article class="panel" id="half-day-summary-card-main" data-empty-card="demi-journee">
                     <header class="panel-heading"><h2>Demi-journée</h2><button type="button" class="icon-button" aria-label="Exporter la demi-journée en PNG" onclick="downloadCard('demi-journee', this)"><i class="ui-icon icon-arrow-down-to-line" aria-hidden="true"></i></button></header>
@@ -518,7 +518,7 @@
             <label>Nommer l’équipe par<select id="new-team-kind" onchange="document.getElementById('new-team-label').textContent = teamNameLabels[this.value]"><option value="team">Nom d’équipe</option><option value="chef">Chef d’équipe</option><option value="driver">Chauffeur</option><option value="vehicle">Transport</option><option value="caporal">Caporal</option></select></label>
             <label><span id="new-team-label">Nom de l’équipe</span><input type="text" id="new-team-name" maxlength="120" required autofocus></label>
             <label>Transport par défaut<select id="new-team-transport"></select></label>
-            <label>Groupe<select id="new-team-type"><option value="maroc">Équipe marocaine</option><option value="africain">Équipe africaine</option><option value="domaine">Équipe du domaine</option></select></label>
+            <label>Groupe<select id="new-team-type"></select></label>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Annuler</button><button type="submit" class="btn btn-primary">Ajouter</button></div>
         </form>
     </dialog>
@@ -562,7 +562,15 @@
     <dialog id="movementModal" class="modal" aria-labelledby="mov-modal-title">
         <div class="modal-heading"><h2 id="mov-modal-title">Mouvement</h2><button type="button" class="icon-button" onclick="closeMovModal()" aria-label="Fermer"><i class="ui-icon icon-x" aria-hidden="true"></i></button></div>
         <form class="stack" onsubmit="event.preventDefault(); confirmMovement()">
-            <label>Type<select id="mov-type" onchange="updateMovementFields()"><option value="OUVRIER">Ouvrier(s)</option><option value="ÉQUIPE">Équipe(s)</option><option value="CAPORAL">Caporal(s)</option><option value="TRACTORISTE">Tractoriste</option><option value="Autre">Autre…</option></select></label>
+            <label>Type<select id="mov-type" onchange="updateMovementFields()">
+                <option value="OUVRIER">Personne(s)</option>
+                <option value="ÉQUIPE">Équipe</option>
+                <option value="marocaine">Équipe marocaine</option>
+                <option value="subsaharienne">Équipe subsaharienne</option>
+                <option value="CAPORAL">Caporal(s)</option>
+                <option value="TRACTORISTE">Tractoriste</option>
+                <option value="Autre">Autre…</option>
+            </select></label>
             <input type="text" id="mov-type-custom" placeholder="Préciser le type" aria-label="Type personnalisé" hidden>
             <div id="mov-quantities">
                 <label><span id="mov-qty-label">Nombre</span><input type="number" id="input-mov-qty" min="1" step="1" inputmode="numeric" placeholder="0" oninput="updateMovementFields()" required autofocus></label>

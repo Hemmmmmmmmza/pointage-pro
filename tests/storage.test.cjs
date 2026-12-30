@@ -677,3 +677,34 @@ test('retrying a team transfer after a failed save does not duplicate the moveme
         {type:'ÉQUIPE', count:2, headcount:37, location:'Q18', team:''}
     ]);
 });
+
+test('movement categories remain optional and independent of attendance in backups and generated cards', () => {
+    const env = harness();
+    env.run(`appData.extraInfo.hireEntries=[
+        {type:'ÉQUIPE', team:'', count:11},
+        {type:'ÉQUIPE', team:'Groupe <A>', count:7, teamKind:'marocaine'},
+        {type:'OUVRIER', team:'Renfort', count:1}
+    ];
+    appData.extraInfo.transfers=[
+        {type:'ÉQUIPE', team:'', count:1, teamKind:'subsaharienne', location:'Q14', headcount:null},
+        {type:'ÉQUIPE', team:'', count:2, teamKind:'subsaharienne', location:'Q15', headcount:31}
+    ]; saveAndCalc()`);
+    const backup = env.json('createBackup()');
+    const restored = harness();
+    assert.equal(restore(restored, backup), true);
+    assert.deepEqual(restored.json('appData.extraInfo'), backup.draft.extraInfo);
+    assert.deepEqual(restored.json('currentReport().stats.africanTeams'), []);
+    assert.equal(restored.run('hireText(appData.extraInfo.hireEntries[0])'), 'Équipe · 11 prs');
+    const report = restored.run('buildAtlasCard("rapport-journalier", workingDate, currentReport())');
+    assert.match(report, /Équipe marocaine/);
+    assert.match(report, /Groupe &lt;A&gt;/);
+    assert.match(report, /1 Éq subsaharienne<\/span>/);
+    assert.match(report, /2 Éq subsahariennes · 31 prs/);
+    assert.doesNotMatch(report, /Équipe complète|0 prs/);
+    for (const [key, index, value] of [['transfers',0,'other'], ['hireEntries',1,{}], ['hireEntries',2,'marocaine']]) {
+        const invalid = env.json('createBackup()');
+        invalid.draft.extraInfo[key][index].teamKind = value;
+        assert.equal(restore(restored, invalid), false);
+        assert.deepEqual(restored.json('appData.extraInfo'), backup.draft.extraInfo);
+    }
+});

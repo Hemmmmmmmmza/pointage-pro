@@ -112,11 +112,13 @@ function normaliseDraft(value) {
     if (!isRecord(draft.extraInfo)) throw new Error('Mouvements invalides.');
     draft.extraInfo = { ...defaults.extraInfo, ...draft.extraInfo };
     draft.extraInfo.hires = { ...defaults.extraInfo.hires, ...draft.extraInfo.hires };
+    const invalidTeamKind = entry => entry.teamKind !== undefined
+        && (entry.type !== 'ÉQUIPE' || !movementTeamKinds.includes(entry.teamKind));
     for (const entries of [draft.extraInfo.transfers, draft.extraInfo.strangers]) {
         if (!Array.isArray(entries) || entries.some(entry => typeof entry !== 'string' && (
             !isRecord(entry) || entry.type !== 'ÉQUIPE' || !Number.isSafeInteger(entry.count) || entry.count < 1
             || (entry.headcount != null && (!Number.isSafeInteger(entry.headcount) || entry.headcount < 1))
-            || typeof entry.location !== 'string' || !entry.location.trim() || typeof entry.team !== 'string'
+            || typeof entry.location !== 'string' || !entry.location.trim() || typeof entry.team !== 'string' || invalidTeamKind(entry)
         ))) throw new Error('Mouvement d’équipes invalide.');
     }
     numberMap(draft.extraInfo.hires);
@@ -133,7 +135,8 @@ function normaliseDraft(value) {
         throw new Error('Liste de personnel invalide.');
     }
     if (!Array.isArray(draft.extraInfo.hireEntries) || draft.extraInfo.hireEntries.some(entry =>
-        !isRecord(entry) || !['OUVRIER', 'ÉQUIPE'].includes(entry.type) || typeof entry.team !== 'string' || !countPeople(entry.count))) {
+        !isRecord(entry) || !['OUVRIER', 'ÉQUIPE'].includes(entry.type) || typeof entry.team !== 'string'
+        || !countPeople(entry.count) || invalidTeamKind(entry))) {
         throw new Error('Liste d’embauches invalide.');
     }
     for (const teams of [draft.teams, draft.halfTeams]) {

@@ -295,7 +295,7 @@ input.rendement-input { max-width: 115px; text-align: right; }
 .rep-val { text-align: end; font-weight: 800; }
 .rep-hr-group + .rep-hr-group { margin-top: 5px; }
 .rep-hr-label { color: #526857; font-size: 9px; font-weight: 800; }
-.rep-hr-list { padding: 0; margin: 0; list-style: none; }
+.rep-hr-list { padding: 0; margin: 0; list-style: none; overflow-wrap: anywhere; }
 .rep-ops-grid, .rep-trans-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; font-size: 10px; overflow-wrap: anywhere; }
 .rep-ops-item, .rep-team-name { display: flex; justify-content: space-between; gap: 4px; }
 .rep-ops-item { padding: 4px; background: #f3f7f2; }

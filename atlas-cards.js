@@ -211,9 +211,9 @@ function atlasMovementGroups(extra) {
         ['Équipes africaines', extra.hires?.af]];
     const hires = summary.filter(([, value]) => countPeople(value)).map(([label, count]) => [label, '', atlasMovementAmount(count)]);
     for (const entry of Array.isArray(extra.hireEntries) ? extra.hireEntries : []) {
-        const wholeTeam = entry.type === 'ÉQUIPE';
-        hires.push([wholeTeam ? entry.team || 'Nouvelle équipe' : 'Nouvelles recrues',
-            wholeTeam ? 'Équipe complète' : entry.team ? `Dans l’équipe ${entry.team}` : '',
+        const isTeam = entry.type === 'ÉQUIPE';
+        hires.push([isTeam ? hireTeamLabel(entry) : 'Nouvelles recrues',
+            isTeam ? entry.team : entry.team ? `Dans l’équipe ${entry.team}` : '',
             atlasMovementAmount(entry.count)]);
     }
     return [
@@ -317,8 +317,10 @@ function buildAtlasCard(key, date, data) {
         'embauche-transfert': () => atlasMovements(extra, 'R.A.S'),
         recolte: () => atlasHarvest(stats, emptyStatus),
         'equipes-africaines': () => {
-            const rows = (stats.africanTeams || []).map(team => [team.name, team.count]);
-            return atlasTable(['Équipe', 'Effectif'], rows, { total: ['Total effectif', atlasTotal(rows)], emptyStatus });
+            const teams = stats.africanTeams || [];
+            const rows = teams.map(team => [team.name, countPeople(team.count) + ' prs']);
+            const total = teams.reduce((sum, team) => sum + countPeople(team.count), 0);
+            return atlasTable(['Équipe', 'Effectif'], rows, { total: ['Total effectif', total + ' prs'], emptyStatus });
         },
         'demi-journee': () => atlasHalfDay(stats, false, emptyStatus),
         operations: () => atlasOperations(stats),
