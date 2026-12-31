@@ -891,10 +891,27 @@ test('subsaharan supervision wins over FF and stays out of both labour and the d
     assert.deepEqual(env.json('splitStats.full'), {m_mo:111,m_ff:16,m_pf:5,m_gard:8,a_mo:26,a_enc:2});
     assert.equal(env.run('atlasTotal(atlasWorkforce(splitStats.full))'), 168);
     assert.equal(env.run('splitStats.half.enc'),1);
-    assert.equal(env.run('atlasWorkforce(splitStats.full)[0][1]'),137);
+    assert.deepEqual(env.json('atlasWorkforce(splitStats.full)'),[
+        ['Main-d’œuvre',137],['Postes fixes',5],['Faux fixes',18],['Gardiens',8]
+    ]);
     assert.equal(env.run('customDailyData(appData,splitStats).get("subSupervision").value'),'2 prs');
-    assert.match(env.run(`buildAtlasCard('effectif', workingDate, {raw:appData,stats:splitStats})`),/Encadrement subsaharien/);
+    assert.equal(env.run('customDailyData(appData,splitStats).get("ff").value'),'18 prs');
+    const card = key => env.run(`buildAtlasCard('${key}', workingDate, {raw:appData,stats:splitStats})`);
+    const ordinary = card('effectif');
+    assert.doesNotMatch(ordinary, /Encadrement/);
+    assert.ok(ordinary.includes('<dt>Faux fixes</dt><dd>18</dd>'));
+    assert.ok(ordinary.includes('class="temp" style="flex:18"'));
+    for (const key of ['repartition','rapport-journalier']) {
+        const split = card(key);
+        assert.ok(split.includes('<dt>Faux fixes</dt><dd>16</dd>'));
+        assert.ok(split.includes('<dt>Encadrement</dt><dd>2</dd>'));
+        assert.ok(split.includes('<strong>168</strong>'));
+    }
+    assert.ok(card('repartition').includes('<dt>Total</dt><dd>140</dd>'));
+    assert.ok(card('repartition').includes('<dt>Total</dt><dd>28</dd>'));
+    assert.equal(env.run('splitStats.full.m_ff'),16);
     assert.equal(env.run(`appData.includeHalfDayInRecap=false; summarizeDraft(appData).full.a_enc`),1);
+    assert.equal(env.run('atlasWorkforce(summarizeDraft(appData).full)[2][1]'),17);
 });
 
 test('moving to supervision keeps every allocation and can reuse a line without adding attendance', () => {

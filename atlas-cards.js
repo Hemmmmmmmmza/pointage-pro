@@ -68,12 +68,12 @@ function atlasDate(value) {
 }
 
 function atlasWorkforce(stats) {
+    // Only the overall recap folds supervisors into FF. The team split uses the original counts.
     return [
         ['Main-d’œuvre', countPeople(stats.m_mo) + countPeople(stats.a_mo)],
         ['Postes fixes', countPeople(stats.m_pf)],
-        ['Faux fixes', countPeople(stats.m_ff)],
+        ['Faux fixes', countPeople(stats.m_ff) + countPeople(stats.a_enc)],
         ['Gardiens', countPeople(stats.m_gard)],
-        ...(stats.a_enc ? [['Encadrement subsaharien', countPeople(stats.a_enc)]] : []),
         ...(stats.pending ? [['À classer', stats.pending]] : [])
     ];
 }
@@ -301,7 +301,7 @@ function buildAtlasCard(key, date, data) {
     const reportSection = (label, body) => `<section><h3>${label}</h3>${body}</section>`;
     const bodies = {
         effectif: () => {
-            const tones = ['agri', 'fixed', 'temp', 'guard', ...(full.a_enc ? ['africa'] : []), 'pending'];
+            const tones = ['agri', 'fixed', 'temp', 'guard', 'pending'];
             return atlasHero(total) + atlasRibbon(workforce.map(row => row[1]), tones)
                 + atlasPairs(displayWorkforce(full, raw.sourceWorkforce, stats.guardsPending).map(([label, count], index) =>
                     [label, count, tones[index]]), 'counts')

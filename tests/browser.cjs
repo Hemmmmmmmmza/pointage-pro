@@ -311,6 +311,11 @@ async function run() {
       await p.click('#countModal [type=submit]');
       assert.equal(await p.textContent('#s-a-mo'),'26');
       assert.equal(await p.textContent('#s-a-enc'),'2');
+      assert.equal(await p.textContent('#s-m-ff'),'1');
+      assert.deepEqual(await p.locator('#day-workforce dt').allTextContents(),
+        ['Main-d’œuvre','Postes fixes','Faux fixes','Gardiens']);
+      assert.deepEqual(await p.locator('#day-workforce dd').allTextContents(),['26','2','3','1']);
+      assert.equal(await p.textContent('#s-grand-total'),'32');
       await p.click('[data-work-panel=movements]');
       await p.getByRole('button',{name:'+ Embauche détaillée'}).click();
       await p.selectOption('#mov-type','OUVRIER');

@@ -1,6 +1,6 @@
 # Pointage Terrain · 27 fiches remplies
 
-Exemples fictifs pour le domaine témoin Q00. Les images reprennent les exports de la version 2.5.0. Touchez une fiche pour l’agrandir.
+Exemples fictifs pour le domaine témoin Q00. Les images reprennent les exports de la version 2.5.1. Touchez une fiche pour l’agrandir.
 
 [Pointage](#pointage) · [Déclarations](#déclarations) · [Bons et récapitulatifs](#bons-et-récapitulatifs) · [Fiche personnalisée](#fiche-personnalisée)
 
@@ -13,6 +13,8 @@ Les 28 membres des équipes subsahariennes comprennent 26 ouvriers et 2 encadran
 ![Répartition des équipes](images/fiches/01-repartition.jpg)
 
 ### 02 · Effectif du jour
+
+Les 18 faux fixes comprennent les 16 du groupe marocain et les 2 encadrants du groupe subsaharien. Le total reste de 168.
 
 ![Effectif du jour](images/fiches/02-effectif.jpg)
 

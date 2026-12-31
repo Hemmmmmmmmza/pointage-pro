@@ -1,6 +1,6 @@
 # Guide Pointage Pro sur Android
 
-**Pointage Terrain 2.5.0** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
+**Pointage Terrain 2.5.1** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
 
 [Voir les 27 fiches remplies avec des données fictives](fiches.md)
 
@@ -37,7 +37,9 @@ Dans chaque déclaration, **Historique** apparaît après une première journée
 
 ## Répartition et embauche
 
-Dans **Saisie → Équipes**, une opération **Encadrement** d’une équipe subsaharienne compte uniquement dans son encadrement, même si elle portait la catégorie FF. Pour ventiler un nombre qui comprend déjà des encadrants, touchez l’effectif d’une opération de main-d’œuvre et indiquez **Dont encadrement** pour le transport concerné. Sur 28, déplacer 2 donne 26 et 2, avec toujours 28 au total. La ligne Encadrement reste modifiable et supprimable. Si elle existe déjà, indiquez seulement les encadrants supplémentaires à déplacer.
+Dans **Effectif du jour**, les **Faux fixes** incluent les encadrants des équipes subsahariennes. Dans **Répartition des équipes**, ces encadrants figurent uniquement sous **Encadrement** dans le groupe subsaharien. Par exemple, 16 faux fixes du groupe marocain et 2 encadrants subsahariens donnent 18 faux fixes au récapitulatif. Le total de la journée reste identique.
+
+Dans **Saisie → Équipes**, pour ventiler un nombre qui comprend déjà des encadrants, touchez l’effectif d’une opération de main-d’œuvre et indiquez **Dont encadrement** pour le transport concerné. Sur 28, déplacer 2 donne 26 et 2, avec toujours 28 au total. La ligne Encadrement reste modifiable et supprimable. Si elle existe déjà, indiquez seulement les encadrants supplémentaires à déplacer.
 
 Dans **Saisie → Mouvements → + Embauche détaillée**, choisissez **Ajouts à une équipe**. Précisez séparément **Personnes recrutées** et **Équipe d’accueil**. Les deux choix sont facultatifs. Ajoutez une ligne par groupe de recrues et équipe d’accueil. Les mouvements ne modifient pas le total des présences.
 
