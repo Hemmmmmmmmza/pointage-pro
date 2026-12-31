@@ -49,6 +49,10 @@ function harness(initial = {}, time = '2026-12-01T12:00:00Z') {
         },
         confirm: () => confirmation, alert: message => alerts.push(message), setTimeout() {},
         addEventListener() {}, renderDashboard() {}, renderArchiveList() {}, closeNav() {},
+        showRestoreChoice(backup) {
+            // Simulate keeping occupied drafts. Browser tests exercise the actual chooser.
+            return run("restoreBackup(" + JSON.stringify(backup) + ", hasDraftInformation(appData) ? 'keep' : 'use')");
+        },
         setTheme(theme) { document.documentElement.dataset.theme = theme; },
         localStorage: {
             getItem(key) { if (failure(key, 'get')) throw new Error('Storage unavailable'); return values.get(key) ?? null; },
@@ -974,4 +978,47 @@ test('recruit and host labels are independent, optional, validated and preserved
         ['Nouvelles recrues','','1 prs']]);
     assert.equal(restored.run('atlasTotal(atlasWorkforce(summarizeDraft(appData).full))'),0);
     assert.throws(()=>restored.run(`appData.extraInfo.hireEntries[0].hostKind='X';normaliseDraft(appData)`),/embauches/);
+});
+
+test('replacing active work is atomic, preserves variants and survives edits and a restart', () => {
+    const source = harness(); seed(source, 27);
+    source.run(`appData.teams.push({name:'A',type:'maroc',ops:[{name:'Couture',count:7}]});
+        appData.headerInfo.domaine='Q15'; saveAndCalc()`);
+    const backup = source.json('createBackup()');
+    const target = harness(); seed(target, 15); target.run('saveDay()'); seed(target, 3);
+    const before = Object.fromEntries(target.values);
+    const apply = () => target.run(`restoreBackup(${JSON.stringify(backup)}, 'use')`);
+    target.failOnce('agri_draft_v12');
+    assert.equal(apply(),false);
+    assert.deepEqual(Object.fromEntries(target.values),before);
+    assert.equal(target.run("appData.inputs['POSTE FIXE']"),3);
+    assert.equal(apply(),true);
+    assert.equal(apply(),true);
+    const day = target.json("readHistory()[workingDate]");
+    assert.equal(day.stats.full.m_pf,15);
+    assert.deepEqual(day.revisions.map(row => [row.kind,row.stats.full.m_pf]),[['before-restore',3]]);
+    assert.equal(target.json('appData').teams[0].ops[0].count,7);
+    seed(target, 28);
+    const after = harness(Object.fromEntries(target.values));
+    assert.equal(after.run("appData.inputs['POSTE FIXE']"),28);
+    assert.equal(after.run('appData.teams[0].ops[0].count'),7);
+    assert.equal(after.run('localStorage.getItem(STORAGE.closed)'),null);
+});
+
+test('explicitly copying an earlier draft retains the source date and opens the counts today', () => {
+    const source = harness(); seed(source, 9);
+    source.run(`appData.vouchers = [{kind:'transfer', title:'Transfert', unit:'pots', hidden:voucherDefaults('transfer'),
+        trips:[{no:1, variety:'', departure:'', plate:'', amountMilli:1000, rejectMilli:null, extra:[]}]}]`);
+    const backup = source.json('createBackup()');
+    const target = harness({},'2026-12-02T09:00:00Z');
+    seed(target, 4); target.run('saveDay()');
+    assert.equal(target.run(`restoreBackup(${JSON.stringify(backup)}, 'use')`),true);
+    const loaded = harness(Object.fromEntries(target.values),'2026-12-02T09:00:00Z');
+    assert.equal(loaded.run('workingDate'),'02/12/2026');
+    assert.equal(loaded.run("appData.inputs['POSTE FIXE']"),9);
+    assert.equal(loaded.run("readHistory()['01/12/2026'].stats.full.m_pf"),9);
+    assert.equal(loaded.run("readHistory()['02/12/2026'].stats.full.m_pf"),4);
+    assert.equal(loaded.run('appData.vouchers[0].deliveryDate'),'01/12/2026');
+    assert.equal(loaded.run("readHistory()['01/12/2026'].raw.vouchers[0].deliveryDate"),undefined);
+    assert.equal(loaded.run('localStorage.getItem(STORAGE.closed)'),null);
 });

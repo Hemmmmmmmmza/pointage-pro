@@ -39,19 +39,17 @@ function showReport(date, data) {
         if (select) {
             select.replaceChildren();
             archivedView.versions.forEach((version, index) => {
-                const title = (index === 0 ? 'Version actuelle' : 'Version conservée ' + index)
+                const label = version.kind === 'imported-draft' ? 'Saisie importée' : version.kind === 'before-restore' ? 'Avant restauration'
+                    : index === 0 ? 'Version actuelle' : 'Version conservée ' + index;
+                const title = label + ' · ' + atlasTotal(atlasWorkforce(version.stats.full)) + ' prs'
                     + (version.savedAt ? ' · ' + new Date(version.savedAt).toLocaleString('fr-FR') : '');
                 select.append(new Option(title, String(index)));
             });
             select.hidden = archivedView.versions.length < 2;
             if (label) label.hidden = select.hidden;
         }
-        document.getElementById('archive-bons').hidden = !report.raw.vouchers.length;
-        document.getElementById('archive-custom').hidden = !report.raw.customCards.length;
-        document.getElementById('archive-declarations').hidden = !hasDeclarations(report.raw);
-        const html = generateReportHTML(date, report);
+        selectArchiveVersion(0);
         document.getElementById('modal-title').innerText = "Rapport : " + date;
-        document.getElementById('modal-body-container').innerHTML = html;
         document.getElementById('archiveModal').showModal();
         closeNav();
     } catch(e) {
@@ -62,10 +60,21 @@ function showReport(date, data) {
 function selectArchiveVersion(index) {
     const number = Number(index);
     if (!Number.isInteger(number) || !archivedView?.versions[number]) return;
+    archivedView.selected = number;
+    document.getElementById('archive-resume').hidden = !hasDraftInformation(archivedView.versions[number].raw);
     document.getElementById('archive-bons').hidden = !archivedView.versions[number].raw.vouchers.length;
     document.getElementById('archive-custom').hidden = !archivedView.versions[number].raw.customCards.length;
     document.getElementById('archive-declarations').hidden = !hasDeclarations(archivedView.versions[number].raw);
     document.getElementById('modal-body-container').innerHTML = generateReportHTML(archivedView.date, archivedView.versions[number]);
+}
+
+function resumeArchiveVersion() {
+    const raw = archivedView?.versions[archivedView.selected]?.raw;
+    if (!raw || !hasDraftInformation(raw)) return;
+    showRestoreChoice({
+        format: 'pointage-pro-backup', version: 1, draft: cloneData(raw), history: {},
+        activeDate: archivedView.date, closedDate: null, theme: document.documentElement.dataset.theme || 'light'
+    }, true);
 }
 
 async function downloadFile(blob, filename) {

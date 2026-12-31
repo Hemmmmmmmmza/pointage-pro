@@ -1,6 +1,6 @@
 # Guide Pointage Pro sur Android
 
-**Pointage Terrain 2.5.1** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
+**Pointage Terrain 2.5.2** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
 
 [Voir les 27 fiches remplies avec des données fictives](fiches.md)
 
@@ -162,15 +162,22 @@ Dans l’APK 1.0.0, l’export existant contient uniquement les rapports archiv�
 ## Restaurer un JSON
 
 1. Ouvrez **Archives → Restaurer un JSON**.
-2. Choisissez le fichier, puis lisez le résumé avant de confirmer.
-3. Vérifiez les rapports, leurs versions et la saisie importée.
-4. Gardez le fichier d’origine jusqu’à la fin de cette vérification.
+2. Choisissez le fichier. Comparez la ferme, la date, les équipes et les effectifs du fichier avec ceux du téléphone. Le nombre de jours d’archives ne renseigne pas sur les chiffres du jour.
+3. Pour continuer votre travail, touchez **Reprendre dans Saisie**. Vous retrouvez les équipes, leurs opérations et les chiffres modifiables. Toute saisie remplacée reste dans **Archives**, sous la mention **Avant restauration** ou dans une version identique déjà conservée.
+4. Pour garder votre saisie actuelle, choisissez **Garder ma saisie**. Une saisie différente du fichier reste accessible dans **Archives** à sa date d’origine. **Annuler** ne change rien.
+5. Vérifiez les effectifs dans **Saisie** et **Fiches** avant de supprimer une copie de sauvegarde. Conservez l’ancienne application et le JSON pendant cette vérification.
 
 La version 1.1.0 valide le fichier avant de modifier les données. Elle accepte le nouveau format complet et les anciens JSON d’archives, dans la limite de 8 Mio.
 
 Restaurez une sauvegarde complète 1.1.0 avec une version compatible, à partir de 1.1.0. Le lecteur de l’APK 1.0.0 ne connaît pas ce nouveau format.
 
-Les rapports locaux restent disponibles. Un rapport importé différent pour la même date est conservé comme autre version. Si une saisie locale existe, elle reste en place ; la saisie ou la configuration distincte importée est préservée dans les archives. Sur une installation neuve, le brouillon et les réglages du fichier peuvent être restaurés directement. Si cette saisie date d’un jour passé, elle est archivée au prochain démarrage, à la prochaine modification ou clôture, avant le travail du nouveau jour.
+### Reprendre une saisie déjà importée
+
+Dans **Archives**, cherchez la date du pointage et touchez **Ouvrir**. Si plusieurs versions existent, choisissez **Saisie importée** ou celle dont l’effectif correspond. Touchez **Reprendre dans Saisie**, vérifiez le résumé puis confirmez. La copie est modifiable. L’original reste dans les archives.
+
+Si la date diffère de celle du téléphone, **Copier au** reprend aussi les chiffres pour la date affichée. Utilisez cette option uniquement si vous souhaitez reprendre ces effectifs aujourd’hui. Les bons conservent leur date de livraison et les déclarations gardent leurs dates enregistrées.
+
+Si les chiffres sont nuls, vérifiez la version et la date du rapport. Une journée déjà clôturée peut se trouver dans les archives du fichier alors que les équipes de la saisie en cours ont été remises à zéro. Un JSON d’archives seul peut restituer uniquement les données qu’il contient.
 
 Un fichier signalé comme copie de récupération nécessite une réparation avant restauration. Conservez-le et demandez de l’aide par un canal privé.
 

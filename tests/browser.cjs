@@ -213,14 +213,17 @@ async function nativeFile(page, click) {
   return { ...file, bytes: Buffer.from(file.base64, 'base64') };
 }
 
-async function restoreThroughNativePicker(page, text) {
+async function restoreThroughNativePicker(page, text, choice = 'use') {
   await view(page, 'archives');
   const before = await page.evaluate(() => window.__openBackupCalls);
   await page.locator('button[onclick="chooseArchiveBackup()"]').click();
   assert.equal(await page.evaluate(() => window.__openBackupCalls), before + 1);
-  // This is the exact callback invoked by PointageActivity after the user picks
-  // a document. The OS document picker itself requires the device acceptance test.
-  return page.evaluate(text => restoreArchiveBackup(text), text);
+  const opened = await page.evaluate(encoded => importPointageFile(encoded, false), Buffer.from(text).toString('base64'));
+  if (opened && choice && await page.locator('#restoreModal').isVisible()) {
+    await page.locator('#restore-' + choice).click();
+    assert.equal(await page.locator('#restoreModal').isVisible(), false);
+  }
+  return opened;
 }
 
 async function downloadBytes(download) {
@@ -249,6 +252,64 @@ async function run() {
   }
   browser = await chromium.launch({ headless: true,
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
+
+  await scenario('a configured receiver can preview, cancel and resume the incoming work without closing today', async () => {
+    const s = await session(seed({headerInfo:{domaine:'Q15'}}));
+    try {
+      const p = s.page;
+      const backup = await p.evaluate(() => createBackup());
+      backup.draft = draft(7);
+      backup.draft.headerInfo = {domaine:'Q15'};
+      const before = await storageSnapshot(p);
+      await restoreThroughNativePicker(p, JSON.stringify(backup), null);
+      assert.match(await p.locator('#restore-source').textContent(), /Q15.*2 équipes · 11 prs.*à part · 4 prs/);
+      assert.match(await p.locator('#restore-local').textContent(), /0 équipe · 0 prs/);
+      await p.locator('#restoreModal').getByText('Annuler', {exact:true}).click();
+      assert.deepEqual(await storageSnapshot(p), before);
+      await restoreThroughNativePicker(p, JSON.stringify(backup));
+      assert.ok(await p.locator('#view-main').isVisible());
+      assert.ok(await p.locator('#teams-container .team-card').first().isVisible());
+      await p.reload();
+      const saved = await stored(p);
+      assert.equal(saved.draft.teams[0].ops[0].count,7);
+      assert.equal(saved.draft.halfTeams[0].ops[0].count,4);
+      assert.equal(saved.draft.globalProduction,500);
+      assert.equal(saved.history[TODAY_KEY].kind,'before-restore');
+    } finally { await s.close(); }
+  });
+
+  await scenario('previously imported work can be resumed from the selected archive version and undone', async () => {
+    const s = await session(seed(draft(18),{[TODAY_KEY]:report(32)}));
+    try {
+      const p = s.page;
+      const backup = await p.evaluate(() => createBackup());
+      backup.draft = draft(7);
+      await restoreThroughNativePicker(p,JSON.stringify(backup),'keep');
+      assert.equal((await stored(p)).draft.teams[0].ops[0].count,18);
+      await p.reload();
+      await view(p,'archives');
+      await p.locator('#archive-list button').first().click();
+      assert.match(await p.locator('#archive-version option').nth(1).textContent(),/Saisie importée/);
+      await p.locator('#archive-version').selectOption('1');
+      await p.locator('#archive-resume').click();
+      assert.match(await p.locator('#restore-source').textContent(), /11 prs/);
+      assert.equal(await p.locator('#restore-keep').isVisible(),false);
+      await p.locator('#restore-use').click();
+      assert.ok(await p.locator('#view-main').isVisible());
+      assert.equal((await stored(p)).draft.teams[0].ops[0].count,7);
+      await p.reload();
+      await view(p,'archives');
+      await p.locator('#archive-list button').first().click();
+      assert.match(await p.locator('#archive-version option').nth(2).textContent(),/Avant restauration/);
+      await p.locator('#archive-version').selectOption('2');
+      await p.locator('#archive-resume').click();
+      await p.locator('#restore-use').click();
+      const saved = await stored(p);
+      assert.equal(saved.draft.teams[0].ops[0].count,18);
+      assert.equal(saved.history[TODAY_KEY].raw.teams[0].ops[0].count,32);
+      assert.equal(saved.history[TODAY_KEY].revisions.length,2);
+    } finally { await s.close(); }
+  });
 
   await scenario('field memory collects all names, keeps quantities voluntary and remembers provider vehicles', async () => {
     const data = draft();
@@ -1959,6 +2020,7 @@ async function run() {
     try {
       await view(fresh.page, 'archives');
       await fresh.page.locator('#archive-backup').setInputFiles({ name: 'synthetic-backup.json', mimeType: 'application/json', buffer: bytes });
+      await fresh.page.locator('#restore-use').click();
       await fresh.page.waitForFunction(() => JSON.parse(localStorage.getItem('agri_draft_v12') || '{}').teams?.[0]?.ops?.[0]?.count === 25);
       assert.equal((await stored(fresh.page)).draft.headerInfo.societe, 'FERME DE DÉMONSTRATION');
     } finally { await fresh.close(); }

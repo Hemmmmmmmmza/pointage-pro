@@ -132,6 +132,93 @@ function reportHeadcount(report) {
     return workforceKeys.reduce((sum, key) => sum + (Number(report.stats.full[key]) || 0), 0);
 }
 
+function describeRestoreDraft(id, title, date, draft) {
+    const row = document.getElementById(id);
+    const { farm } = reportIdentity(draft);
+    const stats = summarizeDraft(draft);
+    const count = atlasTotal(atlasWorkforce(stats.full));
+    const teams = draft.teams.length + draft.halfTeams.length;
+    row.querySelector('strong').textContent = [title, farm, date].filter(Boolean).join(' · ');
+    row.querySelector('span').textContent = `${teams} équipe${teams > 1 ? 's' : ''} · ${count} prs`;
+    const detail = [];
+    if (draft.halfTeams.length) {
+        detail.push(`Demi-journée ${draft.includeHalfDayInRecap ? 'incluse' : 'à part'} · ${stats.half.mo + stats.half.enc} prs`);
+    }
+    if (draft.transports.length) detail.push(`${draft.transports.length} transport${draft.transports.length > 1 ? 's' : ''}`);
+    if (draft.vouchers.length) detail.push(`${draft.vouchers.length} bon${draft.vouchers.length > 1 ? 's' : ''}`);
+    const small = row.querySelector('small');
+    small.textContent = detail.join(' · ');
+    small.hidden = !detail.length;
+}
+
+function showRestoreChoice(backup, fromArchive = false) {
+    const dialog = document.getElementById('restoreModal');
+    if (dialog.open) return false;
+    const today = localDate();
+    const source = backup.draft;
+    const differentDate = today !== backup.activeDate;
+    const hasLocal = hasDraftInformation(appData) || unsavedChanges;
+    const canUse = hasDraftInformation(source) || !hasLocal;
+    const days = Object.keys(backup.history).length;
+    const use = document.getElementById('restore-use');
+    const keep = document.getElementById('restore-keep');
+    const warning = document.getElementById('restore-warning');
+    const error = document.getElementById('restore-error');
+    document.getElementById('restore-title').textContent = fromArchive ? 'Reprendre ce rapport' : 'Restaurer un JSON';
+    describeRestoreDraft('restore-source', fromArchive ? 'Archive' : 'Fichier', backup.activeDate, source);
+    describeRestoreDraft('restore-local', 'Sur ce téléphone', workingDate, appData);
+    document.getElementById('restore-local').hidden = !hasLocal;
+    const info = [];
+    if (days) info.push(`${days} jour${days > 1 ? 's' : ''} d’archives à importer.`);
+    if (hasLocal && canUse) info.push('Toute saisie remplacée reste disponible dans Archives.');
+    if (!fromArchive && canUse && hasLocal) info.push('« Garder ma saisie » archive les données différentes du fichier.');
+    if (fromArchive && !hasLocal) info.push('La version originale reste dans Archives.');
+    document.getElementById('restore-info').textContent = info.join(' ');
+    const warnings = [];
+    if (!hasDailyEntries(source)) {
+        warnings.push('Aucun chiffre du jour dans cette saisie.' + (backup.history[backup.activeDate]
+            ? ' Vérifiez le rapport du ' + backup.activeDate + ' dans Archives après l’import.' : ''));
+    }
+    if (differentDate && canUse) warnings.push('Date différente. La copie reprend les chiffres pour aujourd’hui. Les bons et déclarations gardent leurs dates enregistrées.');
+    warning.textContent = warnings.join(' ');
+    warning.hidden = !warnings.length;
+    use.hidden = !canUse;
+    use.textContent = differentDate ? 'Copier au ' + today : 'Reprendre dans Saisie';
+    keep.hidden = fromArchive || (!hasLocal && !differentDate);
+    keep.textContent = canUse && hasLocal ? 'Garder ma saisie' : 'Importer les archives';
+    error.hidden = true;
+    function commit(mode) {
+        if (!dialog.open) return;
+        try {
+            if (localDate() !== today) throw new Error('La date a changé. Annulez et recommencez la restauration.');
+            if (!restoreBackup(backup, mode)) throw new Error('Enregistrement impossible. Gardez votre fichier JSON et vérifiez l’espace disponible.');
+        } catch (failure) {
+            error.hidden = false;
+            error.textContent = failure.message;
+            error.scrollIntoView({ block: 'nearest' });
+            return;
+        }
+        dialog.close();
+        if (fromArchive) document.getElementById('archiveModal').close();
+        if (mode === 'keep') {
+            document.getElementById('archive-feedback').textContent = 'Saisie conservée. Archives importées.'
+                + (archiveHistory()[backup.activeDate] ? ' Ouvrez le ' + backup.activeDate + ' pour voir les versions.' : '');
+            return;
+        }
+        document.getElementById('team-search').value = '';
+        clearOriginReview();
+        selectWorkPanel('teams');
+        switchView(!appData.teams.length && appData.halfTeams.length ? 'half' : 'main');
+    }
+    use.onclick = () => commit(fromArchive ? 'resume' : 'use');
+    keep.onclick = () => commit('keep');
+    dialog.onclose = () => {
+        if (!dialog.open) use.onclick = keep.onclick = null;
+    };
+    dialog.showModal();
+    return true;
+}
+
 function renderArchiveList() {
     const container = document.getElementById('archive-list');
     const entries = Object.entries(archiveHistory())
@@ -153,6 +240,16 @@ function renderArchiveList() {
         const label = document.createElement('time');
         label.dateTime = isoLocalDate(date);
         label.textContent = longDayFormat.format(date);
+        const versions = [report, ...(Array.isArray(report.revisions) ? report.revisions : [])];
+        const details = [];
+        if (versions.some(entry => entry?.kind === 'imported-draft')) details.push('Saisie importée');
+        else if (report.kind === 'before-restore') details.push('Avant restauration');
+        if (versions.length > 1) details.push(versions.length + ' versions');
+        if (details.length) {
+            const note = document.createElement('small');
+            note.textContent = details.join(' · ');
+            label.append(note);
+        }
         const people = document.createElement('span');
         const count = reportHeadcount(report);
         people.textContent = count === null ? '—' : numberFormat.format(count) + ' pers.';

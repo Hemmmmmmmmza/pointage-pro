@@ -301,7 +301,7 @@
 
         <section id="view-archives" class="view-container" aria-labelledby="archives-title">
             <input id="archive-backup" type="file" accept=".json,application/json" onchange="readPointageInput(this, false)" hidden>
-            <div class="page-heading"><div><h1 id="archives-title" tabindex="-1">Archives</h1><p>Rapports des journées clôturées</p></div><div class="inline-actions">
+            <div class="page-heading"><div><h1 id="archives-title" tabindex="-1">Archives</h1><p>Rapports, saisies importées et copies de sécurité</p></div><div class="inline-actions">
                 <button type="button" class="btn btn-secondary" onclick="chooseArchiveBackup()">Restaurer un JSON</button>
                 <button type="button" class="btn btn-secondary" onclick="exportData()">↓ Exporter en JSON</button>
             </div></div>
@@ -313,8 +313,8 @@
                         <button type="submit" class="btn btn-secondary">Rechercher</button>
                     </form>
                 </div>
-                <div id="archive-list"></div>
                 <p id="archive-feedback" class="field-feedback" role="status"></p>
+                <div id="archive-list"></div>
             </article>
         </section>
 
@@ -392,11 +392,31 @@
     <dialog id="archiveModal" class="modal modal-wide" aria-labelledby="modal-title">
         <div class="modal-heading"><h2 id="modal-title">Rapport</h2><button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer"><i class="ui-icon icon-x" aria-hidden="true"></i></button></div>
         <label id="archive-version-label" hidden>Version du rapport<select id="archive-version" onchange="selectArchiveVersion(this.value)"></select></label>
+        <button type="button" id="archive-resume" class="btn btn-primary" hidden onclick="resumeArchiveVersion()">Reprendre dans Saisie</button>
         <button type="button" id="archive-bons" class="btn btn-secondary" hidden onclick="openVouchers(true)">Bons de voyage</button>
         <button type="button" id="archive-custom" class="btn btn-secondary" hidden onclick="openCustomCards(true)">Fiches personnalisées</button>
         <button type="button" id="archive-declarations" class="btn btn-secondary" hidden onclick="openDeclarations(true)">Déclarations</button>
         <div id="modal-body-container"></div>
         <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="downloadArchiveImage()">↓ PNG</button><button type="button" class="btn btn-primary" onclick="downloadArchivePDF()">↓ PDF</button></div>
+    </dialog>
+
+    <dialog id="restoreModal" class="modal" aria-labelledby="restore-title">
+        <div class="modal-heading">
+            <h2 id="restore-title">Restaurer un JSON</h2>
+            <button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Annuler" autofocus><i class="ui-icon icon-x" aria-hidden="true"></i></button>
+        </div>
+        <div class="restore-preview">
+            <div id="restore-source"><strong></strong><span></span><small></small></div>
+            <div id="restore-local"><strong></strong><span></span><small></small></div>
+        </div>
+        <p id="restore-info"></p>
+        <p id="restore-warning" hidden></p>
+        <div class="restore-actions">
+            <button type="button" id="restore-use" class="btn btn-primary">Reprendre dans Saisie</button>
+            <button type="button" id="restore-keep" class="btn btn-secondary">Garder ma saisie</button>
+            <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Annuler</button>
+        </div>
+        <p id="restore-error" role="alert" hidden></p>
     </dialog>
 
     <dialog id="customModal" class="modal" aria-labelledby="custom-heading" onclose="if (!this.open) customDesk = null">

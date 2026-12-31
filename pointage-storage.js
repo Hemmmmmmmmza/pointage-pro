@@ -570,7 +570,7 @@ function chooseArchiveBackup() {
 function importPointageFile(encoded, catalog) {
     const bytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
     if (catalog) importDomainFile(bytes);
-    else restoreArchiveBackup(new TextDecoder().decode(bytes));
+    else return restoreArchiveBackup(new TextDecoder().decode(bytes));
 }
 
 async function readPointageInput(input, catalog) {
@@ -608,7 +608,19 @@ function parseBackup(text) {
 
 function validatedBackup(text) { return parseBackup(text); }
 
-function restoreBackup(value) {
+function withMissingPresets(draft, other) {
+    const slots = new Set(draft.mixPresets.map(item => item.farm + ':' + item.slot));
+    const missing = other.mixPresets.filter(item => !slots.has(item.farm + ':' + item.slot));
+    return missing.length ? { ...draft, mixPresets: [...draft.mixPresets, ...missing] } : draft;
+}
+
+function preserveDraft(history, date, draft, kind) {
+    const report = currentReport(draft);
+    report.kind = kind;
+    history[date] = combineReports(history[date], report, true);
+}
+
+function restoreBackup(value, mode) {
     if (storageBlocked) throw new Error('Exportez vos données locales avant de résoudre le problème de stockage.');
     let backup;
     if (value?.format === 'pointage-pro-backup') backup = parseBackup(JSON.stringify(value));
@@ -621,23 +633,34 @@ function restoreBackup(value) {
     let nextDate = workingDate;
     let nextClosed = localStorage.getItem(STORAGE.closed);
     let nextTheme = localStorage.getItem(STORAGE.theme) || 'light';
-    if (backup.draft && !hasDraftInformation(appData) && !unsavedChanges) {
-        next = backup.draft;
-        nextDate = backup.activeDate;
-        nextClosed = backup.closedDate || null;
-        nextTheme = backup.theme;
-    } else if (backup.draft && hasDraftInformation(backup.draft) && stableData(backup.draft) !== stableData(appData)) {
-        const report = currentReport(backup.draft);
-        report.kind = 'imported-draft';
-        history[backup.activeDate] = combineReports(history[backup.activeDate], report, true);
-        // Restore missing slots while keeping any recipes already in use on this device.
-        const localSlots = new Set(appData.mixPresets.map(item => item.farm + ':' + item.slot));
-        const missing = backup.draft.mixPresets.filter(item => !localSlots.has(item.farm + ':' + item.slot));
-        if (missing.length) next = { ...appData, mixPresets: [...appData.mixPresets, ...missing] };
+    if (backup.draft) {
+        const different = workingDate !== backup.activeDate || stableData(backup.draft) !== stableData(appData);
+        if (mode === 'use' || mode === 'resume') {
+            // Keep the displaced work and the new active day in one recoverable transaction.
+            if (different && (hasDraftInformation(appData) || unsavedChanges)) {
+                preserveDraft(history, workingDate, appData, 'before-restore');
+            }
+            nextDate = localDate();
+            if (mode === 'use' && backup.activeDate !== nextDate && hasDraftInformation(backup.draft)) {
+                preserveDraft(history, backup.activeDate, backup.draft, 'imported-draft');
+            }
+            next = withMissingPresets(backup.draft, appData);
+            if (nextDate !== backup.activeDate) {
+                // Older vouchers inherited their date from the containing report.
+                for (const series of next.vouchers) series.deliveryDate = voucherDate(series, backup.activeDate);
+            }
+            nextClosed = null;
+            if (!localStorage.getItem(STORAGE.theme)) nextTheme = backup.theme;
+        } else if (mode === 'keep') {
+            if (different && hasDraftInformation(backup.draft)) {
+                preserveDraft(history, backup.activeDate, backup.draft, 'imported-draft');
+            }
+            next = withMissingPresets(appData, backup.draft);
+        } else throw new Error('Choisissez la saisie à conserver.');
     }
 
     const updates = { [STORAGE.history]: JSON.stringify(history) };
-    if (next === backup.draft && backup.voucherFormat && !localStorage.getItem(STORAGE.voucherFormat)) {
+    if (mode === 'use' && backup.voucherFormat && !localStorage.getItem(STORAGE.voucherFormat)) {
         updates[STORAGE.voucherFormat] = backup.voucherFormat;
     }
     if (backup.draft) Object.assign(updates, {
@@ -660,14 +683,10 @@ function restoreBackup(value) {
 function restoreArchiveBackup(text) {
     try {
         const backup = parseBackup(text);
-        const detail = backup.draft
-            ? hasDraftInformation(appData) || unsavedChanges
-                ? 'La saisie actuelle sera conservée. Une saisie importée différente sera conservée dans les archives.'
-                : 'La saisie en cours et les paramètres du fichier seront restaurés.'
-            : 'Ce fichier contient uniquement des archives. La saisie en cours reste inchangée.';
-        if (!confirm('Restaurer ' + Object.keys(backup.history).length + ' jour(s) d’archives ? Les variantes des rapports existants seront conservées. ' + detail)) return false;
+        if (backup.draft) return showRestoreChoice(backup);
+        if (!confirm('Importer ' + Object.keys(backup.history).length + ' jour(s) d’archives ? Ce fichier contient uniquement des archives. La saisie en cours reste inchangée.')) return false;
         if (!restoreBackup(backup)) return false;
-        document.getElementById('archive-feedback').textContent = 'Sauvegarde restaurée. Les versions des rapports sont consultables avec « Ouvrir ».';
+        document.getElementById('archive-feedback').textContent = 'Archives importées. Pour reprendre un rapport, choisissez « Ouvrir » puis « Reprendre dans Saisie ».';
         return true;
     } catch (error) {
         alert(error instanceof SyntaxError ? 'Ce fichier ne contient pas de sauvegarde JSON Pointage valide.' : error.message);

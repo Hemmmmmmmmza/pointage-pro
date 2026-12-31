@@ -4,7 +4,7 @@
 
 An offline Android application for agricultural team attendance, production and daily reports. It is maintained from real field use, with separate screens for the day, data entry, daily cards and archives. Interface assets and report libraries are bundled in the app. Records stay on the phone; there is no account, backend or automatic synchronization.
 
-**Android source version 2.5.1.** Pointage Terrain installs separately with its own package, certificate and local records. The original Pointage Pro build still requires the original signing certificate.
+**Android source version 2.5.2.** Pointage Terrain installs separately with its own package, certificate and local records. The original Pointage Pro build still requires the original signing certificate.
 
 [See all 27 filled sample cards](docs/fiches.md) with fictional data. The seven daily declarations reuse local, farm-specific history. Detailed hires keep the recruits and the receiving team separate. The daily workforce recap includes Sub-Saharan supervisors in Faux fixes. The team breakdown counts them only under their own team’s Encadrement.
 
@@ -38,7 +38,7 @@ The workflow draws on [ODK Collect’s offline field collection](https://github.
 ## Protecting field records
 
 - **Complete backups:** versioned JSON includes the unfinished draft as well as archived reports. Imports accept the complete format and legacy archive-only files, up to **8 MiB**. Legacy files cannot recover a draft they never contained.
-- **Conflict preservation:** a different imported report for an existing date becomes a retained version. Meaningful local draft data stays in place; a differing incoming draft is preserved in the archives.
+- **Resume work across devices.** Check the farm, date, teams and headcount before restoring. **Reprendre dans Saisie** opens the incoming work for editing and keeps the displaced draft in Archives. **Garder ma saisie** keeps local work active and archives a different incoming draft. Use **Archives → Ouvrir** to resume a specific version later. Copying another date into today requires an explicit choice.
 - **Day changes:** the phone's local date determines the working day. Before the next edit or closure, an older day's work is archived. Repeated empty closure cannot replace a completed report.
 - **Visible failures:** failed storage writes show an error and keep the in-memory work available for export. A recovery export from damaged storage requires repair before restoration.
 
