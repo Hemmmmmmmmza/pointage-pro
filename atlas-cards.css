@@ -204,4 +204,4 @@
 .bon-sheet .bon-total { padding: 8px 11px; color: #fcf8ed; background: var(--green); border-radius: 6px; font-size: .84rem; }
 .bon-sheet .bon-total strong { font: 700 1.1rem/1.2 'Space Grotesk', sans-serif; overflow-wrap: anywhere; }
 /* A CSS transition, even a short reduced-motion one, delays synchronous measurement. */
-.atlas-export.bon-sheet, .bon-sheet *, #format-preview, #voucher-preview { transition-property: none; }
+.atlas-export, .atlas-export *, #format-preview, #voucher-preview, #custom-preview { transition-property: none; }

@@ -1,6 +1,29 @@
 # Guide Pointage Pro sur Android
 
-**Pointage Terrain 2.3.0** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
+**Pointage Terrain 2.4.0** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
+
+## Déclarations du jour
+
+Dans **Fiches → Déclarations du jour**, choisissez une rubrique. **Hier**, **Aujourd’hui** et le calendrier changent uniquement la date de cette fiche. L’aperçu, l’image PNG, le nom du fichier et le texte WhatsApp reprennent cette date. Le pointage conserve sa propre journée.
+
+| Fiche | Saisie |
+| --- | --- |
+| Prestataire & engins | Une ligne par intervention avec le prestataire, la machine, le matricule, l’opération et la quantité avec son unité. |
+| Heures supplémentaires | Un nom et une durée par ligne. Pour une heure et demie, tapez 1,5 ou 1:30. Le total apparaît quand toutes les durées sont renseignées. |
+| Montage & 3TACHA | Indiquez les travaux, l’effectif, le lieu et l’avancement disponibles. |
+| Gasoil & essence | Saisissez les entrées, la consommation et le stock final mesuré, en litres. Les zéros saisis apparaissent. Les cases vides restent absentes de la fiche. Ajoutez un site si nécessaire. |
+| Engrais & phytos | Un produit par ligne avec sa famille, sa quantité et son unité. La date initiale est celle de la veille. |
+| Absences et sorties · PF & FF | Indiquez le nom, la catégorie, la fonction, l’absence ou la sortie anticipée et, au besoin, l’heure et le motif. |
+| Sans transport & douar | La liste reprend les présents de **Personnel** par groupe. Vous pouvez ajouter des noms propres à la déclaration et afficher les fonctions. |
+
+Les fiches **Prestataire & engins**, **Heures supplémentaires**, **Montage & 3TACHA** et **Absences et sorties** indiquent **R.A.S** quand elles sont vides. Vérifiez la date et le contenu avant de partager. Ces déclarations ne modifient jamais le nombre de présents. La clôture conserve les fiches renseignées dans les archives de la journée de saisie.
+
+### Mémoriser trois listes de produits par ferme
+
+1. Dans **Engrais & phytos**, choisissez **1 mélange**, ajoutez vos produits et leurs quantités, puis touchez **Mémoriser**.
+2. Sélectionnez **2 mélanges** ou **3 mélanges**. Pour un emplacement neuf, les noms et les unités du modèle enregistré peuvent être repris. Saisissez les quantités de ce modèle et mémorisez-le. Chaque liste est indépendante. Aucune multiplication n’est effectuée.
+3. Les jours suivants, choisissez le nombre annoncé par le stationnaire. Les valeurs enregistrées reviennent. Une correction quotidienne se limite à la fiche du jour. **Mettre à jour** modifie le modèle après confirmation.
+4. Vérifiez **Aperçu** ou **WhatsApp**, puis choisissez **PNG**, **Copier** ou **Partager**. Les modèles restent sur le téléphone après clôture. La sauvegarde JSON les contient.
 
 ## Fiches personnalisées
 
@@ -54,6 +77,8 @@ Ouvrez l’application installée et vérifiez qu’elle fonctionne en mode avio
 Gardez une sauvegarde JSON dans un emplacement extérieur à l’application. Les données ne sont pas automatiquement synchronisées vers un autre téléphone.
 
 ### البداية بالدارجة
+
+فـ **Fiches → Déclarations du jour** عندك سبعة ديال التصاريح. فـ **Engrais & phytos** التاريخ كيبدا بالبارح. اختار **1 mélange** وعمّر المنتوجات والكميات، ومن بعد ضغط على **Mémoriser**. عاود هاد الخطوة مع **2 mélanges** و**3 mélanges** بالمقادير ديال كل وحدة. من بعد كتختار غير العدد اللي عطاك السيطاسيونير. إلا بدّلتي شي كمية كيتبدّل غير تصريح النهار، وحتى تضغط على **Mettre à jour** وتأكّد عاد كيتبدّل النموذج المحفوظ.
 
 فـ **Fiches → Fiches personnalisées** سمّي البطاقة، وزيد السطور اللي بغيتي بـ **Champ** والعناوين بـ **Section** والملاحظات بـ **Note**. من **Ajouter des données du jour** تقدر تجيب مثلاً **Équipes subsahariennes** بكل فرقة والعدد ديالها والمجموع. من **•••** كتقدر ترتّب السطور أو تخبّي شي سطر. شوف البطاقة فـ **Aperçu** والرسالة فـ **WhatsApp**.
 

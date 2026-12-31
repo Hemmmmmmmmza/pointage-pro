@@ -250,6 +250,161 @@ async function run() {
   browser = await chromium.launch({ headless: true,
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 
+  await scenario('three saved mixes, J-1 export, archive and fresh reuse on a different day', async () => {
+    const s = await session(seed({headerInfo:{domaine:'Q15'}}));
+    try {
+      const p = s.page;
+      p.setDefaultTimeout(11000);
+      await p.setViewportSize({width:320,height:655});
+      const open = async () => {
+        await view(p,'fiches');
+        await p.click('#open-declarations');
+        await p.click('.declaration-link[data-kind=products]');
+      };
+      const mix = i => p.click('[data-mix="' + i + '"]');
+      const quantity = '[data-key=quantity]';
+      await open();
+      assert.equal(await p.inputValue('#declaration-date'),'2026-11-30');
+      await mix(1);
+      await p.fill('[data-key=product]','Produit libre');
+      for (const [slot, value] of [[1,'0,08'],[2,'1.35'],[3,'9,7']]) {
+        if (slot !== 1) {
+          await mix(slot);
+          assert.equal(await p.inputValue(quantity), '');
+          assert.equal(await p.inputValue('[data-key=product]'), 'Produit libre');
+        }
+        await p.fill(quantity,value);
+        await p.click('[data-command=remember]');
+        assert.match(await p.textContent('#declaration-mix-status'),/mémorisé pour Q15/);
+      }
+      await mix(2);
+      assert.equal(await p.inputValue(quantity),'1.35');
+      await p.fill(quantity,'0,12');
+      await p.click('[data-custom-tab=preview]');
+      const preview = await p.textContent('#custom-preview');
+      assert.match(preview,/30 novembre 2026[\s\S]*Produit libre0,12 kg[\s\S]*CFQ15/);
+      assert.ok(await p.locator('#customModal').evaluate(el => el.scrollWidth <= el.clientWidth));
+      const png = await nativeFile(p,()=>p.click('.custom-exports button:first-child'));
+      assert.match(png.filename,/30-11-2026-/);
+      const height = await p.locator('#custom-preview .fiche').evaluate(el => Math.round(el.offsetHeight*1080/el.offsetWidth));
+      assert.equal(png.bytes.readUInt32BE(20),height);
+      await p.click('[data-custom-tab=text]');
+      const text = await p.innerText('#custom-message');
+      assert.match(text,/30 novembre 2026 • Q15[\s\S]*Produit libre : 0,12 kg/);
+      await p.evaluate(() => {window.PointageAndroid.copyText = text => window.__copied = text;});
+      await p.click('.custom-exports button:nth-child(2)');
+      assert.equal(await p.evaluate(()=>window.__copied),text);
+      await p.reload();
+      await open();
+      assert.equal(await p.inputValue(quantity),'0,12');
+      assert.equal(await p.evaluate(()=>mixFor(appData,2).rows[0].quantity),'1.35');
+      await p.click('#customModal .modal-heading button:last-child');
+      await p.click('button[onclick="saveDay()"]');
+      const closed = await stored(p);
+      assert.equal(closed.draft.mixPresets.length,3);
+      assert.equal(closed.draft.declarations.products.rows[0].quantity,'');
+      assert.equal(closed.history[TODAY_KEY].raw.declarations.products.date,YESTERDAY_KEY);
+      assert.equal(closed.history[TODAY_KEY].raw.mixPresets.length,0);
+      await view(p,'archives');
+      await p.click('#archive-list button');
+      await p.click('#archive-declarations');
+      await p.click('.declaration-link[data-kind=products]');
+      assert.equal(await p.isVisible('[data-custom-tab=edit]'),false);
+      assert.equal(await p.textContent('#custom-preview'),preview);
+      await p.click('[data-custom-tab=text]');
+      assert.equal(await p.innerText('#custom-message'),text);
+      await p.clock.setFixedTime(new Date(TOMORROW));
+      await p.reload();
+      await open();
+      assert.equal(await p.inputValue('#declaration-date'),'2026-12-01');
+      for (const [slot, expected] of [[3,'9,7'],[1,'0,08'],[2,'1.35']]) {
+        await mix(slot);
+        assert.equal(await p.inputValue(quantity),expected);
+      }
+      await p.click('.declaration-dates button:nth-child(2)');
+      await p.click('[data-custom-tab=text]');
+      assert.match(await p.innerText('#custom-message'),/2 décembre 2026 • Q15[\s\S]*1,35 kg/);
+      assert.equal(await p.textContent('#s-grand-total'),'0');
+    } finally { await s.close(); }
+  });
+
+  await scenario('field reports support blank cases, durations, early exits, fuel and residents at phone width', async () => {
+    const data = draft(10);
+    data.headerInfo = {domaine:'Q15'};
+    data.localPeople = [{name:'A',group:'douar',role:'Ouvrier',present:true,id:'a',origin:''},
+      {name:'B',group:'secteur',role:'Gardien',present:true,id:'b',origin:'Q07'},
+      {name:'Z',group:'douar',role:'Ouvrier',present:false,id:'z',origin:''}];
+    const s = await session(seed(data));
+    try {
+      const p = s.page;
+      p.setDefaultTimeout(11000);
+      await p.setViewportSize({width:320,height:670});
+      const before = await p.textContent('#s-grand-total');
+      await view(p,'fiches');
+      await p.click('#open-declarations');
+      assert.equal(await p.locator('.declaration-link').count(),7);
+      const tab = key => p.click('[data-custom-tab='+key+']');
+      const field = (key,value) => p.locator('#declaration-rows [data-key='+key+']').last().fill(value);
+      const choose = (key,value) => p.selectOption('#declaration-rows [data-key='+key+']',value);
+      for (const [kind, result] of Object.entries({
+        engines:/Engin A[\s\S]*1234 \| A \| 01[\s\S]*2 voyages/,
+        hours:/Total des heures : 3 h 30/,
+        works:/4 prs[\s\S]*Installation[\s\S]*150 m/,
+        fuel:/Consommation[\s\S]*Gasoil : 0 L[\s\S]*Stock final[\s\S]*Essence : 7,5 L/,
+        absence:/B · FF · Gardien : Sortie anticipée · 14h05/,
+        residents:/Douar[\s\S]*A[\s\S]*Secteur[\s\S]*B · Gardien · Venu de Q07/
+      })) {
+        await p.click('.declaration-link[data-kind='+kind+']');
+        if (['engines','hours','works','absence'].includes(kind)) {
+          await tab('text');
+          assert.match(await p.innerText('#custom-message'),/R\.A\.S/);
+          await tab('edit');
+        }
+        if (kind === 'engines') {
+          await field('machine','Engin A');
+          await field('plate','1234_a_1');
+          await field('quantity','2');
+        } else if (kind === 'hours') {
+          await field('name','A');
+          await field('hours','1,5');
+          await p.click('[data-command=add]');
+          await field('name','B');
+          await field('hours','2');
+        } else if (kind === 'works') {
+          await field('people','4');
+          await field('operation','Installation');
+          await field('progress','150 m');
+        } else if (kind === 'fuel') {
+          await field('dieselUsed','0');
+          await field('petrolStock','7,5');
+        } else if (kind === 'absence') {
+          await field('name','B');
+          await field('role','Gardien');
+          await choose('category','FF');
+          await choose('event','Sortie anticipée');
+          await field('time','14:05');
+        } else await p.check('[data-option=roles]');
+        assert.ok(await p.locator('#customModal').evaluate(el => el.scrollWidth <= el.clientWidth));
+        await tab('preview');
+        if (kind === 'engines') {
+          const png = await nativeFile(p,()=>p.click('.custom-exports button:first-child'));
+          const height = await p.locator('#custom-preview .fiche').evaluate(el=>Math.round(el.offsetHeight*1080/el.offsetWidth));
+          assert.equal(png.bytes.readUInt32BE(20),height);
+        }
+        await tab('text');
+        const message = await p.innerText('#custom-message');
+        assert.match(message,result);
+        assert.doesNotMatch(message,/R\.A\.S|\nZ\n/);
+        await p.click('#declaration-back');
+      }
+      await p.click('#customModal .modal-heading button:last-child');
+      assert.equal(await p.textContent('#s-grand-total'),before);
+      await p.click('#open-custom');
+      assert.ok(await p.isVisible('#custom-title'));
+      assert.equal(await p.isVisible('#declaration-list'),false);
+    } finally { await s.close(); }
+  });
+
   await scenario('custom cards combine daily teams and free fields, save templates and reopen original exports offline', async () => {
     const data = draft(18);
     data.headerInfo = { domaine: 'Q15' };
@@ -309,7 +464,7 @@ async function run() {
       await p.click('.custom-exports button:last-child');
       assert.equal(await p.evaluate(() => window.__copied), text);
       assert.equal(await p.evaluate(() => window.__shared), text);
-      await p.click('#customModal .modal-heading button');
+      await p.click('#customModal .modal-heading button:last-child');
       await p.click('button[onclick="saveDay()"]');
       assert.equal((await stored(p)).draft.customCards[0].rows[1].value, '');
       await view(p, 'archives');

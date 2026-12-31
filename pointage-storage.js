@@ -12,7 +12,7 @@ const backupSizeLimit = 8 * 1024 * 1024; // Also enforced by the Android documen
 function newDraft() {
     return {
         headerInfo: {}, inputs: {}, teams: [], halfTeams: [], transports: [], localPeople: [], sourceWorkforce: null,
-        confirmedEmptyCards: [], vouchers: [], customCards: [],
+        confirmedEmptyCards: [], vouchers: [], customCards: [], declarations: {}, mixPresets: [],
         extraInfo: { transfers: [], strangers: [], hireEntries: [], hires: { ancien: 0, nouveau: 0, af: 0 } },
         customOps: [], copyrightText: '', globalProduction: 0, productionData: {},
         customLocations: [], includeHalfDayInRecap: true
@@ -100,6 +100,8 @@ function normaliseDraft(value) {
         || typeof draft.sourceWorkforce.date !== 'string')) throw new Error('Statut du relevé invalide.');
     validateVouchers(draft.vouchers);
     validateCustomCards(draft.customCards);
+    validateDeclarations(draft.declarations);
+    validateMixPresets(draft.mixPresets);
     numberMap(draft.inputs);
     numberMap(draft.productionData);
     numberMap({ globalProduction: draft.globalProduction });
@@ -328,6 +330,7 @@ function combineReports(current, incoming, keepCurrent = false) {
 function hasDraftInformation(draft) {
     const defaults = newDraft();
     return hasDailyEntries(draft) || draft.teams.length > 0 || draft.halfTeams.length > 0 || draft.customCards.length > 0
+        || Object.keys(draft.declarations).length > 0 || draft.mixPresets.length > 0
         || Object.values(draft.headerInfo).some(text => text.trim()) || draft.customOps.length > 0
         || draft.customLocations.length > 0 || draft.transports.length > 0 || draft.localPeople.length > 0
         || draft.confirmedEmptyCards.length > 0
@@ -340,6 +343,13 @@ function currentReport(draft = appData) {
     return { stats: cloneData(summarizeDraft(draft)), raw: cloneData(draft), savedAt: new Date().toISOString() };
 }
 
+function dailySnapshot() {
+    const report = currentReport();
+    // Reports already hold the actual quantities used that day.
+    report.raw.mixPresets = [];
+    return report;
+}
+
 function clearedDraft(draft) {
     const next = cloneData(draft);
     next.inputs = {};
@@ -347,6 +357,7 @@ function clearedDraft(draft) {
     next.confirmedEmptyCards = [];
     next.vouchers = [];
     next.customCards = next.customCards.map(customTemplate);
+    next.declarations = declarationTemplates(next.declarations);
     for (const vehicle of next.transports) vehicle.count = null;
     for (const person of next.localPeople) person.present = false;
     for (const team of [...next.teams, ...next.halfTeams]) for (const operation of team.ops) {
@@ -374,7 +385,7 @@ function ensureWorkingDay(render = true) {
     if (workingDate === today) return true;
     try {
         const history = readHistory();
-        if (workingDate && hasDailyEntries(appData)) history[workingDate] = combineReports(history[workingDate], currentReport());
+        if (workingDate && hasDailyEntries(appData)) history[workingDate] = combineReports(history[workingDate], dailySnapshot());
         const next = workingDate ? clearedDraft(appData) : appData;
         if (!writeTransaction({
             [STORAGE.history]: JSON.stringify(history), [STORAGE.draft]: JSON.stringify(next),
@@ -437,7 +448,7 @@ function localDate() {
 }
 
 function hasDailyEntries(draft = appData) {
-    return draft.vouchers.length > 0 || draft.customCards.some(customCardHasValues)
+    return draft.vouchers.length > 0 || draft.customCards.some(customCardHasValues) || declarationsEntered(draft)
         || Object.values(draft.inputs).some(Number) || Number(draft.globalProduction) !== 0
         || Object.values(draft.productionData).some(Number)
         || [...draft.teams, ...draft.halfTeams].some(team => team.ops.some(operation => Number(operation.count)))
@@ -452,7 +463,7 @@ function archiveDay(date, rollingOver = false) {
     const history = readHistory();
     const hasEntries = hasDailyEntries();
     if (!hasEntries && !rollingOver) return false;
-    if (hasEntries) history[date] = combineReports(history[date], currentReport());
+    if (hasEntries) history[date] = combineReports(history[date], dailySnapshot());
     const next = clearedDraft(appData);
     const nextDate = rollingOver ? localDate() : workingDate;
     if (!writeTransaction({
@@ -617,6 +628,10 @@ function restoreBackup(value) {
         const report = currentReport(backup.draft);
         report.kind = 'imported-draft';
         history[backup.activeDate] = combineReports(history[backup.activeDate], report, true);
+        // Restore missing slots while keeping any recipes already in use on this device.
+        const localSlots = new Set(appData.mixPresets.map(item => item.farm + ':' + item.slot));
+        const missing = backup.draft.mixPresets.filter(item => !localSlots.has(item.farm + ':' + item.slot));
+        if (missing.length) next = { ...appData, mixPresets: [...appData.mixPresets, ...missing] };
     }
 
     const updates = { [STORAGE.history]: JSON.stringify(history) };

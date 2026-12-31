@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="vendor/icons.css">
     <link rel="stylesheet" href="atlas-cards.css">
     <link rel="stylesheet" href="custom-cards.css">
+    <link rel="stylesheet" href="declarations.css">
     <script defer src="vendor/html2pdf.bundle.min.js"></script>
     <script defer src="vendor/html2canvas.min.js"></script>
     <script defer src="vendor/fflate.js"></script>
@@ -21,6 +22,8 @@
     <script defer src="voyages-ui.js"></script>
     <script defer src="custom-cards.js"></script>
     <script defer src="custom-cards-ui.js"></script>
+    <script defer src="declarations.js"></script>
+    <script defer src="declarations-ui.js"></script>
     <script defer src="pointage-storage.js"></script>
     <script defer src="pointage-reports.js"></script>
     <script defer src="atlas-cards.js"></script>
@@ -114,6 +117,11 @@
             <header class="page-heading"><div><h1 id="fiches-title" tabindex="-1">Fiches du jour</h1></div><button type="button" class="btn btn-secondary" onclick="switchView('archives')">Rapports archivés</button></header>
             <button type="button" class="voucher-link" id="open-bons" onclick="openVouchers()">
                 <i class="ui-icon icon-package" aria-hidden="true"></i><span>Bons de voyage<small>Expédition, transfert ou bon libre</small></span>
+                <i class="ui-icon icon-chevron-right" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="voucher-link" id="open-declarations" onclick="openDeclarations()">
+                <i class="ui-icon icon-list-checks" aria-hidden="true"></i>
+                <span>Déclarations du jour<small>Engins, heures, travaux, stocks et personnel</small></span>
                 <i class="ui-icon icon-chevron-right" aria-hidden="true"></i>
             </button>
             <button type="button" class="voucher-link" id="open-custom" onclick="openCustomCards()">
@@ -386,6 +394,7 @@
         <label id="archive-version-label" hidden>Version du rapport<select id="archive-version" onchange="selectArchiveVersion(this.value)"></select></label>
         <button type="button" id="archive-bons" class="btn btn-secondary" hidden onclick="openVouchers(true)">Bons de voyage</button>
         <button type="button" id="archive-custom" class="btn btn-secondary" hidden onclick="openCustomCards(true)">Fiches personnalisées</button>
+        <button type="button" id="archive-declarations" class="btn btn-secondary" hidden onclick="openDeclarations(true)">Déclarations</button>
         <div id="modal-body-container"></div>
         <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="downloadArchiveImage()">↓ PNG</button><button type="button" class="btn btn-primary" onclick="downloadArchivePDF()">↓ PDF</button></div>
     </dialog>
@@ -393,6 +402,7 @@
     <dialog id="customModal" class="modal" aria-labelledby="custom-heading" onclose="if (!this.open) customDesk = null">
         <div class="custom-top">
             <div class="modal-heading">
+                <button type="button" class="icon-button" aria-label="Toutes les déclarations" id="declaration-back" hidden onclick="showDeclarationList()"><i class="ui-icon icon-arrow-left"></i></button>
                 <div><h2 id="custom-heading">Mes fiches</h2><div id="custom-scope"></div></div>
                 <button type="button" class="icon-button" onclick="this.closest('dialog').close()" aria-label="Fermer mes fiches"><i class="ui-icon icon-x"></i></button>
             </div>
@@ -406,6 +416,8 @@
                 <button type="button" data-custom-tab="text" onclick="customTab('text')">WhatsApp</button>
             </nav>
         </div>
+        <div id="declaration-list" hidden></div>
+        <div id="declaration-editor" hidden></div>
         <div id="custom-editor">
             <label>Titre de la fiche<input id="custom-title" placeholder="Ex. Suivi de récolte" maxlength="150" dir="auto"></label>
             <div id="custom-rows"></div>

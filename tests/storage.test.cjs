@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 
-const sources = ['pointage-catalog.js', 'atlas-cards.js', 'pointage-model.js', 'voyages.js', 'custom-cards.js', 'pointage-storage.js', 'pointage-reports.js', 'pointage.js'].map(file =>
+const sources = ['pointage-catalog.js', 'atlas-cards.js', 'pointage-model.js', 'voyages.js', 'custom-cards.js', 'declarations.js', 'pointage-storage.js', 'pointage-reports.js', 'pointage.js'].map(file =>
     fs.readFileSync(path.join(__dirname, '..', file), 'utf8'));
 
 function harness(initial = {}, time = '2026-12-01T12:00:00Z') {
@@ -779,4 +779,103 @@ test('custom text and PNG share the selected headcounts, omit hidden or empty fi
     assert.doesNotMatch(out.html, /<img/);
     env.run('appData.teams[0].ops[1].count = 8');
     assert.match(env.run('render().text'), /Cueilleurs : 13 prs/);
+});
+
+test('field dates cross month, year and leap day. Only four blank reports show R.A.S', () => {
+    const env = harness();
+    assert.equal(env.run("dayBefore('01/01/2027')"),'31/12/2026');
+    assert.equal(env.run("dayBefore('01/03/2028')"),'29/02/2028');
+    assert.equal(env.run("dayBefore('01/03/2027')"),'28/02/2027');
+    assert.equal(env.run('declarationsEntered(appData)'),false);
+    const reset = env.json(`Object.fromEntries(Object.keys(declarationKinds).map(kind =>
+        [kind, declarationContent(kind,newDeclaration(kind),appData).blocks.map(b=>b.value)]))`);
+    assert.deepEqual(reset,{engines:['R.A.S'],hours:['R.A.S'],works:['R.A.S'],fuel:[],products:[],absence:['R.A.S'],residents:[]});
+    env.run(`const hours = newDeclaration('hours');
+        hours.rows[0].name = 'Personne';
+        appData.declarations.hours = hours;`);
+    assert.equal(env.run('declarationsEntered(appData)'),true);
+    assert.deepEqual(env.json(`declarationContent('hours',hours,appData).blocks`), [{kind:'note',value:'Personne'}]);
+    assert.equal(env.run('summarizeDraft(appData).full.m_mo'),0);
+});
+
+test('hours total minutes exactly, including decimal and clock input, without counting workers twice', () => {
+    const env = harness();
+    const cases = [['1.5h',90],['1,5',90],['+2h',120],['1h30',90],['01:30',90],['٠٫٢٥',15],['0',0],['',null]];
+    for (const [value, minutes] of cases) assert.equal(env.run(`extraMinutes('${value}')`),minutes);
+    for (const input of ['1h65','3:99','-1','24:15','1,555','abc']) assert.throws(()=>env.run(`extraMinutes('${input}')`));
+    env.run(`const card = newDeclaration('hours');
+        card.rows = ['0.25','1,5','1:30'].map((hours,i) => ({name:'Personne '+i, hours, task:''}));
+        appData.declarations.hours = card;`);
+    assert.equal(env.run("declarationContent('hours',card,appData).blocks.at(-1).value"),'3 h 15');
+    env.run("card.rows[2].hours = ''");
+    assert.equal(env.run("declarationContent('hours',card,appData).blocks.some(b=>b.total)"),false);
+});
+
+test('independent per-farm recipes persist through restoration without changing local values or archived quantities', () => {
+    const source = harness();
+    source.run(`appData.headerInfo = {domaine:'Q15'};
+        const card = newDeclaration('products');
+        card.date = dayBefore(workingDate);
+        card.rows = [{family:'Engrais',product:'A',quantity:'0,08',unit:'kg'},
+            {family:'Phytos',product:'B',quantity:'25',unit:'mL'}];
+        for (const [index,quantity] of ['0,08','0,25','0,61'].entries()) {
+            card.mix = index + 1;
+            card.rows[0].quantity = quantity;
+            appData.mixPresets.push(mixRecipe(appData,card));
+        }
+        card.rows[0].quantity = '0,65';
+        appData.declarations.products = card;
+        saveAndCalc()`);
+    const backup = source.json('createBackup()');
+    const env = harness();
+    assert.equal(restore(env,backup),true);
+    assert.equal(env.run('mixFor(appData,3).rows[0].quantity'),'0,61');
+    env.setNow('2026-12-02T12:00:00Z');
+    assert.equal(env.run('ensureWorkingDay()'),true);
+    assert.equal(env.run('hasDailyEntries()'),false);
+    assert.equal(env.run("readHistory()['01/12/2026'].raw.declarations.products.rows[0].quantity"),'0,65');
+    assert.equal(env.run("readHistory()['01/12/2026'].raw.declarations.products.date"),'30/11/2026');
+    assert.equal(env.run('appData.declarations.products.rows[0].quantity'),'');
+    assert.equal(env.run('mixFor(appData,3).rows[0].quantity'),'0,61');
+    assert.equal(env.run("appData.headerInfo.domaine='Q12'; mixFor(appData,3)"),undefined);
+    env.run("appData.headerInfo.domaine='Q15'; appData.mixPresets.pop(); mixFor(appData,1).rows[0].quantity='14'");
+    assert.equal(restore(env,backup),true);
+    assert.deepEqual(env.json('appData.mixPresets.map(i=>i.rows[0].quantity)'),['14','0,25','0,61']);
+    const before = env.json('appData');
+    for (const mutate of [
+        draft => { draft.mixPresets.push(draft.mixPresets[0]); },
+        draft => { draft.mixPresets[0].rows[0].quantity='-4'; },
+        draft => { draft.mixPresets[0].rows[0].unit='unknown'; },
+        draft => { draft.declarations.products.date='31/11/2026'; },
+        draft => { draft.declarations.products.rows=[null]; }
+    ]) {
+        const bad = structuredClone(backup);
+        mutate(bad.draft);
+        assert.equal(restore(env,bad),false);
+        assert.deepEqual(env.json('appData'),before);
+    }
+    delete backup.draft.mixPresets;
+    delete backup.draft.declarations;
+    const old = harness();
+    assert.equal(restore(old,backup),true);
+    assert.deepEqual(old.json('appData.mixPresets'),[]);
+    assert.deepEqual(old.json('appData.declarations'),{});
+});
+
+test('new reports preserve precision, escape names and avoid fuel estimates and repeated roster entries', () => {
+    const env = harness();
+    env.run(`const fuel = newDeclaration('fuel');
+        Object.assign(fuel.rows[0],{dieselUsed:'0',petrolStock:'0.08'});
+        fuel.date = workingDate;
+        const renderFuel = () => renderCardBlocks(fuel,declarationContent('fuel',fuel,appData),workingDate,{});`);
+    assert.match(env.run('renderFuel().text'),/Gasoil : 0 L[\s\S]*Essence : 0,08 L/);
+    assert.doesNotMatch(env.run('renderFuel().text'),/Entrée|R\.A\.S/);
+    env.run(`appData.localPeople = [{name:'<Nom>',group:'douar',present:true,role:'Ouvrier'}];
+        const roster = newDeclaration('residents');
+        roster.rows[0].name = '<nom>';
+        const report = renderCardBlocks(roster,declarationContent('residents',roster,appData),workingDate,{});`);
+    assert.equal(env.run("report.text.match(/<nom>/gi).length"),1);
+    assert.match(env.run('report.html'),/&lt;Nom&gt;/);
+    assert.equal(env.run("declarationQuantity('2','voyage',true)"),'2 voyages');
+    assert.throws(()=>env.run("declarationQuantity('1.5','prs',true)"));
 });

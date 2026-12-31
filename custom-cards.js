@@ -123,7 +123,10 @@ function customContent(card, data) {
 }
 
 function customOutput(card, data, date, identity) {
-    const { title, blocks } = customContent(card, data);
+    return renderCardBlocks(card, customContent(card, data), date, identity);
+}
+
+function renderCardBlocks(card, { title, blocks }, date, identity) {
     if (!blocks.length) return null;
     const farm = card.farm ? identity.farm : '';
     const signature = card.signature ? identity.signature : '';
@@ -138,7 +141,7 @@ function customOutput(card, data, date, identity) {
             return '<p dir="auto">' + escapeHTML(block.value) + '</p>';
         }
         if (block.kind === 'field') {
-            message.push(valueLine(block));
+            message.push(block.total ? '*' + valueLine(block) + '*' : valueLine(block));
             return pair(block);
         }
         message.push('\n*' + block.label + '*');

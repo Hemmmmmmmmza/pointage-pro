@@ -48,6 +48,7 @@ function showReport(date, data) {
         }
         document.getElementById('archive-bons').hidden = !report.raw.vouchers.length;
         document.getElementById('archive-custom').hidden = !report.raw.customCards.length;
+        document.getElementById('archive-declarations').hidden = !hasDeclarations(report.raw);
         const html = generateReportHTML(date, report);
         document.getElementById('modal-title').innerText = "Rapport : " + date;
         document.getElementById('modal-body-container').innerHTML = html;
@@ -63,6 +64,7 @@ function selectArchiveVersion(index) {
     if (!Number.isInteger(number) || !archivedView?.versions[number]) return;
     document.getElementById('archive-bons').hidden = !archivedView.versions[number].raw.vouchers.length;
     document.getElementById('archive-custom').hidden = !archivedView.versions[number].raw.customCards.length;
+    document.getElementById('archive-declarations').hidden = !hasDeclarations(archivedView.versions[number].raw);
     document.getElementById('modal-body-container').innerHTML = generateReportHTML(archivedView.date, archivedView.versions[number]);
 }
 

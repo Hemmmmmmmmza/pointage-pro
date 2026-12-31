@@ -8,6 +8,7 @@ function openCustomCards(archived = false) {
     const date = archived ? archivedView.date : workingDate;
     const stats = version?.stats || summarizeDraft(raw);
     customDesk = { archived, raw, date, stats, data: customDailyData(raw, stats) };
+    setCardMode('custom');
     customEl('new').hidden = archived;
     customEl('scope').textContent = (archived ? 'Archives · ' : '') + atlasDate(date);
     document.querySelector('[data-custom-tab="edit"]').hidden = archived;
@@ -64,12 +65,13 @@ function saveCustomCard(removing = false) {
         status.textContent = 'Journée modifiée. Rouvrez la fiche pour reprendre la saisie.';
         return false;
     }
-    if (!removing) raw.customCards[index] = card;
+    if (customDesk.kind) raw.declarations[customDesk.kind] = card;
+    else if (!removing) raw.customCards[index] = card;
     const ok = writeTransaction({ [STORAGE.draft]: JSON.stringify(raw), [STORAGE.closed]: null });
     status.classList.toggle('save-error', !ok);
     status.textContent = ok ? 'Enregistré sur cet appareil' : 'Non enregistré. Vérifiez le stockage avant de fermer.';
     if (ok) { unsavedChanges = false; savedStatus(); }
-    if (!removing) customChoices();
+    if (!removing && !customDesk.kind) customChoices();
     return ok;
 }
 
@@ -204,7 +206,8 @@ function customTab(tab) {
     for (const button of document.querySelectorAll('[data-custom-tab]')) {
         button.setAttribute('aria-pressed', String(button.dataset.customTab === tab));
     }
-    customEl('editor').hidden = tab !== 'edit';
+    customEl('editor').hidden = tab !== 'edit' || Boolean(desk.kind);
+    document.getElementById('declaration-editor').hidden = tab !== 'edit' || !desk.kind;
     customEl('output').hidden = tab === 'edit';
     if (tab !== 'edit') updateCustomPreview();
     document.getElementById('customModal').scrollTop = 0;
@@ -212,6 +215,7 @@ function customTab(tab) {
 
 function customResult() {
     const { raw, card, data, date, stats } = customDesk;
+    if (customDesk.kind) return declarationResult(customDesk);
     return customOutput(card, data, date, reportIdentity(raw, stats));
 }
 
@@ -248,10 +252,11 @@ async function exportCustomCard(action, button) {
     const hint = customEl('status');
     button.disabled = true;
     try {
-        const {card, raw, stats, date, archived} = desk;
+        const {card, raw, stats, archived} = desk;
+        const date = desk.kind ? card.date || desk.date : desk.date;
         const identity = reportIdentity(raw, stats);
         if ((card.farm && !identity.farm) || (card.signature && !identity.signature)) {
-            const report = await identifyExport({raw, stats}, date, !archived);
+            const report = await identifyExport({raw, stats}, date, !archived, desk.date);
             if (!report || customDesk !== desk) return;
             if (archived) raw.headerInfo = report.raw.headerInfo;
             updateCustomPreview();
@@ -277,7 +282,7 @@ async function exportCustomCard(action, button) {
             canvas.width = pixelWidth;
             canvas.height = pixelHeight;
             await html2canvas(page, {canvas, width, height, scale: pixelWidth / width, backgroundColor:null, windowWidth:Math.max(500, width)});
-            const name = card.title.trim().replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 50).replace(/^-|-$/g, '');
+            const name = (card.title.trim() || declarationKinds[desk.kind]?.title || '').replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 50).replace(/^-|-$/g, '');
             await saveCanvas(canvas, 'fiche-' + (name || desk.index + 1) + '-' + date.replaceAll('/', '-') + '-' + Date.now() + '.png');
         } finally { page.remove(); }
     } catch (error) {

@@ -461,7 +461,7 @@ function importDomainFile(bytes) {
             return;
         }
         if (replace && !confirm('Remplacer les équipes importées de ' + catalog.domaine + ' par celles du relevé ? Aucune archive ne sera créée.')) return;
-        const previousDocuments = appData.vouchers.length || appData.customCards.some(customCardHasValues);
+        const previousDocuments = appData.vouchers.length || appData.customCards.some(customCardHasValues) || declarationsEntered(appData);
         if ((!rebuild && !replace || previousDocuments && workingDate !== nextDate) && !ensureWorkingDay(false)) throw new Error('La saisie locale est indisponible.');
         const draft = workingDate === nextDate ? appData : clearedDraft(appData);
         const retainedTeams = rebuild ? [] : replace ? draft.teams.filter(team => team.importDomain !== catalog.domaine) : draft.teams;
