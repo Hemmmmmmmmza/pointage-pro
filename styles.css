@@ -539,6 +539,9 @@ button:disabled { opacity: .65; cursor: wait; }
 .count-field label { display: grid; grid-template-columns: minmax(0,1fr) 5rem; align-items: center; gap: 10px; margin-block: 4px; overflow-wrap: anywhere; }
 .count-field + .count-field { margin-top: 7px; }
 .count-field .guard-field { color: var(--text-muted); font-size: .8rem; }
+.guard-field small { display: block; font-weight: 500; }
+#mov-hire-kinds { display: grid; gap: 8px; }
+#mov-hire-kinds[hidden] { display: none; }
 .count-field input { text-align: center; font-variant-numeric: tabular-nums; }
 .btn-text { border: 0; background: transparent; color: var(--accent); padding-inline: 5px; }
 .review-active { margin-block: 8px; color: var(--amber); }

@@ -47,7 +47,7 @@ function chooseCustomCard(index) {
             for (const key of keys) group.append(new Option(customSourceLabel(key), key));
             if (group.childElementCount) sources.append(group);
         };
-        addGroup('Chiffres', ['total','mo','pf','ff','guards','subTotal','production']);
+        addGroup('Chiffres', ['total','mo','pf','ff','guards','subTotal','subSupervision','production']);
         addGroup('Listes et totaux', ['workforce','teams','subTeams','operations','transport','half','harvest','yield','residents','noTransport']);
         addGroup('Mouvements', ['hires','incoming','outgoing']);
         addGroup('Une opération', [...desk.data.keys()].filter(key => key.startsWith('operation:')));

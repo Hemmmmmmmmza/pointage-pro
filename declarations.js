@@ -248,3 +248,74 @@ function validateMixPresets(items) {
         mixRecipe({headerInfo:{domaine:item.farm}}, products);
     }
 }
+
+// Rebuild suggestions from local snapshots, never from a different farm or a live reference.
+const declarationMemoryFields = {
+    hours: ['name'], residents: ['name','group','role'], absence: ['name','category','role'],
+    engines: ['provider','machine','plate','operation','unit'], works: ['operation','site'],
+    fuel: ['site'], products: ['product','family','unit']
+};
+
+function declarationMemory(history, raw, kind) {
+    const farm = reportIdentity(raw).farm;
+    const fields = declarationMemoryFields[kind];
+    const people = fields[0] === 'name';
+    const choices = new Map(), snapshots = [];
+    const sorted = Object.keys(history).sort((a,b) =>
+        b.split('/').reverse().join('').localeCompare(a.split('/').reverse().join('')));
+    for (const date of sorted) {
+        const report = history[date];
+        for (const entry of [report, ...[...(report.revisions || [])].reverse()]) {
+            const old = entry.raw;
+            if (reportIdentity(old, entry.stats).farm !== farm) continue;
+            const card = old.declarations?.[kind] || (kind === 'residents' && newDeclaration(kind));
+            if (!card) continue;
+            const rows = card.rows.filter(r => declarationRowFilled(kind,r)).map(row => ({...row}));
+            if (kind === 'residents') {
+                for (const p of declarationRoster(old, card)) {
+                    if (p.name && !rows.some(row => nameKey(row.name) === nameKey(p.name))) {
+                        rows.push({ ...p, name:p.name.slice(0,250), role:p.role.slice(0,250) });
+                    }
+                }
+            }
+            if (!rows.length && !card.note.trim()) continue;
+            snapshots.push({date:card.date || date, rows, note:card.note, mix:card.mix, roles:card.roles});
+            for (const row of rows) {
+                const keys = people ? ['name'] : fields;
+                if (!keys.some(key => !['unit','family'].includes(key) && nameKey(row[key]))) continue;
+                const id = JSON.stringify(keys.map(key => nameKey(row[key])));
+                const suggestion = choices.get(id) || declarationRow(kind);
+                for (const key of fields) {
+                    if (!choices.has(id) || !suggestion[key]) suggestion[key] = row[key].trim();
+                }
+                choices.set(id, suggestion);
+            }
+        }
+    }
+    return { people, snapshots, choices:[...choices.values()] };
+}
+
+// Old amounts, absence status, departure time and reasons require an explicit full copy.
+function addDeclarationChoices(raw, kind, card, choices) {
+    const fields = declarationMemoryFields[kind];
+    const identity = row => JSON.stringify((fields[0] === 'name' ? ['name'] : fields).map(k => nameKey(row[k])));
+    const filled = card.rows.filter(row => declarationRowFilled(kind,row));
+    const known = new Set([...filled, ...(kind === 'residents' ? declarationRoster(raw,card) : [])].map(identity));
+    for (const row of choices) {
+        const id = identity(row);
+        if (known.has(id)) continue;
+        known.add(id);
+        filled.push({...row});
+    }
+    card.rows = filled.length ? filled : [declarationRow(kind)];
+}
+
+function reuseDeclaration(kind, card, snapshot) {
+    card.rows = snapshot.rows.length ? snapshot.rows.map(row => ({...row})) : [declarationRow(kind)];
+    card.note = snapshot.note;
+    if (kind === 'products') card.mix = snapshot.mix;
+    if (kind === 'residents') {
+        card.roster = false;
+        card.roles = snapshot.roles;
+    }
+}

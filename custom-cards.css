@@ -89,7 +89,7 @@
   padding: 8px 2px; white-space: pre-wrap; color: var(--quiet); font-size: .84rem;
 }
 .atlas-export .personal-pair { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--rule); font-size: .86rem; }
-.atlas-export .personal-pair span { min-width: 0; color: var(--quiet); }
+.atlas-export .personal-pair span { min-width: min(35%, 100px); color: var(--quiet); }
 .atlas-export .personal-pair b { text-align: right; min-width: 0; font-weight: 800; }
 .atlas-export .personal-pair span:empty { display: none; }
 .atlas-export .personal-total { border: 0; padding: 8px 10px; background: var(--green); color: var(--paper); border-radius: 5px; margin-top: 6px; }

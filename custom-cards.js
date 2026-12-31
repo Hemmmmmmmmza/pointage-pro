@@ -1,5 +1,6 @@
 // Values are daily. Titles, section headings, labels and live data links are the reusable template.
 const customSources = {
+    subSupervision: 'Encadrement subsaharien',
     total: 'Effectif total', mo: 'Main-d’œuvre', pf: 'Postes fixes', ff: 'Faux fixes', guards: 'Gardiens',
     subTotal: 'Effectif des équipes subsahariennes', production: 'Production totale',
     workforce: 'Effectif du jour', teams: 'Toutes les équipes', subTeams: 'Équipes subsahariennes',
@@ -69,6 +70,7 @@ function customDailyData(raw, stats) {
     const subTotal = sub.reduce((n, team) => n + countPeople(team.count), 0);
     list('subTeams', sub.map(team => amount(team.name, team.count)), subTotal);
     scalar('subTotal', prs(subTotal));
+    scalar('subSupervision', prs(countPeople(stats.full?.a_enc)));
     const teams = [...raw.teams, ...(raw.includeHalfDayInRecap ? raw.halfTeams : [])]
         .map(team => [team.name, team.ops.reduce((n, op) => n + countPeople(op.count), 0)]).filter(([, n]) => n);
     list('teams', teams.map(([name, n]) => amount(name, n)), atlasTotal(teams));

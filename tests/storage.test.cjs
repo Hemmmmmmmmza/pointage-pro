@@ -879,3 +879,82 @@ test('new reports preserve precision, escape names and avoid fuel estimates and 
     assert.equal(env.run("declarationQuantity('2','voyage',true)"),'2 voyages');
     assert.throws(()=>env.run("declarationQuantity('1.5','prs',true)"));
 });
+
+test('subsaharan supervision wins over FF and stays out of both labour and the domestic group', () => {
+    const env = harness();
+    env.run(`appData.inputs = {'POSTE FIXE':5,'FAUX FIXE':16,'GARDIENS':8};
+        appData.teams = [
+           {name:'A',type:'maroc',ops:[{name:'Récolte',count:111}]},
+           {name:'B',type:'africain',ops:[{name:'Récolte',count:26},{name:'Encadrement',count:1,customCat:'FF'}]}];
+        appData.halfTeams = [{name:'C',type:'africain',ops:[{name:'Chef d’équipe',count:1,customCat:'FF'}]}];
+        const splitStats = summarizeDraft(appData);`);
+    assert.deepEqual(env.json('splitStats.full'), {m_mo:111,m_ff:16,m_pf:5,m_gard:8,a_mo:26,a_enc:2});
+    assert.equal(env.run('atlasTotal(atlasWorkforce(splitStats.full))'), 168);
+    assert.equal(env.run('splitStats.half.enc'),1);
+    assert.equal(env.run('atlasWorkforce(splitStats.full)[0][1]'),137);
+    assert.equal(env.run('customDailyData(appData,splitStats).get("subSupervision").value'),'2 prs');
+    assert.match(env.run(`buildAtlasCard('effectif', workingDate, {raw:appData,stats:splitStats})`),/Encadrement subsaharien/);
+    assert.equal(env.run(`appData.includeHalfDayInRecap=false; summarizeDraft(appData).full.a_enc`),1);
+});
+
+test('moving to supervision keeps every allocation and can reuse a line without adding attendance', () => {
+    const env = harness();
+    env.run(`appData.transports = ['a','b'].map(id=>({id,name:id,vehicleType:'Bus',matricule:'',depart:'Lieu'}));
+        const group = {name:'A',type:'africain',ops:[
+            {name:'Récolte',source:'vehicle:a',count:12},{name:'Récolte',source:'vehicle:b',count:15},
+            {name:'Encadrement',source:'vehicle:b',count:1,customCat:'FF'}]};
+        appData.teams=[group];
+        splitSupervision(appData,group,group.ops[0],13);
+        splitSupervision(appData,group,group.ops[0],1);
+        splitSupervision(appData,group,group.ops[1],1);
+        const daily = summarizeDraft(normaliseDraft(appData));`);
+    assert.equal(env.run('group.ops.length'),4);
+    assert.equal(env.run('daily.globalOps.Encadrement'),3);
+    assert.equal(env.run('daily.globalRecolteWorkers'),25);
+    assert.equal(env.run('daily.harvest.africain[0].cap'),3);
+    assert.deepEqual(env.json('daily.transportList.map(row=>row.count)'),[12,16]);
+    assert.equal(env.run('daily.full.m_ff'),0);
+    assert.equal(env.run('daily.full.a_enc+daily.full.a_mo'),28);
+});
+
+test('archive memory includes revisions, isolates farms, merges names, and keeps old absences out of suggestions', () => {
+    const env = harness();
+    env.run(`function archive(farm, rows){
+        const raw=newDraft();
+        raw.headerInfo={domaine:farm};
+        raw.declarations.absence={...newDeclaration('absence'),rows:rows.map(item=>({...declarationRow('absence'),...item}))};
+        return {raw,stats:summarizeDraft(raw)};
+    }
+    appData.headerInfo={domaine:'Q15'};
+    const archiveDays={
+        '30/11/2026':{...archive('Q15',[{name:'A',event:'Absence',reason:'Congé'}]),revisions:[
+            archive('Q15',[{name:'B'},{name:' a ',category:'PF',role:'Chef'}])
+        ]},
+        '29/11/2026':archive('Q15',[{name:'C'},{name:'D'}]),
+        '28/11/2026':archive('Q07',[{name:'Z'}])
+    };
+    const memory=declarationMemory(normaliseHistory(archiveDays),appData,'absence');
+    const draftCard=newDeclaration('absence');
+    addDeclarationChoices(appData,'absence',draftCard,memory.choices);
+    addDeclarationChoices(appData,'absence',draftCard,memory.choices);`);
+    assert.deepEqual(env.json('draftCard.rows.map(row=>row.name)'),['A','B','C','D']);
+    assert.deepEqual(env.json('draftCard.rows[0]'),{name:'A',role:'Chef',category:'PF',event:'',reason:'',time:''});
+    assert.equal(env.run('memory.snapshots.length'),3);
+    env.run(`reuseDeclaration('absence',draftCard,memory.snapshots[0]);draftCard.rows[0].reason='Corrigé'`);
+    assert.equal(env.run('memory.snapshots[0].rows[0].reason'),'Congé');
+});
+
+test('recruit and host labels are independent, optional, validated and preserved by backup', () => {
+    const env=harness();
+    env.run(`appData.extraInfo.hireEntries=[
+        {type:'OUVRIER',count:3,team:'A',recruitKind:'subsaharienne',hostKind:'marocaine'},
+        {type:'OUVRIER',count:4,team:'B',recruitKind:'marocaine',hostKind:'marocaine'},
+        {type:'OUVRIER',count:1,team:''}];saveAndCalc();`);
+    const restored=harness(Object.fromEntries(env.values));
+    assert.deepEqual(restored.json('atlasMovementGroups(appData.extraInfo)[0][2]'),[
+        ['Recrues subsahariennes','Équipe marocaine · A','3 prs'],
+        ['Recrues marocaines','Équipe marocaine · B','4 prs'],
+        ['Nouvelles recrues','','1 prs']]);
+    assert.equal(restored.run('atlasTotal(atlasWorkforce(summarizeDraft(appData).full))'),0);
+    assert.throws(()=>restored.run(`appData.extraInfo.hireEntries[0].hostKind='X';normaliseDraft(appData)`),/embauches/);
+});

@@ -139,7 +139,9 @@ function normaliseDraft(value) {
     }
     if (!Array.isArray(draft.extraInfo.hireEntries) || draft.extraInfo.hireEntries.some(entry =>
         !isRecord(entry) || !['OUVRIER', 'ÉQUIPE'].includes(entry.type) || typeof entry.team !== 'string'
-        || !countPeople(entry.count) || invalidTeamKind(entry))) {
+        || !countPeople(entry.count) || invalidTeamKind(entry)
+        || ['recruitKind', 'hostKind'].some(key => entry[key] !== undefined
+            && (entry.type !== 'OUVRIER' || !movementTeamKinds.includes(entry[key]))))) {
         throw new Error('Liste d’embauches invalide.');
     }
     for (const teams of [draft.teams, draft.halfTeams]) {

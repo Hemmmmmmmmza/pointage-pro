@@ -61,7 +61,7 @@
 .atlas-export .pending { --tone: #777c92; }
 .atlas-export .counts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 24px; }
 .atlas-export .counts div { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 5px; padding: 7px 0; }
-.atlas-export .counts div:nth-child(odd)::after {
+.atlas-export .counts div:nth-child(odd):not(:last-child)::after {
   content: ''; position: absolute; top: 50%; right: -12px; width: 1px; height: 13px;
   transform: translateY(-50%); background: #aebdb1;
 }
@@ -114,7 +114,7 @@
   .atlas-export { --gutter: 15px; }
   .atlas-export .mast-copy { padding-right: 9px; }
   .atlas-export .counts { column-gap: 19px; }
-  .atlas-export .counts div:nth-child(odd)::after { right: -10px; }
+  .atlas-export .counts div:nth-child(odd):not(:last-child)::after { right: -10px; }
   .atlas-export .people-groups { gap: 0 8px; }
   .atlas-export .counts dt { font-size: .77rem; }
   .atlas-export .transports :is(th,td) { padding-inline: 3px; }
@@ -199,6 +199,7 @@
   column-gap: 10px; padding: 6px 1px; border-bottom: 1px solid var(--rule); font-size: .88rem;
 }
 .bon-sheet .bon-trip dt { color: var(--quiet); overflow-wrap: anywhere; }
+.bon-sheet .bon-trip dl:has(.bon-extra) > div { grid-template-columns: min(42%, 97px) minmax(0, 1fr); }
 .bon-sheet .bon-trip dd { font-weight: 800; overflow-wrap: anywhere; }
 .bon-sheet .bon-trip .bon-amount dd { font-size: 1.02rem; color: var(--green); }
 .bon-sheet .bon-total { padding: 8px 11px; color: #fcf8ed; background: var(--green); border-radius: 6px; font-size: .84rem; }

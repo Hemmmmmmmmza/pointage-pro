@@ -86,3 +86,18 @@
 @media (max-height:550px) {
     #customModal[data-mode=declaration] { scroll-padding-top: 10px; }
 }
+
+.decl-memory { background:var(--input-bg); border:1px solid var(--border); padding:0 10px; border-radius:12px; }
+.decl-memory summary { color:var(--accent); font-weight:750; padding:12px 0; font-size:.86rem; cursor:pointer; }
+.decl-memory[open] { padding-bottom:10px; }
+.memory-choices { max-height:min(28vh,245px); overflow-y:auto; }
+#declaration-editor .memory-choices label:not([hidden]) { display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 2px; margin:0; font-size:.84rem; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
+.memory-choices label[hidden] { display:none !important; }
+#customModal .memory-choices input { flex:0 0 20px; margin:0; height:20px; min-height:0; accent-color:var(--accent); }
+.memory-actions,.engine-memory,.memory-reuse { display:grid; gap:6px; grid-template-columns:repeat(2,minmax(0,1fr)); margin-block:7px; }
+.memory-reuse { grid-template-columns:minmax(0,1fr) auto; align-items:end; }
+#declaration-editor .memory-reuse label { margin:0; min-width:0; font-size:.76rem; }
+#customModal :is(.engine-memory, .memory-reuse) select, .decl-memory button { font-size:.8rem; font-weight:700; min-width:0; min-height:43px; margin:0; padding:6px 8px; border-radius:8px; color:var(--accent); background:var(--soft-accent); border:1px solid var(--border); }
+#customModal .engine-memory select { padding-right:24px; }
+.decl-memory button:disabled { opacity:.55; }
+.decl-memory button[data-command=add-memory]:enabled { border-color:var(--accent); }

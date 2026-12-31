@@ -4,7 +4,9 @@
 
 An offline Android application for agricultural team attendance, production and daily reports. It is maintained from real field use, with separate screens for the day, data entry, daily cards and archives. Interface assets and report libraries are bundled in the app. Records stay on the phone; there is no account, backend or automatic synchronization.
 
-**Android source version 2.4.0.** Pointage Terrain installs separately with its own package, certificate and local records. The original Pointage Pro build still requires the original signing certificate.
+**Android source version 2.5.0.** Pointage Terrain installs separately with its own package, certificate and local records. The original Pointage Pro build still requires the original signing certificate.
+
+[See all 27 filled sample cards](docs/fiches.md) with fictional data. The seven daily declarations reuse local, farm-specific history. Detailed hires keep the recruits and the receiving team separate. Sub-Saharan supervisors are counted once, in their own group.
 
 **Fiches → Déclarations du jour** provides seven offline reports for contractors and equipment, overtime, Montage & 3TACHA, fuel, farm products, PF/FF absences or early departures, and workers without transport. Reports have a separate date, PNG preview, WhatsApp text and archive view. **Engrais & phytos** defaults to yesterday and stores three independent product lists per farm. A daily edit only updates a saved list on explicit confirmation. Declarations leave attendance totals unchanged.
 

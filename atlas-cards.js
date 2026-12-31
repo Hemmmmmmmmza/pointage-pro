@@ -69,10 +69,11 @@ function atlasDate(value) {
 
 function atlasWorkforce(stats) {
     return [
-        ['Main-d’œuvre', countPeople(stats.m_mo) + countPeople(stats.a_mo) + countPeople(stats.a_enc)],
+        ['Main-d’œuvre', countPeople(stats.m_mo) + countPeople(stats.a_mo)],
         ['Postes fixes', countPeople(stats.m_pf)],
         ['Faux fixes', countPeople(stats.m_ff)],
         ['Gardiens', countPeople(stats.m_gard)],
+        ...(stats.a_enc ? [['Encadrement subsaharien', countPeople(stats.a_enc)]] : []),
         ...(stats.pending ? [['À classer', stats.pending]] : [])
     ];
 }
@@ -211,10 +212,7 @@ function atlasMovementGroups(extra) {
         ['Équipes subsahariennes', extra.hires?.af]];
     const hires = summary.filter(([, value]) => countPeople(value)).map(([label, count]) => [label, '', atlasMovementAmount(count)]);
     for (const entry of Array.isArray(extra.hireEntries) ? extra.hireEntries : []) {
-        const isTeam = entry.type === 'ÉQUIPE';
-        hires.push([isTeam ? hireTeamLabel(entry) : 'Nouvelles recrues',
-            isTeam ? entry.team : entry.team ? `Dans l’équipe ${entry.team}` : '',
-            atlasMovementAmount(entry.count)]);
+        hires.push([...hireLabels(entry), atlasMovementAmount(entry.count)]);
     }
     return [
         ['Embauche', 'hire', hires],
@@ -303,7 +301,7 @@ function buildAtlasCard(key, date, data) {
     const reportSection = (label, body) => `<section><h3>${label}</h3>${body}</section>`;
     const bodies = {
         effectif: () => {
-            const tones = ['agri', 'fixed', 'temp', 'guard', 'pending'];
+            const tones = ['agri', 'fixed', 'temp', 'guard', ...(full.a_enc ? ['africa'] : []), 'pending'];
             return atlasHero(total) + atlasRibbon(workforce.map(row => row[1]), tones)
                 + atlasPairs(displayWorkforce(full, raw.sourceWorkforce, stats.guardsPending).map(([label, count], index) =>
                     [label, count, tones[index]]), 'counts')

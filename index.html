@@ -628,6 +628,7 @@
             <label>Origine / transport<select id="op-source-select"></select></label>
             <label>Effectif<input type="number" id="input-op-qty" min="0" step="1" inputmode="numeric" placeholder="À saisir"></label>
             <label>Catégorie<select id="op-cat-select"><option value="MO">Main-d’œuvre</option><option value="FF">Faux fixe (FF)</option><option value="PF">Poste fixe (PF)</option><option value="pending">À classer</option></select></label>
+            <small id="op-supervision" hidden>Encadrement subsaharien · compté séparément</small>
             <button type="button" id="remove-allocation" class="btn btn-danger" onclick="if (confirm('Supprimer cette répartition ?')) { removeOp(currentModalMode, currentModalTeamIdx, currentAllocationIndex); closeOpModal(); }" hidden>Supprimer cette répartition</button>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="closeOpModal()">Annuler</button><button type="submit" class="btn btn-primary">Confirmer</button></div>
         </form>
@@ -650,7 +651,12 @@
                 <label><span id="mov-qty-label">Nombre</span><input type="number" id="input-mov-qty" min="1" step="1" inputmode="numeric" placeholder="0" oninput="updateMovementFields()" required autofocus></label>
                 <label id="mov-effectif-field" hidden>Effectif total<input type="number" id="input-mov-effectif" min="1" step="1" inputmode="numeric" placeholder="Facultatif" disabled></label>
             </div>
-            <label id="mov-team-field"><span id="mov-team-label">Nom de l’équipe</span><input type="text" id="mov-team-name" maxlength="120" placeholder="Facultatif"></label>
+            <div id="mov-hire-kinds" hidden>
+                <label>Personnes recrutées<select id="mov-recruit-kind"><option value="">Sans précision</option><option value="marocaine">Marocaines</option><option value="subsaharienne">Subsahariennes</option></select></label>
+                <label>Équipe d’accueil<select id="mov-host-kind"><option value="">Sans précision</option><option value="marocaine">Marocaine</option><option value="subsaharienne">Subsaharienne</option></select></label>
+            </div>
+            <label id="mov-team-field"><span id="mov-team-label">Nom de l’équipe</span><input type="text" id="mov-team-name" list="mov-existing-teams" maxlength="120" placeholder="Facultatif"></label>
+            <datalist id="mov-existing-teams"></datalist>
             <label id="mov-loc-field"><span id="mov-label-loc">Destination / source</span><select id="mov-loc"></select></label>
             <input type="text" id="mov-loc-custom" placeholder="Préciser le lieu" aria-label="Lieu personnalisé" hidden>
             <div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="closeMovModal()">Annuler</button><button type="submit" class="btn btn-primary">Confirmer</button></div>

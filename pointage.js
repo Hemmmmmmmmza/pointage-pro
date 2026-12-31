@@ -173,7 +173,7 @@ function renderExtraInfoInputs() {
             ? escapeHTML([group.team, direction + ' ' + group.location].filter(Boolean).join(' · '))
                 + '<small>' + escapeHTML(teamMovementAmount(group)) + '</small>'
             : escapeHTML(entry.replace(/^.*? : /, ''));
-        const edit = group ? `<button type="button" class="icon-button mov-edit" aria-label="Modifier le mouvement"
+        const edit = group || hiring ? `<button type="button" class="icon-button mov-edit" aria-label="Modifier le mouvement"
             onclick="openMovementModal('${type}', ${index})"><i class="ui-icon icon-pencil" aria-hidden="true"></i></button>` : '';
         return `<div class="mov-item"><span>${label} : ${text}</span>${edit}
             <button type="button" class="icon-button mov-remove" aria-label="Supprimer le mouvement" onclick="removeMovement('${type}', ${index})">×</button></div>`;
@@ -440,8 +440,9 @@ function updateMovementFields() {
     document.getElementById('mov-effectif-field').hidden = !group;
     document.getElementById('input-mov-effectif').disabled = !group;
     document.getElementById('mov-team-field').hidden = !hiring && type !== 'ÉQUIPE';
+    document.getElementById('mov-hire-kinds').hidden = !hiring || type !== 'OUVRIER';
     const multiple = group && countPeople(document.getElementById('input-mov-qty').value) > 1;
-    document.getElementById('mov-team-label').textContent = hiring && type !== 'ÉQUIPE' ? 'Équipe existante'
+    document.getElementById('mov-team-label').textContent = hiring && type !== 'ÉQUIPE' ? 'Nom de l’équipe d’accueil'
         : multiple ? 'Noms des équipes' : 'Nom de l’équipe';
     document.getElementById('mov-qty-label').textContent = group ? 'Nb d’équipes'
         : type === 'ÉQUIPE' ? 'Effectif de l’équipe' : 'Nombre de personnes';
@@ -451,7 +452,7 @@ function updateMovementFields() {
 function openMovementModal(mode, index = null) {
     if (!ensureWorkingDay()) return;
     const entries = appData.extraInfo[movementKeys[mode]];
-    const existing = index === null ? null : teamMovement(entries[index]);
+    const existing = index === null ? null : mode === 'hire' ? entries[index] : teamMovement(entries[index]);
     if (index !== null && !existing) return;
     movementEdit = existing ? { index, entries, original: entries[index] } : null;
     movMode = mode;
@@ -467,10 +468,14 @@ function openMovementModal(mode, index = null) {
             : mode === 'hire' && !['OUVRIER', 'ÉQUIPE', ...movementTeamKinds].includes(option.value);
         option.hidden = option.disabled = hidden;
     }
-    type.options[0].textContent = mode === 'hire' ? 'Personnes dans une équipe existante' : 'Personne(s)';
+    type.options[0].textContent = mode === 'hire' ? 'Ajouts à une équipe' : 'Personne(s)';
     type.options[1].textContent = mode === 'etranger' ? 'Équipe(s)' : 'Équipe';
+    const names = new Set([...appData.teams, ...appData.halfTeams].map(item => item.name).filter(Boolean));
+    document.getElementById('mov-existing-teams').replaceChildren(...[...names].map(name => new Option(name, name)));
     if (existing) {
-        type.value = existing.teamKind || 'ÉQUIPE';
+        type.value = existing.teamKind || existing.type;
+        document.getElementById('mov-recruit-kind').value = existing.recruitKind || '';
+        document.getElementById('mov-host-kind').value = existing.hostKind || '';
         document.getElementById('input-mov-qty').value = existing.count;
         document.getElementById('input-mov-effectif').value = existing.headcount ?? '';
         document.getElementById('mov-team-name').value = existing.team;
@@ -508,6 +513,12 @@ function confirmMovement() {
     let entry;
     if (movMode === 'hire') {
         entry = { ...selection, count, team };
+        if (selectedType === 'OUVRIER') {
+            const recruit = document.getElementById('mov-recruit-kind').value;
+            const host = document.getElementById('mov-host-kind').value;
+            if (recruit) entry.recruitKind = recruit;
+            if (host) entry.hostKind = host;
+        }
     } else {
         const selectedLoc = document.getElementById('mov-loc').value;
         const loc = selectedLoc === 'Autre' ? document.getElementById('mov-loc-custom').value.trim() : selectedLoc;
@@ -565,13 +576,15 @@ function openCountEditor(mode, teamIndex, groupIndex, opIndex, trigger) {
     document.getElementById('count-title').textContent = group.name;
     document.getElementById('count-fields').innerHTML = entries.map(({ operation: op, index }) => {
         const origin = allocationLabel(resolveAllocation(appData, team, op.source));
-        const category = op.customCat && op.customCat !== 'MO' ? operationCategories[op.customCat] : '';
+        const category = team.type === 'africain' && isSupervision(op.name) ? 'Encadrement subsaharien'
+            : op.customCat && op.customCat !== 'MO' ? operationCategories[op.customCat] : '';
         const label = [origin, category].filter(Boolean).join(' · ');
         const mixed = op.guardMode === 'mixed' && !isGuardDuty(op.name) && !['FF', 'PF'].includes(op.customCat);
         return `<div class="count-field" data-index="${index}">
             <button type="button" class="count-detail" onclick="editCountAllocation(${index})">${escapeHTML(label)} <span aria-hidden="true">›</span></button>
             <label class="count-number"><span>Effectif</span><input aria-label="Effectif · ${escapeHTML(label)}" type="number" class="count-value" min="0" step="1" inputmode="numeric" placeholder="0" value="${countPeople(op.count)}"></label>
             ${mixed ? `<label class="guard-field">Dont gardiens<input type="number" class="guard-value" min="0" step="1" inputmode="numeric" max="${countPeople(op.count)}" value="${op.guardCount == null ? '' : countPeople(op.guardCount)}"></label>` : ''}
+            ${canSplitSupervision(team, op) ? `<label class="guard-field"><span>Dont encadrement<small>À déplacer vers la ligne Encadrement</small></span><input type="number" class="supervision-value" min="0" step="1" inputmode="numeric" max="${countPeople(op.count)}" placeholder="0"></label>` : ''}
         </div>`;
     }).join('');
     dialog.showModal();
@@ -590,7 +603,7 @@ function editCountAllocation(index) {
 
 function adjustGuardLimit(input) {
     if (!input.classList.contains('count-value')) return;
-    const guard = input.closest('.count-field').querySelector('.guard-value');
+    const guard = input.closest('.count-field').querySelector('.guard-value, .supervision-value');
     if (!guard) return;
     guard.max = String(countPeople(input.value));
     if (Number(guard.value) > Number(guard.max)) guard.value = guard.max;
@@ -605,12 +618,20 @@ function saveCountEditor() {
         return;
     }
     const fields = dialog.querySelectorAll('.count-field');
+    const original = team.ops.map(op => ({ ...op }));
     entries.forEach(({ operation }, pos) => {
         operation.count = countPeople(fields[pos].querySelector('.count-value').value);
         const guard = fields[pos].querySelector('.guard-value');
         if (guard) operation.guardCount = guard.value === '' && operation.count ? null : Math.min(countPeople(guard.value), operation.count);
+        const split = fields[pos].querySelector('.supervision-value');
+        if (split) splitSupervision(appData, team, operation, countPeople(split.value));
     });
-    if (!saveAndCalc()) return;
+    if (!saveAndCalc()) {
+        team.ops.length = original.length;
+        original.forEach((op, i) => Object.assign(team.ops[i], op));
+        calculateStats();
+        return;
+    }
     dialog.close();
     renderTeams(mode);
     document.getElementById(triggerId)?.focus({ preventScroll: true });
@@ -778,6 +799,9 @@ function selectOp(operation, focus = true) {
     document.getElementById('search-results').replaceChildren();
     document.getElementById('search-box').value = operation;
     document.getElementById('selected-op-name').textContent = operation;
+    const supervision = teamsFor(currentModalMode)[currentModalTeamIdx].type === 'africain' && isSupervision(operation);
+    document.getElementById('op-cat-select').parentElement.hidden = supervision;
+    document.getElementById('op-supervision').hidden = !supervision;
     document.getElementById('op-qty-container').hidden = false;
     document.getElementById('btn-custom-op').hidden = true;
     if (focus) document.getElementById('op-source-select').focus();
@@ -792,7 +816,8 @@ function confirmAddOp() {
     if (!selectedOp) return;
     const team = teamsFor(currentModalMode)[currentModalTeamIdx];
     const count = countPeople(document.getElementById('input-op-qty').value);
-    const customCat = document.getElementById('op-cat-select').value;
+    const supervision = team.type === 'africain' && isSupervision(selectedOp);
+    const customCat = supervision ? 'MO' : document.getElementById('op-cat-select').value;
     const selectedSource = document.getElementById('op-source-select').value;
     const source = stableAllocationSource(appData, team, selectedSource);
     if (!ALL_OPS.includes(selectedOp) && !appData.customOps.includes(selectedOp)) appData.customOps.push(selectedOp);
@@ -804,7 +829,7 @@ function confirmAddOp() {
             edited.guardCount = Math.min(edited.guardCount, count);
         }
     } else {
-        const existing = team.ops.find(op => op.name === selectedOp && op.customCat === customCat
+        const existing = team.ops.find(op => op.name === selectedOp && (supervision || op.customCat === customCat)
             && stableAllocationSource(appData, team, op.source) === source);
         if (existing) {
             existing.count += count;

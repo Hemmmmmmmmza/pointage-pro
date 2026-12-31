@@ -6,9 +6,16 @@ function hireTeamLabel(entry) {
     return entry.teamKind ? 'Équipe ' + entry.teamKind : 'Équipe';
 }
 
+function hireLabels(entry) {
+    if (entry.type === 'ÉQUIPE') return [hireTeamLabel(entry), entry.team];
+    const label = entry.recruitKind ? 'Recrues ' + entry.recruitKind + 's' : 'Nouvelles recrues';
+    const host = entry.hostKind ? ['Équipe ' + entry.hostKind, entry.team].filter(Boolean).join(' · ')
+        : entry.team ? 'Dans l’équipe ' + entry.team : '';
+    return [label, host];
+}
+
 function hireText(entry) {
-    const label = entry.type === 'ÉQUIPE' ? hireTeamLabel(entry) : 'Nouvelles recrues';
-    return [label, entry.team, countPeople(entry.count) + ' prs'].filter(Boolean).join(' · ');
+    return [...hireLabels(entry), countPeople(entry.count) + ' prs'].filter(Boolean).join(' · ');
 }
 
 // Movement figures describe the whole group. They never add to attendance.
@@ -89,9 +96,32 @@ function isGuardDuty(name) {
     return nameKey(name) === 'gardiennage';
 }
 
+function isSupervision(name) {
+    const role = nameKey(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return /^(?:encadrement|encadrants?|caporal|caporaux|chefs? d['’ ]equipes?)\b/.test(role);
+}
+
+function canSplitSupervision(team, op) {
+    return team.type === 'africain' && !isSupervision(op.name) && !/gardien/i.test(op.name)
+        && (!op.customCat || op.customCat === 'MO') && (!op.guardMode || op.guardMode === 'none');
+}
+
+// Reassign part of an existing count. Keep the same transport, and don't guess which names moved.
+function splitSupervision(draft, team, op, amount) {
+    if (!amount || !canSplitSupervision(team, op) || !Number.isInteger(amount) || amount < 0 || amount > op.count) return;
+    const source = stableAllocationSource(draft, team, op.source);
+    const target = team.ops.find(row => nameKey(row.name) === nameKey(SUPERVISION_OP)
+        && stableAllocationSource(draft, team, row.source) === source);
+    op.count -= amount;
+    if (target) target.count += amount;
+    else team.ops.push({ name: SUPERVISION_OP, source:op.source || '', customCat: 'MO', count: amount });
+}
+
 function tallyOperation(result, team, operation, label) {
     const stats = result.full;
     const count = operation.count;
+    // Older entries can carry FF even though their operation is supervision.
+    if (team.type === 'africain' && isSupervision(label)) { stats.a_enc += count; return; }
     if (operation.customCat === 'pending') { stats.pending = (stats.pending || 0) + count; return; }
     if (operation.customCat === 'FF') { stats.m_ff += count; return; }
     if (operation.customCat === 'PF') { stats.m_pf += count; return; }
@@ -107,7 +137,7 @@ function tallyOperation(result, team, operation, label) {
     stats.m_gard += guards;
     const other = count - guards;
 
-    if (team.type === 'africain') stats[label.includes('encadrement') ? 'a_enc' : 'a_mo'] += other;
+    if (team.type === 'africain') stats.a_mo += other;
     else if (!operation.customCat && (label.includes('encadrement') || label.includes('contrôle'))) stats.m_ff += other;
     else stats.m_mo += other;
 }
@@ -161,9 +191,9 @@ function summarizeDraft(draft) {
             for (const operation of operations) {
                 const amount = operation.count;
                 const label = operation.name.toLowerCase();
-                const isHarvest = isHarvestOperation(label);
-                const clearing = label.includes('dégagement');
-                const supervisors = label.includes('encadrement');
+                const supervisors = isSupervision(label);
+                const isHarvest = !supervisors && isHarvestOperation(label);
+                const clearing = !supervisors && label.includes('dégagement');
 
                 if (isHalf) {
                     result.half[supervisors ? 'enc' : 'mo'] += amount;

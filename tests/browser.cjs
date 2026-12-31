@@ -250,6 +250,85 @@ async function run() {
   browser = await chromium.launch({ headless: true,
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 
+  await scenario('field memory collects all names, keeps quantities voluntary and remembers provider vehicles', async () => {
+    const data = draft();
+    data.headerInfo = {domaine:'Q15'};
+    const s = await session(seed(data));
+    try {
+      const p = s.page;
+      await p.evaluate(() => {
+        const snapshot = names => {
+          const raw = newDraft();
+          raw.headerInfo = {domaine:'Q15'};
+          raw.declarations.hours = {...newDeclaration('hours'),rows:names.map(name => ({name,hours:'2',task:''}))};
+          raw.declarations.engines = {...newDeclaration('engines'),rows:['Atlas','Sud'].map((provider,i) =>
+            ({provider, machine:i?'Tracteur':'Camion citerne',plate:i?'12345 | A | 14':'34567 | B | 33',operation:'Arrosage',unit:'voyage',quantity:'6'}))};
+          return {raw,stats:summarizeDraft(raw)};
+        };
+        localStorage.setItem(STORAGE.history, JSON.stringify({'27/11/2026':snapshot(['A','B']),
+          '28/11/2026':snapshot(['A','B','C']), '29/11/2026':snapshot(['D'])}));
+      });
+      await view(p,'fiches');
+      await p.click('#open-declarations');
+      await p.click('.declaration-link[data-kind=hours]');
+      await p.click('#declaration-memory summary');
+      assert.equal(await p.locator('.memory-choices label').count(),4);
+      await p.click('[data-command=select-memory]');
+      await p.click('[data-command=add-memory]');
+      assert.equal(await p.locator('#declaration-rows [data-key=name]').count(),4);
+      assert.equal(await p.locator('[data-key=hours]').first().inputValue(),'');
+      await p.click('#declaration-memory summary');
+      await p.selectOption('#declaration-copy-date','1');
+      await p.click('[data-command=copy-memory]');
+      assert.equal(await p.locator('[data-key=hours]').count(),3);
+      assert.equal(await p.inputValue('#declaration-date'),'2026-12-01');
+      await p.locator('[data-key=hours]').first().fill('3');
+      assert.equal(await p.evaluate(() => readHistory()['28/11/2026'].raw.declarations.hours.rows[0].hours),'2');
+      await p.click('#declaration-back');
+      await p.click('.declaration-link[data-kind=engines]');
+      await p.selectOption('[data-recent=provider]','Sud');
+      assert.equal(await p.locator('[data-recent=machine] option').count(),2);
+      await p.selectOption('[data-recent=machine]',{index:1});
+      assert.equal(await p.inputValue('[data-key=machine]'),'Tracteur');
+      assert.equal(await p.inputValue('[data-key=plate]'),'12345 | A | 14');
+      assert.equal(await p.inputValue('[data-key=quantity]'),'');
+      await p.fill('[data-key=provider]','Nouveau');
+      assert.equal(await p.inputValue('[data-key=provider]'),'Nouveau');
+    } finally { await s.close(); }
+  });
+
+  await scenario('supervisors move within a count, detailed recruits and host teams can be different', async () => {
+    const data = draft(28);
+    data.teams[0].type = 'africain';
+    data.headerInfo = {domaine:'Q15'};
+    const s = await session(seed(data));
+    try {
+      const p = s.page;
+      const total = await p.textContent('#s-grand-total');
+      await view(p,'main');
+      await p.click('#teams-container .operation-count');
+      await p.fill('.supervision-value','2');
+      await p.click('#countModal [type=submit]');
+      assert.equal(await p.textContent('#s-a-mo'),'26');
+      assert.equal(await p.textContent('#s-a-enc'),'2');
+      await p.click('[data-work-panel=movements]');
+      await p.getByRole('button',{name:'+ Embauche détaillée'}).click();
+      await p.selectOption('#mov-type','OUVRIER');
+      await p.fill('#input-mov-qty','3');
+      await p.selectOption('#mov-recruit-kind','subsaharienne');
+      await p.selectOption('#mov-host-kind','marocaine');
+      await p.fill('#mov-team-name','Atlas');
+      await p.click('#movementModal [type=submit]');
+      assert.match(await p.textContent('#summary-hires'),/Recrues subsahariennes · Équipe marocaine · Atlas · 3 prs/);
+      await p.click('#movements-input-list .mov-edit');
+      assert.equal(await p.inputValue('#mov-host-kind'),'marocaine');
+      await p.selectOption('#mov-host-kind','subsaharienne');
+      await p.click('#movementModal [type=submit]');
+      assert.equal(await p.textContent('#s-grand-total'),total);
+      assert.equal(await p.evaluate(()=>appData.extraInfo.hireEntries.length),1);
+      assert.match(await p.textContent('#summary-hires'),/Équipe subsaharienne/);
+    } finally { await s.close(); }
+  });
   await scenario('three saved mixes, J-1 export, archive and fresh reuse on a different day', async () => {
     const s = await session(seed({headerInfo:{domaine:'Q15'}}));
     try {

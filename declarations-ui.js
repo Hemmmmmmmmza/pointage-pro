@@ -52,6 +52,11 @@ declarationEl('list').addEventListener('click', event => {
     if (!card.date) card.date = kind === 'products' ? dayBefore(date) : date;
     customDesk.kind = kind;
     customDesk.card = card;
+    customDesk.memory = null;
+    if (!archived) {
+        try { customDesk.memory = declarationMemory(readHistory(), raw, kind); }
+        catch (error) { console.warn('Historique des déclarations indisponible', error); }
+    }
     setCardMode('declaration');
     customEl('heading').textContent = declarationKinds[kind].title;
     customEl('scope').textContent = atlasDate(card.date);
@@ -145,18 +150,23 @@ function declarationRows({kind,card}) {
                 ${declarationField([quantity[0],quantity[1],'decimal','Qté'],row,{bare:true})}
                 ${declarationField(unit,row,{bare:true})}</div>`;
         } else {
-            fields = heading + `<div class="decl-fields">${kind === 'fuel' ? declarationFuelFields(spec.fields, row)
+            fields = heading + (kind === 'engines' ? engineHistory(row,customDesk.memory) : '') + `<div class="decl-fields">${kind === 'fuel' ? declarationFuelFields(spec.fields, row)
                 : spec.fields.map(field => declarationField(field,row)).join('')}</div>`;
         }
         return `<div class="decl-row" data-row="${i}">${fields}</div>`;
     }).join('');
 }
 
-function declarationSuggestions({raw}) {
+function declarationSuggestions({raw,memory}) {
     const names = new Set(raw.localPeople.map(p => p.name));
     const operations = new Set([...raw.teams, ...raw.halfTeams].flatMap(t => t.ops.map(op => op.name)));
     const farm = reportIdentity(raw).farm;
     const products = new Set(raw.mixPresets.filter(item => item.farm === farm).flatMap(item => item.rows.map(r => r.product)));
+    for (const row of memory?.choices || []) {
+        if (row.name) names.add(row.name);
+        if (row.product) products.add(row.product);
+        if (row.operation) operations.add(row.operation);
+    }
     for (const key of ['hours','absence','residents']) {
         for (const row of raw.declarations[key]?.rows || []) if (row.name) names.add(row.name);
     }
@@ -169,6 +179,7 @@ function renderDeclaration() {
     const spec = declarationKinds[kind];
     declarationEl('editor').dataset.kind = kind;
     declarationEl('editor').innerHTML = declarationDateControls(customDesk)
+        + declarationMemoryControls(customDesk)
         + (kind === 'products' ? mixControls(customDesk) : '')
         + (kind === 'residents' ? declarationRosterControls(customDesk) : '')
         + (declarationRas.includes(kind) ? '<small class="decl-ras" id="declaration-ras">Sans saisie, la fiche indique R.A.S.</small>' : '')
@@ -220,11 +231,15 @@ declarationEl('editor').addEventListener('input', event => {
     if (!customDesk?.kind || customDesk.archived) return;
     const el = event.target;
     if (el === declarationEl('date')) return;
+    if (el === declarationEl('filter') || el.hasAttribute('data-choice')) return updateMemoryChoices();
     const {card} = customDesk;
     if (el.dataset.key) {
         const wrapper = el.closest('[data-row]');
         const row = card.rows[Number(wrapper.dataset.row)];
         row[el.dataset.key] = el.value;
+        if (el.dataset.key === 'provider' && wrapper.querySelector('.engine-memory')) {
+            wrapper.querySelector('.engine-memory').outerHTML = engineHistory(row,customDesk.memory);
+        }
         if (el.dataset.key === 'event') {
             const time = wrapper.querySelector('[data-key="time"]');
             time.parentElement.hidden = el.value !== 'Sortie anticipée';
@@ -250,6 +265,7 @@ declarationEl('editor').addEventListener('change', event => {
         el.value = formatTransportMatricule(el.value.replaceAll('_','-'));
         el.dispatchEvent(new Event('input',{bubbles:true}));
     }
+    if (el.dataset.recent && el.value) chooseEngine(el);
 });
 
 function switchMix(slot) {
@@ -317,6 +333,24 @@ declarationEl('editor').addEventListener('click', event => {
     if (button.dataset.date) return setDeclarationDate(button.dataset.date);
     if (button.dataset.mix) return switchMix(Number(button.dataset.mix));
     switch (button.dataset.command) {
+        case 'select-memory': {
+            const boxes = [...declarationEl('memory').querySelectorAll('input[data-choice]')].filter(box => !box.parentElement.hidden);
+            const select = boxes.some(box => !box.checked);
+            for (const box of boxes) box.checked = select;
+            return updateMemoryChoices();
+        }
+        case 'add-memory': {
+            const selected = [...declarationEl('memory').querySelectorAll('input[data-choice]:checked')];
+            addDeclarationChoices(customDesk.raw, kind, card, selected.map(box => customDesk.memory.choices[Number(box.dataset.choice)]));
+            break;
+        }
+        case 'copy-memory': {
+            const snapshot = customDesk.memory.snapshots[Number(declarationEl('copy-date').value)];
+            if ((declarationHasInput(kind,card) || (kind === 'residents' && declarationRoster(customDesk.raw,card).length))
+                && !confirm('Remplacer les lignes et l’observation par une copie du ' + snapshot.date + ' ?')) return;
+            reuseDeclaration(kind,card,snapshot);
+            break;
+        }
         case 'remember': return rememberMix();
         case 'add': return appendDeclarationRow();
         case 'remove': {
@@ -351,3 +385,81 @@ declarationEl('editor').addEventListener('keydown', event => {
     else if (row.nextElementSibling) row.nextElementSibling.querySelector('input').focus();
     else appendDeclarationRow();
 });
+
+function declarationMemoryControls({memory, kind}) {
+    if (!memory) return '<small>Historique local indisponible. La saisie reste possible.</small>';
+    const {people, choices, snapshots} = memory;
+    if (!snapshots.length) return '';
+    const label = people ? 'noms' : 'suggestions';
+    const max = Math.max(...snapshots.map(s => s.rows.length));
+    const best = snapshots.findIndex(s => s.rows.length === max);
+    const options = snapshots.map((s,i) => `<option value="${i}">${escapeHTML(s.date)} · ${s.rows.length} ligne${s.rows.length > 1 ? 's' : ''}${i === best && snapshots.length > 1 ? ' · La plus complète' : ''}</option>`).join('');
+    const keys = declarationMemoryFields[kind];
+    const items = choices.map((row,i) => {
+        const title = keys.map(k => row[k]).filter(Boolean).join(' · ');
+        return `<label><input type="checkbox" data-choice="${i}"><span dir="auto">${escapeHTML(title)}</span></label>`;
+    }).join('');
+    return `<details class="decl-memory" id="declaration-memory"><summary>Historique${choices.length ? ' · ' + choices.length + ' ' + (choices.length === 1 ? label.slice(0,-1) : label) : ''}</summary>
+        ${items ? `<div class="memory-tools">
+          ${choices.length > 5 ? '<input type="search" id="declaration-filter" aria-label="Filtrer les suggestions" placeholder="Rechercher…">' : ''}
+          <div class="memory-choices">${items}</div>
+          <div class="memory-actions"><button type="button" data-command="select-memory">Tout cocher</button>
+            <button type="button" data-command="add-memory" disabled>Ajouter</button></div></div>` : ''}
+        <div class="memory-reuse">
+          <label>Copier une fiche avec ses valeurs<select id="declaration-copy-date">${options}</select></label>
+          <button type="button" data-command="copy-memory">Reprendre</button>
+        </div>
+        <small>La copie garde la date choisie. Les archives restent intactes.</small>
+    </details>`;
+}
+
+function updateMemoryChoices() {
+    const list = declarationEl('memory');
+    const boxes = [...list.querySelectorAll('input[data-choice]')];
+    const search = nameKey(declarationEl('filter')?.value);
+    for (const box of boxes) box.parentElement.hidden = !nameKey(box.parentElement.textContent).includes(search);
+    const count = boxes.filter(input => input.checked).length;
+    const add = list.querySelector('[data-command=add-memory]');
+    add.textContent = count ? `Ajouter (${count})` : 'Ajouter';
+    add.disabled = !count;
+    const visible = boxes.filter(box => !box.parentElement.hidden);
+    const select = list.querySelector('[data-command=select-memory]');
+    select.disabled = !visible.length;
+    select.textContent = visible.every(box => box.checked) ? 'Tout décocher' : 'Tout cocher';
+}
+
+// Native Android WebView doesn't consistently expose datalist. Keep explicit choices next to the row.
+function engineHistory(row, memory) {
+    if (!memory?.choices.length) return '';
+    const providers = [...new Set(memory.choices.map(r => r.provider).filter(Boolean))];
+    const machines = memory.choices.map((r,i) => ({r,i})).filter(({r}) =>
+        (!row.provider.trim() || nameKey(r.provider) === nameKey(row.provider)) && (r.machine || r.plate));
+    const providerSelect = providers.length ? `<select aria-label="Prestataires précédents" data-recent="provider"><option value="">Prestataires</option>${providers.map(name =>
+        `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join('')}</select>` : '';
+    return `<div class="engine-memory">${providerSelect}<select data-recent="machine" aria-label="Engins précédents" ${machines.length ? '' : 'disabled'}>
+        <option value="">Engins (${machines.length})</option>${machines.map(({r,i}) =>
+            `<option value="${i}">${escapeHTML([r.machine,r.plate,r.provider,r.operation].filter(Boolean).join(' · '))}</option>`).join('')}</select></div>`;
+}
+
+function chooseEngine(el) {
+    const {memory,card} = customDesk;
+    const wrapper = el.closest('[data-row]');
+    const row = card.rows[Number(wrapper.dataset.row)];
+    if (el.dataset.recent === 'provider') {
+        if (nameKey(row.provider) !== nameKey(el.value) && (row.machine || row.plate) &&
+            !confirm('Changer de prestataire et effacer la machine et le matricule de cette ligne ?')) {
+            el.value = '';
+            return;
+        }
+        if (nameKey(row.provider) !== nameKey(el.value)) row.plate = row.machine = '';
+        row.provider = el.value;
+    } else {
+        const item = memory.choices[Number(el.value)];
+        Object.assign(row, { provider:item.provider, machine:item.machine, plate:item.plate });
+        if (!row.operation && !row.quantity) Object.assign(row, { operation:item.operation, unit:item.unit });
+    }
+    for (const input of wrapper.querySelectorAll('[data-key]')) input.value = row[input.dataset.key];
+    wrapper.querySelector('.engine-memory').outerHTML = engineHistory(row,memory);
+    saveCustomCard();
+    refreshDeclarationState();
+}

@@ -1,6 +1,8 @@
 # Guide Pointage Pro sur Android
 
-**Pointage Terrain 2.4.0** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
+**Pointage Terrain 2.5.0** s’installe à côté de Pointage Pro. Chaque application conserve ses données sur le téléphone.
+
+[Voir les 27 fiches remplies avec des données fictives](fiches.md)
 
 ## Déclarations du jour
 
@@ -18,12 +20,26 @@ Dans **Fiches → Déclarations du jour**, choisissez une rubrique. **Hier**, **
 
 Les fiches **Prestataire & engins**, **Heures supplémentaires**, **Montage & 3TACHA** et **Absences et sorties** indiquent **R.A.S** quand elles sont vides. Vérifiez la date et le contenu avant de partager. Ces déclarations ne modifient jamais le nombre de présents. La clôture conserve les fiches renseignées dans les archives de la journée de saisie.
 
+### Historique des sept déclarations
+
+Dans chaque déclaration, **Historique** apparaît après une première journée archivée pour la ferme. Il réunit les entrées de toutes les dates et des versions conservées sur le téléphone. Pour garder cette mémoire en changeant de téléphone, exportez une sauvegarde JSON complète.
+
+- Cochez des noms ou utilisez **Tout cocher → Ajouter**. Un nom déjà présent est ignoré. Les anciennes heures, absences, quantités et sorties restent vides. Vous pouvez ajouter une personne à la main ou supprimer une ligne.
+- Pour corriger une ancienne fiche, choisissez d’abord la date souhaitée. Dans **Historique**, sélectionnez la fiche datée puis **Reprendre**. La copie est modifiable avec ses valeurs et son observation. L’original archivé reste intact.
+- Dans **Prestataire & engins**, choisissez le prestataire puis l’engin. Les propositions tiennent compte du prestataire. Vérifiez le matricule et l’opération, puis saisissez la quantité. Les champs acceptent aussi une saisie libre.
+
 ### Mémoriser trois listes de produits par ferme
 
 1. Dans **Engrais & phytos**, choisissez **1 mélange**, ajoutez vos produits et leurs quantités, puis touchez **Mémoriser**.
 2. Sélectionnez **2 mélanges** ou **3 mélanges**. Pour un emplacement neuf, les noms et les unités du modèle enregistré peuvent être repris. Saisissez les quantités de ce modèle et mémorisez-le. Chaque liste est indépendante. Aucune multiplication n’est effectuée.
 3. Les jours suivants, choisissez le nombre annoncé par le stationnaire. Les valeurs enregistrées reviennent. Une correction quotidienne se limite à la fiche du jour. **Mettre à jour** modifie le modèle après confirmation.
 4. Vérifiez **Aperçu** ou **WhatsApp**, puis choisissez **PNG**, **Copier** ou **Partager**. Les modèles restent sur le téléphone après clôture. La sauvegarde JSON les contient.
+
+## Répartition et embauche
+
+Dans **Saisie → Équipes**, une opération **Encadrement** d’une équipe subsaharienne compte uniquement dans son encadrement, même si elle portait la catégorie FF. Pour ventiler un nombre qui comprend déjà des encadrants, touchez l’effectif d’une opération de main-d’œuvre et indiquez **Dont encadrement** pour le transport concerné. Sur 28, déplacer 2 donne 26 et 2, avec toujours 28 au total. La ligne Encadrement reste modifiable et supprimable. Si elle existe déjà, indiquez seulement les encadrants supplémentaires à déplacer.
+
+Dans **Saisie → Mouvements → + Embauche détaillée**, choisissez **Ajouts à une équipe**. Précisez séparément **Personnes recrutées** et **Équipe d’accueil**. Les deux choix sont facultatifs. Ajoutez une ligne par groupe de recrues et équipe d’accueil. Les mouvements ne modifient pas le total des présences.
 
 ## Fiches personnalisées
 
